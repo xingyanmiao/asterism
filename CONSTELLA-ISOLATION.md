@@ -49,3 +49,9 @@ COREPACK_ENABLE_NETWORK=0 CARGO_NET_OFFLINE=true pnpm run build:macos
 只有星汇自己的群聊 WebView 可以调用群聊快照命令。每次读取由绝对路径 `/bin/bash` 调用已安装的 agmsg `api.sh get teams`、`get teams <team> members` 和 `get teams <team> messages --limit 200`，使用固定系统 PATH 和清理后的环境。每轮完成约三秒后重试。当前群显示最近 200 条，未读固定为零。群聊页面没有发送入口，也没有应用内 agmsg 持久化、账号或凭据集成。
 
 已安装的 API 内部可能尝试初始化旧存储。星汇将调用放在 macOS 子进程沙箱中，禁止文件写入（`/dev/null` 除外）和联网。如果沙箱不可用或存储读取需要写入，界面提示读取失败。没有非沙箱回退。Codex 终端禁止嵌套该沙箱，带此限制的本地历史读取、Dock 启动和窗口行为由主管在运行验证中确认。
+
+## 第三阶段 A 主窗口与本机 Agent 检测
+
+星汇从 Dock、应用启动和单实例唤回进入主窗口的 HUD 页。三环菜单和 Window 菜单可直达 HUD、群聊、拓展。设置仍用原生独立窗口。主窗口沿用第二阶段的 `chat-window.json` 尺寸与位置记录，关闭时卸载页面，菜单栏进程继续运行。群聊离开当前页时暂停轮询，仍使用第二阶段的只读快照。群聊和 Agent 检测 IPC 只接受星汇主窗口的请求。主窗口另外开放现有统计、会话和外观所需的命令，沿用星汇的原生限制。群聊沙箱现有的可写例外为 `/dev/null` 和 Bash here-document 所需的 `/private/tmp`。
+
+拓展页复用本地可执行文件定位器，查看 Claude Code、Codex、Cursor、Antigravity 和 OpenCode。CLI 版本探测仅传入 `--version`，使用清空的环境、空 HOME 和 macOS 子进程沙箱，禁止写入和联网，阻止访问常见 Agent 配置目录及钥匙串。仅返回路径和解析出的数字版本，探测失败时仍显示已检测到的可执行文件。只有桌面 bundle 的 Antigravity 从应用元数据取版本。检测结果和默认主管由当前发现结果计算，不落盘。

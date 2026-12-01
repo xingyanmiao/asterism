@@ -104,7 +104,7 @@ fn apply(window: &WebviewWindow, preference: Preference, system_light: bool) -> 
 pub(crate) fn window_appearance(window: WebviewWindow, theme: String) -> Result<(), String> {
     if !matches!(
         window.label(),
-        "main" | "statistics" | crate::inspect::marking::LABEL
+        "main" | "statistics" | crate::inspect::marking::LABEL | crate::constella_main::LABEL
     ) {
         return Err(
             "Only Settings, Statistics and the markup window have an opaque background".into(),

@@ -53,16 +53,6 @@ export function StatisticsWindow({
   useEffect(() => {
     setSelectedSession(null);
   }, [demo]);
-  useEffect(() => {
-    if (!isTauri()) return;
-    const subscription = getCurrentWebviewWindow().listen<string>(
-      "statistics:tab",
-      (event) => setStatisticsTab(event.payload),
-    );
-    return () => {
-      void subscription.then((unlisten) => unlisten());
-    };
-  }, []);
   const sessionsRef = useRef<Session[]>([]);
   sessionsRef.current = snapshot?.sessions ?? [];
   useEffect(() => {
@@ -72,11 +62,19 @@ export function StatisticsWindow({
       setSelectedSession(session ?? ({ id } as Session));
       setStatisticsTab("sessions");
     };
-    const pendingSession = getCurrentWebviewWindow().listen<string>(
-      "statistics:session",
-      (event) => {
-        applySession(event.payload);
-      },
+    let disposed = false;
+    const readTarget = async () => {
+      const target = await invoke<{
+        tab?: string | null;
+        sessionId?: string | null;
+      } | null>("take_statistics_target");
+      if (disposed || !target) return;
+      if (target.sessionId) applySession(target.sessionId);
+      else if (target.tab) setStatisticsTab(target.tab);
+    };
+    const pendingTarget = getCurrentWebviewWindow().listen(
+      "statistics:target",
+      () => void readTarget(),
     );
     const pendingProvider = getCurrentWebviewWindow().listen<{
       provider: string;
@@ -85,15 +83,12 @@ export function StatisticsWindow({
       setSelectedSession(null);
       setStatisticsTab("tokens");
     });
-    void invoke<{ tab?: string | null; sessionId?: string | null } | null>(
-      "take_statistics_target",
-    ).then((target) => {
-      if (!target) return;
-      if (target.sessionId) applySession(target.sessionId);
-      else if (target.tab) setStatisticsTab(target.tab);
+    void pendingTarget.then(() => {
+      if (!disposed) return readTarget();
     });
     return () => {
-      void pendingSession.then((unlisten) => unlisten());
+      disposed = true;
+      void pendingTarget.then((unlisten) => unlisten());
       void pendingProvider.then((unlisten) => unlisten());
     };
   }, []);

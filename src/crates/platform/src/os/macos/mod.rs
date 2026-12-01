@@ -167,6 +167,9 @@ pub(crate) fn engine_candidates(home: &Path, env: &Environment, name: &str) -> V
         ));
     }
     paths.extend(path_entries(env).into_iter().map(|dir| dir.join(name)));
+    if name == "cursor-agent" {
+        paths.push(home.join(".cursor/bin/cursor-agent"));
+    }
     if name == "opencode" {
         // OpenCode's install script's folder, then the copy of the command
         // line its desktop app carries: `Resources/opencode-cli` in the

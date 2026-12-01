@@ -12,7 +12,9 @@ mod capture;
 mod claude_plugin;
 mod cli;
 mod client_cli;
+mod constella_agents;
 mod constella_chat;
+mod constella_main;
 mod coordinator;
 mod deepseek_plugin;
 mod demo;
@@ -21,6 +23,7 @@ mod held;
 mod hud;
 mod inspect;
 mod instance;
+mod ipc;
 mod mcp_clients;
 mod messages;
 mod phones;
@@ -117,84 +120,22 @@ pub fn run_with_options(
         }
     };
     let initial_window = appearance::defer_main(&mut context.config_mut().app.windows);
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    if constella {
+        builder = builder
+            .menu(constella_main::menu)
+            .on_menu_event(constella_main::menu_event);
+    }
+    builder
         .manage(appearance::Appearance::load(demo))
         .manage(options.clone())
         .manage(AppState { demo, constella })
-        .manage(constella_chat::ChatWindow::default())
-        .invoke_handler({
-            let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
-                requests::native_request,
-                backend::cached_snapshot,
-                startup_mode,
-                constella_chat::constella_chat_snapshot,
-                appearance::window_appearance,
-                requests::presentation_request,
-                mcp_clients::native_mcp_clients,
-                claude_plugin::native_claude_plugin,
-                deepseek_plugin::native_deepseek_plugin,
-                picture::picture_payload,
-                picture::picture_complete,
-                picture::picture_resize,
-                capture::native_capture_webview,
-                system::native_system_status,
-                activity::window_activity,
-                hud::hud_monitors,
-                hud::hud_geometry,
-                hud::hud_report_regions,
-                hud::hud_set_depth,
-                hud::hud_drag_start,
-                hud::hud_text_focus,
-                inspect::inspect_request,
-                held::held_request,
-                auxiliary::hud_show_main,
-                auxiliary::quit_app,
-                auxiliary::open_statistics,
-                auxiliary::take_statistics_target,
-                auxiliary::take_settings_page,
-                coordinator::hud_bot_directions,
-                coordinator::hud_bot_looked,
-                coordinator::hud_update_notice,
-                coordinator::open_update,
-                web_sign_in::web_sign_in,
-            ];
-            // A sign-in window shows another site's page: none of Agent
-            // HUD's commands answer it, whatever its capabilities say.
-            move |invoke| {
-                if invoke.message.webview_ref().label() == constella_chat::LABEL
-                    && invoke.message.command() != "constella_chat_snapshot"
-                {
-                    invoke.resolver.reject("此窗口仅用于读取群聊。");
-                    return true;
-                }
-                if constella
-                    && matches!(
-                        invoke.message.command(),
-                        "native_mcp_clients"
-                            | "native_claude_plugin"
-                            | "native_deepseek_plugin"
-                            | "web_sign_in"
-                            | "inspect_request"
-                            | "held_request"
-                            | "open_update"
-                    )
-                {
-                    invoke
-                        .resolver
-                        .reject("This integration is disabled in Constella.");
-                    return true;
-                }
-                if web_sign_in::foreign(invoke.message.webview_ref().label()) {
-                    invoke
-                        .resolver
-                        .reject("Agent HUD's commands are not open to this page");
-                    return true;
-                }
-                commands(invoke)
-            }
-        })
+        .manage(constella_main::MainWindow::default())
+        .invoke_handler(ipc::handler(constella))
         .setup(move |app| {
-            appearance::open_initial(app.handle(), initial_window.as_ref())?;
+            if !constella {
+                appearance::open_initial(app.handle(), initial_window.as_ref())?;
+            }
             // Hear about the system's shutdown before any background reading
             // starts. Without it the app still runs; helpers just are not held
             // back while Windows ends the session.
@@ -300,7 +241,10 @@ pub fn run_with_options(
             // only once Settings and every command owner can answer them.
             if let Some(lock) = instance {
                 let handle = app.handle().clone();
-                app.manage(lock.listen(Arc::new(move || auxiliary::show(&handle))));
+                app.manage(lock.listen(Arc::new(move || show_primary(&handle))));
+            }
+            if constella {
+                show_primary(app.handle());
             }
             Ok(())
         })
@@ -316,8 +260,8 @@ pub fn run_with_options(
                 api.prevent_exit();
             }
             if matches!(event, tauri::RunEvent::Exit) {
-                if let Some(window) = app.get_webview_window(constella_chat::LABEL) {
-                    constella_chat::save_geometry(&window);
+                if let Some(window) = app.get_webview_window(constella_main::LABEL) {
+                    constella_main::save_geometry(&window);
                 }
                 coordinator::stop(app);
                 screens::shutdown(app);
@@ -330,7 +274,15 @@ pub fn run_with_options(
                 }
             }
             if shell::reopened(&event) {
-                auxiliary::show(app);
+                show_primary(app);
             }
         });
+}
+
+fn show_primary(app: &tauri::AppHandle) {
+    if app.state::<AppState>().constella {
+        constella_main::show(app, constella_main::Page::Hud);
+    } else {
+        auxiliary::show(app);
+    }
 }

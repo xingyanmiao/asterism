@@ -38,7 +38,10 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "tray-settings" => crate::auxiliary::show(app),
             "tray-statistics" => statistics(app),
-            "tray-chat" => crate::constella_chat::show(app),
+            "tray-chat" => crate::constella_main::show(app, crate::constella_main::Page::Chat),
+            "tray-extensions" => {
+                crate::constella_main::show(app, crate::constella_main::Page::Extensions)
+            }
             "tray-toggle-glow" => crate::coordinator::toggle_glow(app),
             "tray-refresh" => crate::auxiliary::refresh_data(app),
             "tray-update" => crate::coordinator::open_update_page(app),
@@ -106,6 +109,7 @@ pub(crate) fn apply(app: &tauri::AppHandle, state: Presentation) -> Result<(), S
 fn make_menu(app: &tauri::AppHandle, state: &Presentation) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::new(app)?;
     let language = state.language;
+    let constella = tauri::Manager::state::<crate::AppState>(app).constella;
     if state.entries.is_empty() {
         menu.append(&MenuItem::with_id(
             app,
@@ -152,18 +156,18 @@ fn make_menu(app: &tauri::AppHandle, state: &Presentation) -> tauri::Result<Menu
     menu.append(&MenuItem::with_id(
         app,
         "tray-statistics",
-        tr_in(language, "Statistics…"),
+        if constella {
+            "HUD…".into()
+        } else {
+            tr_in(language, "Statistics…")
+        },
         true,
         None::<&str>,
     )?)?;
-    if tauri::Manager::state::<crate::AppState>(app).constella {
-        menu.append(&MenuItem::with_id(
-            app,
-            "tray-chat",
-            "群聊…",
-            true,
-            None::<&str>,
-        )?)?;
+    if constella {
+        for (id, title) in [("tray-chat", "群聊…"), ("tray-extensions", "拓展…")] {
+            menu.append(&MenuItem::with_id(app, id, title, true, None::<&str>)?)?;
+        }
     }
     menu.append(&MenuItem::with_id(
         app,

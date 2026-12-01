@@ -1,0 +1,92 @@
+//! The shared desktop IPC entry point and Constella's command restrictions.
+use crate::*;
+
+pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool {
+    let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
+        requests::native_request,
+        backend::cached_snapshot,
+        startup_mode,
+        constella_chat::constella_chat_snapshot,
+        constella_agents::constella_discover_agents,
+        constella_main::constella_page,
+        appearance::window_appearance,
+        requests::presentation_request,
+        mcp_clients::native_mcp_clients,
+        claude_plugin::native_claude_plugin,
+        deepseek_plugin::native_deepseek_plugin,
+        picture::picture_payload,
+        picture::picture_complete,
+        picture::picture_resize,
+        capture::native_capture_webview,
+        system::native_system_status,
+        activity::window_activity,
+        hud::hud_monitors,
+        hud::hud_geometry,
+        hud::hud_report_regions,
+        hud::hud_set_depth,
+        hud::hud_drag_start,
+        hud::hud_text_focus,
+        inspect::inspect_request,
+        held::held_request,
+        auxiliary::hud_show_main,
+        auxiliary::quit_app,
+        auxiliary::open_statistics,
+        auxiliary::take_statistics_target,
+        auxiliary::take_settings_page,
+        coordinator::hud_bot_directions,
+        coordinator::hud_bot_looked,
+        coordinator::hud_update_notice,
+        coordinator::open_update,
+        web_sign_in::web_sign_in,
+    ];
+    // A sign-in window shows another site's page: none of Agent
+    // HUD's commands answer it, whatever its capabilities say.
+    move |invoke| {
+        if invoke.message.webview_ref().label() == constella_main::LABEL
+            && !matches!(
+                invoke.message.command(),
+                "constella_chat_snapshot"
+                    | "constella_discover_agents"
+                    | "constella_page"
+                    | "native_request"
+                    | "cached_snapshot"
+                    | "startup_mode"
+                    | "presentation_request"
+                    | "hud_monitors"
+                    | "window_activity"
+                    | "window_appearance"
+                    | "take_statistics_target"
+                    | "hud_show_main"
+                    | "open_statistics"
+                    | "quit_app"
+            )
+        {
+            invoke.resolver.reject("此命令在星汇主窗口不可用。");
+            return true;
+        }
+        if constella
+            && matches!(
+                invoke.message.command(),
+                "native_mcp_clients"
+                    | "native_claude_plugin"
+                    | "native_deepseek_plugin"
+                    | "web_sign_in"
+                    | "inspect_request"
+                    | "held_request"
+                    | "open_update"
+            )
+        {
+            invoke
+                .resolver
+                .reject("This integration is disabled in Constella.");
+            return true;
+        }
+        if web_sign_in::foreign(invoke.message.webview_ref().label()) {
+            invoke
+                .resolver
+                .reject("Agent HUD's commands are not open to this page");
+            return true;
+        }
+        commands(invoke)
+    }
+}

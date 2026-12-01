@@ -2,16 +2,16 @@
 //! theme, gains focus or resizes.
 use tauri::{Manager, Window, WindowEvent};
 
-use crate::{activity, auxiliary, constella_chat, coordinator, shell, web_sign_in};
+use crate::{activity, auxiliary, constella_main, coordinator, shell, web_sign_in};
 
 pub(crate) fn handle(window: &Window, event: &WindowEvent) {
     if let WindowEvent::CloseRequested { api, .. } = event {
         if web_sign_in::foreign(window.label()) {
             return;
         }
-        if window.label() == constella_chat::LABEL {
-            if let Some(chat) = window.app_handle().get_webview_window(window.label()) {
-                constella_chat::save_geometry(&chat);
+        if window.label() == constella_main::LABEL {
+            if let Some(main) = window.app_handle().get_webview_window(window.label()) {
+                constella_main::save_geometry(&main);
             }
         }
         if auxiliary::closes(window.label()) {

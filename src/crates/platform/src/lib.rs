@@ -88,6 +88,16 @@ pub fn client_executable(name: &str) -> Option<std::path::PathBuf> {
     let env = std::env::vars().collect::<os::Environment>();
     os::find_engine(&home, &env, name)
 }
+/// Executable discovery for Constella. The macOS locator only needs PATH for
+/// these agent names, so it never collects the process's full environment.
+pub fn constella_client_executable(name: &str) -> Option<std::path::PathBuf> {
+    let home = os::home_dir().ok()?;
+    let env = std::env::var("PATH")
+        .ok()
+        .map(|path| [("PATH".into(), path)].into())
+        .unwrap_or_default();
+    os::find_engine(&home, &env, name).filter(|path| path.is_absolute())
+}
 use std::path::{Path, PathBuf};
 
 pub struct NativePlatform {

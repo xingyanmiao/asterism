@@ -12,12 +12,13 @@ interface Snapshot {
   notice?: string;
 }
 
-export function ChatWindow() {
+export function ChatWindow({ active = true }: { active?: boolean }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [error, setError] = useState<string>();
 
   useEffect(() => {
+    if (!active) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     setError(undefined);
@@ -49,7 +50,7 @@ export function ChatWindow() {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [selected]);
+  }, [active, selected]);
 
   const loading =
     !error &&
@@ -60,9 +61,7 @@ export function ChatWindow() {
   const notice = error ?? (loading ? "正在读取群聊…" : snapshot?.notice);
 
   return (
-    <main
-      style={{ height: "100dvh", display: "flex", flexDirection: "column" }}
-    >
+    <main style={{ height: "100%", display: "flex", flexDirection: "column" }}>
       {notice && (
         <p
           role={error || snapshot?.notice ? "alert" : "status"}

@@ -1,123 +1,11 @@
-use serde::{Deserialize, Serialize};
-use std::{
-    path::PathBuf,
-    process::{Command, Stdio},
-    sync::{Mutex, PoisonError},
-};
-use tauri::{AppHandle, Manager, WebviewWindow};
+use serde::Serialize;
+use std::process::{Command, Stdio};
+use tauri::{Manager, WebviewWindow};
 
-use crate::{AppState, appearance, shell};
+use crate::{AppState, constella_main};
 
 mod data;
 use data::{FlowNode, Member, Message, Seat, Team, parse_jsonl};
-
-pub(crate) const LABEL: &str = "constella-chat";
-
-#[derive(Default)]
-pub(crate) struct ChatWindow(Mutex<()>);
-
-#[derive(Deserialize, Serialize)]
-struct Geometry {
-    x: i32,
-    y: i32,
-    width: f64,
-    height: f64,
-}
-
-fn geometry_path() -> Result<PathBuf, String> {
-    Ok(agent_hud_runtime::local_tools_directory()?.join("chat-window.json"))
-}
-
-pub(crate) fn save_geometry(window: &WebviewWindow) {
-    let (Ok(size), Ok(position), Ok(scale), Ok(path)) = (
-        window.inner_size(),
-        window.outer_position(),
-        window.scale_factor(),
-        geometry_path(),
-    ) else {
-        return;
-    };
-    if window.is_minimized().unwrap_or(true) || window.is_fullscreen().unwrap_or(true) {
-        return;
-    }
-    let logical = size.to_logical::<f64>(scale);
-    let geometry = Geometry {
-        x: position.x,
-        y: position.y,
-        width: logical.width,
-        height: logical.height,
-    };
-    if let Ok(bytes) = serde_json::to_vec(&geometry) {
-        let temporary = path.with_extension("tmp");
-        if std::fs::write(&temporary, bytes).is_ok() {
-            let _ = std::fs::rename(temporary, path);
-        }
-    }
-}
-
-pub(crate) fn show(app: &AppHandle) {
-    let app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        if let Err(error) = open(&app) {
-            eprintln!("星汇群聊窗口: {error}");
-        }
-    });
-}
-
-fn open(app: &AppHandle) -> Result<(), String> {
-    let state = app.state::<ChatWindow>();
-    let _guard = state.0.lock().unwrap_or_else(PoisonError::into_inner);
-    let window = match app.get_webview_window(LABEL) {
-        Some(window) => window,
-        None => {
-            let saved: Option<Geometry> = geometry_path()
-                .ok()
-                .and_then(|path| std::fs::read(path).ok())
-                .and_then(|bytes| serde_json::from_slice(&bytes).ok());
-            let builder = tauri::WebviewWindowBuilder::new(
-                app,
-                LABEL,
-                tauri::WebviewUrl::App("index.html?surface=chat".into()),
-            )
-            .title("群聊 · 星汇 Constella")
-            .inner_size(1100.0, 740.0)
-            .min_inner_size(520.0, 400.0)
-            .center();
-            let window = appearance::build(app, builder)?;
-            if let Some(saved) = saved {
-                restore_geometry(&window, saved);
-            }
-            window
-        }
-    };
-    shell::window_opened(&window);
-    window.unminimize().map_err(|e| e.to_string())?;
-    window.show().map_err(|e| e.to_string())?;
-    window.set_focus().map_err(|e| e.to_string())
-}
-
-fn restore_geometry(window: &WebviewWindow, saved: Geometry) {
-    if let Ok(monitors) = window.available_monitors() {
-        for monitor in monitors {
-            let area = monitor.work_area();
-            let left = f64::from(area.position.x);
-            let top = f64::from(area.position.y);
-            let x = f64::from(saved.x);
-            let y = f64::from(saved.y);
-            let right = left + f64::from(area.size.width);
-            let bottom = top + f64::from(area.size.height);
-            if x >= left && x + 100.0 <= right && y >= top && y + 40.0 <= bottom {
-                let scale = monitor.scale_factor();
-                let _ = window.set_size(tauri::LogicalSize::new(
-                    saved.width.clamp(520.0, ((right - x) / scale).max(520.0)),
-                    saved.height.clamp(400.0, ((bottom - y) / scale).max(400.0)),
-                ));
-                let _ = window.set_position(tauri::PhysicalPosition::new(saved.x, saved.y));
-                break;
-            }
-        }
-    }
-}
 
 const READ_ERROR: &str = "暂时无法读取群聊。请确认 agmsg 已安装且本地记录可读取，星汇会自动重试。";
 
@@ -233,8 +121,8 @@ pub(crate) async fn constella_chat_snapshot(
     window: WebviewWindow,
     selected: Option<String>,
 ) -> Result<Snapshot, String> {
-    if window.label() != LABEL || !window.state::<AppState>().constella {
-        return Err("群聊数据仅在星汇群聊窗口中可读。".into());
+    if window.label() != constella_main::LABEL || !window.state::<AppState>().constella {
+        return Err("群聊数据仅在星汇主窗口中可读。".into());
     }
     tauri::async_runtime::spawn_blocking(move || snapshot(selected))
         .await

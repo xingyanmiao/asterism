@@ -146,10 +146,17 @@ pub(crate) async fn open_statistics(
     tauri::async_runtime::spawn_blocking(move || show_statistics(&handle))
         .await
         .map_err(|error| format!("Statistics window worker failed: {error}"))??;
-    if let Some(session_id) = session_id {
-        let _ = app.emit("statistics:session", session_id);
-    } else if let Some(tab) = tab {
-        let _ = app.emit("statistics:tab", tab);
+    if tab.is_some() || session_id.is_some() {
+        let label = if app.state::<crate::AppState>().constella {
+            crate::constella_main::LABEL
+        } else {
+            "statistics"
+        };
+        let _ = app.emit_to(
+            tauri::EventTarget::webview_window(label),
+            "statistics:target",
+            (),
+        );
     }
     Ok(())
 }
@@ -170,11 +177,14 @@ pub(crate) fn take_statistics_target(
 pub(crate) fn closes(label: &str) -> bool {
     matches!(
         label,
-        "main" | "statistics" | crate::inspect::marking::LABEL | crate::constella_chat::LABEL
+        "main" | "statistics" | crate::inspect::marking::LABEL | crate::constella_main::LABEL
     )
 }
 
 pub(crate) fn show_statistics(app: &tauri::AppHandle) -> Result<(), String> {
+    if app.state::<crate::AppState>().constella {
+        return crate::constella_main::open(app, crate::constella_main::Page::Hud);
+    }
     let windows = app.state::<AuxiliaryWindows>();
     let _guard = windows.lock.lock().unwrap_or_else(PoisonError::into_inner);
     let window = match app.get_webview_window("statistics") {

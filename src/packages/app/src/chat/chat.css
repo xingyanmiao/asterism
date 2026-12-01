@@ -1,6 +1,6 @@
-/* 星汇 Constella · 群聊专用 token（星昼 Light / 星夜 Dark · 星耀靛蓝）
- * 只挂在 .constella-chat 作用域内，不改宿主全局主题。 */
+/* 星汇主窗口与群聊共用星昼、星夜和星耀靛蓝配色。 */
 
+.constella-colors,
 .constella-chat {
   --chat-brand: #4f5bd5;
   --chat-brand-strong: #3f4ac2;
@@ -68,6 +68,7 @@
   min-height: 0;
 }
 
+[data-theme="dark"].constella-colors,
 .dark .constella-chat,
 [data-theme="dark"] .constella-chat,
 .constella-chat.constella-chat--dark {

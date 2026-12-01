@@ -53,6 +53,7 @@ export interface AppProps {
   version?: string;
 }
 const PictureView = lazy(() => import("./HUDPicture"));
+const ConstellaMain = lazy(() => import("./constella/MainWindow"));
 const MarkWindow = lazy(() => import("./mark/MarkWindow"));
 const noFooterActions = (): FooterAction[] => [];
 export default function App(props: AppProps = {}) {
@@ -71,7 +72,8 @@ function AppContent({
 }: AppProps) {
   const parameters = new URLSearchParams(location.search);
   const surface = parameters.get("surface") === "hud";
-  const statistics = parameters.get("window") === "statistics";
+  const constellaMain = parameters.get("window") === "constella";
+  const statistics = constellaMain || parameters.get("window") === "statistics";
   const mark = parameters.get("window") === "mark";
   const settings = !surface && !statistics && !mark;
   // The app plans the HUD windows, draws the menu bar and directs the Bots
@@ -259,19 +261,25 @@ function AppContent({
       ) : null,
     );
   if (mark) return provide(<MarkWindow theme={theme} />);
-  if (statistics)
+  if (statistics) {
+    const statisticsView = {
+      snapshot,
+      theme,
+      act,
+      windowActive,
+      demo,
+      error,
+      refresh,
+      sourceMenu,
+    };
     return provide(
-      <StatisticsWindow
-        snapshot={snapshot}
-        theme={theme}
-        act={act}
-        windowActive={windowActive}
-        demo={demo}
-        error={error}
-        refresh={refresh}
-        sourceMenu={sourceMenu}
-      />,
+      constellaMain ? (
+        <ConstellaMain {...statisticsView} />
+      ) : (
+        <StatisticsWindow {...statisticsView} />
+      ),
     );
+  }
   const settingsProps = snapshot
     ? {
         snapshot,
