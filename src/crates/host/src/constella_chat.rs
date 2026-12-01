@@ -125,10 +125,12 @@ fn get(home: &std::path::Path, args: &[&str]) -> Result<String, String> {
     // The installed API can attempt storage initialization on older stores.
     // The child may read the official API, but it cannot modify the store or
     // connect to a remote service. Fail closed if the profile cannot load.
+    // /bin/bash 3.2 writes here-documents under /tmp, so that one folder stays
+    // writable; the agmsg store under ~/.agmsg does not.
     let output = Command::new("/usr/bin/sandbox-exec")
         .args([
             "-p",
-            "(version 1) (allow default) (deny network*) (deny file-write*) (allow file-write* (literal \"/dev/null\"))",
+            "(version 1) (allow default) (deny network*) (deny file-write*) (allow file-write* (literal \"/dev/null\") (subpath \"/private/tmp\"))",
             "/bin/bash",
         ])
         .arg(home.join(".agents/skills/agmsg/scripts/api.sh"))
