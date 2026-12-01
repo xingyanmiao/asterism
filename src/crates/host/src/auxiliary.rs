@@ -170,7 +170,7 @@ pub(crate) fn take_statistics_target(
 pub(crate) fn closes(label: &str) -> bool {
     matches!(
         label,
-        "main" | "statistics" | crate::inspect::marking::LABEL
+        "main" | "statistics" | crate::inspect::marking::LABEL | crate::constella_chat::LABEL
     )
 }
 

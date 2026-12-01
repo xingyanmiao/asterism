@@ -41,3 +41,11 @@ COREPACK_ENABLE_NETWORK=0 CARGO_NET_OFFLINE=true pnpm run build:macos
 默认产物为 `target/release/bundle/macos/星汇 Constella.app`。离线构建通过，Info.plist、arm64 可执行文件、图标、LICENSE 和归属声明已核对。ad hoc 签名通过严格验证。249 项 TypeScript 测试及类型检查通过。Rust 平台定向测试因离线缓存缺少 errno v0.3.14 未执行。构建验证只检查产物文件，没有启动 App。运行验证由主管执行。首先确认与官方版同时打开时各自的进程、锁和唤回行为，再检查登录项、原生宿主、Agent 配置与网络连接是否发生变动。还需实测不同 macOS 版本的 WebKit 数据域、菜单栏浅深色模板渲染，以及过长主目录路径下 Unix socket 的唤回表现。本阶段使用本地 ad hoc 签名，未做发布签名或公证，也未在 Windows/Linux 实测。
 
 当前工作环境禁止写入仓库的 `.git`，创建 `constella` 分支时无法创建 `refs/heads/constella.lock`。改动暂留在原有 `main` 工作区，Git 分支、提交和远端均未变动。
+
+## 第二阶段群聊
+
+星汇菜单栏的「群聊…」打开独立单例。关闭后卸载聊天页面并停止轮询，菜单栏和 HUD 继续运行。窗口尺寸和位置保存在星汇自己的 `~/Library/Application Support/Constella/chat-window.json`。
+
+只有星汇自己的群聊 WebView 可以调用群聊快照命令。每次读取由绝对路径 `/bin/bash` 调用已安装的 agmsg `api.sh get teams`、`get teams <team> members` 和 `get teams <team> messages --limit 200`，使用固定系统 PATH 和清理后的环境。每轮完成约三秒后重试。当前群显示最近 200 条，未读固定为零。群聊页面没有发送入口，也没有应用内 agmsg 持久化、账号或凭据集成。
+
+已安装的 API 内部可能尝试初始化旧存储。星汇将调用放在 macOS 子进程沙箱中，禁止文件写入（`/dev/null` 除外）和联网。如果沙箱不可用或存储读取需要写入，界面提示读取失败。没有非沙箱回退。Codex 终端禁止嵌套该沙箱，带此限制的本地历史读取、Dock 启动和窗口行为由主管在运行验证中确认。

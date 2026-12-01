@@ -1,0 +1,277 @@
+import { AlertCircle, Clock, MessageSquare, Search, X } from "lucide-react";
+import * as React from "react";
+import { formatClock, formatDayLabel, highlightText, sameDay } from "./format";
+import { isOwnMember, kindColorClass, memberById } from "./members";
+import type { Member, Message } from "./types";
+
+export interface MessageListProps {
+  messages: readonly Message[];
+  members: readonly Member[];
+  /** Controlled search query for ⌘F highlight. */
+  searchQuery?: string;
+  onSearchQueryChange?: (query: string) => void;
+  /** When set, scroll to and pulse this message (from flow click). */
+  highlightMessageId?: string | null;
+  onHighlightConsumed?: () => void;
+  /** Show the inline search bar (ChatLayout toggles via ⌘F). */
+  searchOpen?: boolean;
+  onSearchOpenChange?: (open: boolean) => void;
+  emptyLabel?: string;
+}
+
+type ClusterPosition = "single" | "start" | "middle" | "end";
+
+function isSameCluster(
+  a: Message | undefined,
+  b: Message | undefined,
+): boolean {
+  if (!a || !b) return false;
+  if (a.from !== b.from) return false;
+  if (!sameDay(a.sentAt, b.sentAt)) return false;
+  return (
+    Math.abs(new Date(b.sentAt).getTime() - new Date(a.sentAt).getTime()) <
+    5 * 60_000
+  );
+}
+
+export function MessageList({
+  messages,
+  members,
+  searchQuery = "",
+  onSearchQueryChange,
+  highlightMessageId = null,
+  onHighlightConsumed,
+  searchOpen = false,
+  onSearchOpenChange,
+  emptyLabel = "还没有消息，打个招呼吧",
+}: MessageListProps) {
+  const scrollerRef = React.useRef<HTMLDivElement>(null);
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const [pulsingId, setPulsingId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!highlightMessageId) return;
+    const el = scrollerRef.current?.querySelector(
+      `[data-message-id="${CSS.escape(highlightMessageId)}"]`,
+    );
+    if (el instanceof HTMLElement) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setPulsingId(highlightMessageId);
+      const t = window.setTimeout(() => {
+        setPulsingId((cur) => (cur === highlightMessageId ? null : cur));
+        onHighlightConsumed?.();
+      }, 1200);
+      return () => window.clearTimeout(t);
+    }
+    onHighlightConsumed?.();
+    return undefined;
+  }, [highlightMessageId, onHighlightConsumed, messages]);
+
+  React.useEffect(() => {
+    if (searchOpen) {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    }
+  }, [searchOpen]);
+
+  const sorted = React.useMemo(
+    () =>
+      [...messages].sort(
+        (a, b) => new Date(a.sentAt).getTime() - new Date(b.sentAt).getTime(),
+      ),
+    [messages],
+  );
+
+  const matchCount = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return 0;
+    return sorted.filter((m) => m.body.toLowerCase().includes(q)).length;
+  }, [sorted, searchQuery]);
+
+  return (
+    <div className="constella-chat__msg-wrap" data-slot="message-list">
+      {searchOpen ? (
+        <div className="constella-chat__search-bar">
+          <Search
+            size={14}
+            className="constella-chat__search-icon"
+            aria-hidden="true"
+          />
+          <input
+            ref={searchInputRef}
+            value={searchQuery}
+            placeholder="搜索消息…"
+            aria-label="搜索消息"
+            onChange={(e) => onSearchQueryChange?.(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                onSearchOpenChange?.(false);
+                onSearchQueryChange?.("");
+              }
+            }}
+          />
+          {searchQuery.trim().length > 0 ? (
+            <span className="constella-chat__search-count">
+              {matchCount} 条匹配
+            </span>
+          ) : null}
+          <button
+            type="button"
+            className="constella-chat__icon-btn"
+            aria-label="关闭搜索"
+            onClick={() => {
+              onSearchOpenChange?.(false);
+              onSearchQueryChange?.("");
+            }}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      ) : null}
+
+      <div className="constella-chat__scroll" ref={scrollerRef}>
+        {sorted.length === 0 ? (
+          <div className="constella-chat__empty constella-chat__empty--full">
+            <div className="constella-chat__empty-icon" aria-hidden="true">
+              <MessageSquare size={22} />
+            </div>
+            <div className="constella-chat__empty-title">{emptyLabel}</div>
+            <div className="constella-chat__empty-sub">
+              在下方选择收件人并输入消息，右侧流程图会实时同步进展
+            </div>
+          </div>
+        ) : (
+          <div className="constella-chat__messages">
+            {sorted.map((msg, index) => {
+              const prev = sorted[index - 1];
+              const next = sorted[index + 1];
+              const showDay = !prev || !sameDay(prev.sentAt, msg.sentAt);
+              const mine = isOwnMember(members, msg.from);
+              const member = memberById(members, msg.from);
+              const hasPrevInCluster = !showDay && isSameCluster(prev, msg);
+              const hasNextInCluster = isSameCluster(msg, next);
+              const clusterPos: ClusterPosition =
+                hasPrevInCluster && hasNextInCluster
+                  ? "middle"
+                  : hasPrevInCluster
+                    ? "end"
+                    : hasNextInCluster
+                      ? "start"
+                      : "single";
+
+              const body = msg.body;
+              const parts = highlightText(body, searchQuery);
+              const showSender = !mine && !hasPrevInCluster;
+              const targetNames =
+                msg.to.length > 0
+                  ? msg.to
+                      .map((id) => memberById(members, id)?.name ?? id)
+                      .join("、")
+                  : null;
+              const isFailed = msg.status === "failed";
+              const isSending = msg.status === "sending";
+
+              return (
+                <React.Fragment key={msg.id}>
+                  {showDay ? (
+                    <div className="constella-chat__day">
+                      {formatDayLabel(msg.sentAt)}
+                    </div>
+                  ) : null}
+                  <div
+                    className="constella-chat__row"
+                    data-mine={mine ? "true" : "false"}
+                    data-cluster={hasPrevInCluster ? "continued" : "start"}
+                    data-pos={clusterPos}
+                    data-message-id={msg.id}
+                  >
+                    {showSender ? (
+                      <div className="constella-chat__sender-line">
+                        <span
+                          className={`constella-chat__sender ${kindColorClass(member?.kind ?? "other")}`}
+                        >
+                          {member?.name ?? msg.from}
+                        </span>
+                        {targetNames ? (
+                          <span className="constella-chat__recipient-tag">
+                            → {targetNames}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : mine && targetNames && !hasPrevInCluster ? (
+                      <div className="constella-chat__sender-line constella-chat__sender-line--mine">
+                        <span className="constella-chat__recipient-tag">
+                          发给 {targetNames}
+                        </span>
+                      </div>
+                    ) : null}
+
+                    <div className="constella-chat__bubble-row">
+                      {mine && isFailed ? (
+                        <span
+                          className="constella-chat__fail-flag"
+                          title="发送失败"
+                          aria-label="发送失败"
+                        >
+                          <AlertCircle size={15} />
+                        </span>
+                      ) : null}
+                      <div
+                        className={
+                          pulsingId === msg.id
+                            ? "constella-chat__bubble constella-chat__pulse"
+                            : "constella-chat__bubble"
+                        }
+                        data-status={msg.status ?? "sent"}
+                      >
+                        <div className="constella-chat__bubble-body">
+                          {parts.map((p, i) =>
+                            p.type === "mark" ? (
+                              <mark
+                                key={i}
+                                className="constella-chat__highlight"
+                              >
+                                {p.value}
+                              </mark>
+                            ) : (
+                              <React.Fragment key={i}>{p.value}</React.Fragment>
+                            ),
+                          )}
+                        </div>
+                        <div className="constella-chat__bubble-meta">
+                          {isFailed ? (
+                            <span className="constella-chat__status-failed">
+                              <AlertCircle size={11} aria-hidden="true" />
+                              发送失败
+                            </span>
+                          ) : isSending ? (
+                            <span className="constella-chat__status-sending">
+                              <Clock size={11} aria-hidden="true" />
+                              发送中…
+                            </span>
+                          ) : null}
+                          <span className="constella-chat__bubble-time">
+                            {formatClock(msg.sentAt)}
+                          </span>
+                        </div>
+                      </div>
+                      {!mine && isFailed ? (
+                        <span
+                          className="constella-chat__fail-flag"
+                          title="发送失败"
+                          aria-label="发送失败"
+                        >
+                          <AlertCircle size={15} />
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </React.Fragment>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

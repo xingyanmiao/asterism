@@ -12,6 +12,7 @@ mod capture;
 mod claude_plugin;
 mod cli;
 mod client_cli;
+mod constella_chat;
 mod coordinator;
 mod deepseek_plugin;
 mod demo;
@@ -120,11 +121,13 @@ pub fn run_with_options(
         .manage(appearance::Appearance::load(demo))
         .manage(options.clone())
         .manage(AppState { demo, constella })
+        .manage(constella_chat::ChatWindow::default())
         .invoke_handler({
             let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
                 requests::native_request,
                 backend::cached_snapshot,
                 startup_mode,
+                constella_chat::constella_chat_snapshot,
                 appearance::window_appearance,
                 requests::presentation_request,
                 mcp_clients::native_mcp_clients,
@@ -158,6 +161,12 @@ pub fn run_with_options(
             // A sign-in window shows another site's page: none of Agent
             // HUD's commands answer it, whatever its capabilities say.
             move |invoke| {
+                if invoke.message.webview_ref().label() == constella_chat::LABEL
+                    && invoke.message.command() != "constella_chat_snapshot"
+                {
+                    invoke.resolver.reject("此窗口仅用于读取群聊。");
+                    return true;
+                }
                 if constella
                     && matches!(
                         invoke.message.command(),
@@ -307,6 +316,9 @@ pub fn run_with_options(
                 api.prevent_exit();
             }
             if matches!(event, tauri::RunEvent::Exit) {
+                if let Some(window) = app.get_webview_window(constella_chat::LABEL) {
+                    constella_chat::save_geometry(&window);
+                }
                 coordinator::stop(app);
                 screens::shutdown(app);
                 inspect::shutdown(app);

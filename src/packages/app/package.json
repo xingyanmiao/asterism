@@ -8,6 +8,7 @@
   },
   "exports": {
     ".": "./src/App.tsx",
+    "./chat": "./src/chat/ChatWindow.tsx",
     "./extension": "./src/extension.ts",
     "./styles.css": "./src/styles.css"
   },

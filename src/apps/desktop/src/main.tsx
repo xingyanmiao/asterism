@@ -23,7 +23,11 @@ function render(children: React.ReactNode) {
   );
 }
 
-if (nativeSurface) {
+if (surface === "chat") {
+  void import("@agent-hud/app/chat").then(({ ChatWindow }) =>
+    render(<ChatWindow />),
+  );
+} else if (nativeSurface) {
   // Pictures choose a language from their job. Both surfaces keep their own
   // loading and error paths rather than preloading the system language.
   render(<App localOnly />);

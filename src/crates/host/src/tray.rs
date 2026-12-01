@@ -38,6 +38,7 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "tray-settings" => crate::auxiliary::show(app),
             "tray-statistics" => statistics(app),
+            "tray-chat" => crate::constella_chat::show(app),
             "tray-toggle-glow" => crate::coordinator::toggle_glow(app),
             "tray-refresh" => crate::auxiliary::refresh_data(app),
             "tray-update" => crate::coordinator::open_update_page(app),
@@ -155,6 +156,15 @@ fn make_menu(app: &tauri::AppHandle, state: &Presentation) -> tauri::Result<Menu
         true,
         None::<&str>,
     )?)?;
+    if tauri::Manager::state::<crate::AppState>(app).constella {
+        menu.append(&MenuItem::with_id(
+            app,
+            "tray-chat",
+            "群聊…",
+            true,
+            None::<&str>,
+        )?)?;
+    }
     menu.append(&MenuItem::with_id(
         app,
         "tray-refresh",

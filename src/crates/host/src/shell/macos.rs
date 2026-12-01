@@ -55,7 +55,10 @@ pub(crate) fn window_opened(window: &tauri::WebviewWindow) {
 /// window is open.
 pub(crate) fn windows_changed(app: &tauri::AppHandle) {
     let any_open = app.webview_windows().iter().any(|(label, w)| {
-        (matches!(label.as_str(), "main" | "statistics") || crate::web_sign_in::foreign(label))
+        (matches!(
+            label.as_str(),
+            "main" | "statistics" | crate::constella_chat::LABEL
+        ) || crate::web_sign_in::foreign(label))
             && (w.is_visible().unwrap_or(false) || w.is_minimized().unwrap_or(false))
     });
     let _ = app.set_activation_policy(if any_open {
