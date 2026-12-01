@@ -1,0 +1,264 @@
+/* 星汇 Constella · 左侧竖排图标栏（宽 60px · 星昼 Light / 星夜 Dark）
+ * 样式严格限定在 .constella-rail 作用域内，不改宿主全局样式。 */
+
+.constella-rail {
+  --rail-brand: #4f5bd5;
+  --rail-brand-glow: rgba(79, 91, 213, 0.32);
+  --rail-brand-ring: rgba(79, 91, 213, 0.36);
+
+  --rail-bg: #f2f4fa;
+  --rail-line: rgba(15, 23, 42, 0.08);
+  --rail-ink: #0f172a;
+  --rail-muted: #5c6b82;
+  --rail-hover: rgba(15, 23, 42, 0.055);
+  --rail-active-bg: color-mix(in srgb, var(--rail-brand) 12%, #ffffff);
+  --rail-active-border: color-mix(in srgb, var(--rail-brand) 22%, transparent);
+
+  --rail-tip-bg: #0f172a;
+  --rail-tip-ink: #f8fafc;
+  --rail-tip-muted: #94a3b8;
+  --rail-tip-border: rgba(255, 255, 255, 0.08);
+  --rail-tip-shadow:
+    0 8px 22px rgba(15, 23, 42, 0.22), 0 1px 3px rgba(15, 23, 42, 0.12);
+
+  --rail-badge: #ff3b30;
+  --rail-font:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI",
+    sans-serif;
+
+  position: relative;
+  z-index: 20;
+  width: 60px;
+  min-width: 60px;
+  max-width: 60px;
+  height: 100%;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 0 12px;
+  background: var(--rail-bg);
+  border-right: 1px solid var(--rail-line);
+  color: var(--rail-ink);
+  font-family: var(--rail-font);
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  overflow: visible;
+  box-sizing: border-box;
+}
+
+.dark .constella-rail,
+[data-theme="dark"] .constella-rail,
+.constella-rail.constella-rail--dark {
+  --rail-brand: #8192ff;
+  --rail-brand-glow: rgba(129, 146, 255, 0.45);
+  --rail-brand-ring: rgba(129, 146, 255, 0.44);
+
+  --rail-bg: #10141f;
+  --rail-line: rgba(255, 255, 255, 0.09);
+  --rail-ink: #edf2fa;
+  --rail-muted: #93a1b9;
+  --rail-hover: rgba(255, 255, 255, 0.065);
+  --rail-active-bg: color-mix(
+    in srgb,
+    var(--rail-brand) 18%,
+    rgba(255, 255, 255, 0.03)
+  );
+  --rail-active-border: color-mix(in srgb, var(--rail-brand) 30%, transparent);
+
+  --rail-tip-bg: #20293d;
+  --rail-tip-ink: #edf2fa;
+  --rail-tip-muted: #93a1b9;
+  --rail-tip-border: rgba(255, 255, 255, 0.12);
+  --rail-tip-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.05);
+
+  --rail-badge: #ff453a;
+}
+
+.constella-rail *,
+.constella-rail *::before,
+.constella-rail *::after {
+  box-sizing: border-box;
+}
+
+.constella-rail__top-slot {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+
+.constella-rail__group {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.constella-rail__spacer {
+  flex: 1;
+  min-height: 12px;
+}
+
+.constella-rail__divider {
+  width: 24px;
+  height: 1px;
+  margin: 8px 0;
+  background: var(--rail-line);
+  flex-shrink: 0;
+}
+
+.constella-rail__item-wrap {
+  position: relative;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* 选中项左侧细亮条（贴齐图标栏左缘） */
+.constella-rail__item-wrap[data-active="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 22px;
+  transform: translateY(-50%);
+  border-radius: 0 3px 3px 0;
+  background: var(--rail-brand);
+  box-shadow: 0 0 8px var(--rail-brand-glow);
+}
+
+.constella-rail__btn {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--rail-muted);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    background 130ms ease,
+    color 130ms ease,
+    border-color 130ms ease,
+    transform 100ms ease;
+}
+
+.constella-rail__btn:hover {
+  background: var(--rail-hover);
+  color: var(--rail-ink);
+}
+
+.constella-rail__btn:active {
+  transform: scale(0.95);
+}
+
+.constella-rail__btn:focus-visible {
+  outline: 2px solid var(--rail-brand-ring);
+  outline-offset: 2px;
+}
+
+.constella-rail__btn[data-active="true"] {
+  background: var(--rail-active-bg);
+  border-color: var(--rail-active-border);
+  color: var(--rail-brand);
+}
+
+.constella-rail__btn[data-active="true"]:hover {
+  color: var(--rail-brand);
+}
+
+.constella-rail__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.constella-rail__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  line-height: 1;
+}
+
+.constella-rail__badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--rail-badge);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--rail-bg);
+  pointer-events: none;
+}
+
+/* 悬停 / 键盘聚焦显示文字提示 */
+.constella-rail__tooltip {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-50%) translateX(-4px);
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--rail-tip-bg);
+  color: var(--rail-tip-ink);
+  border: 1px solid var(--rail-tip-border);
+  box-shadow: var(--rail-tip-shadow);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease,
+    visibility 120ms ease;
+}
+
+.constella-rail__tooltip-key {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--rail-tip-muted);
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.constella-rail__item-wrap:hover .constella-rail__tooltip,
+.constella-rail__item-wrap:focus-within .constella-rail__tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%) translateX(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .constella-rail__btn,
+  .constella-rail__tooltip {
+    transition: none;
+  }
+}

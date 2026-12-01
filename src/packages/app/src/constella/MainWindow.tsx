@@ -1,88 +1,59 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { Puzzle, Settings } from "lucide-react";
-import { useEffect, useState, type ComponentProps } from "react";
+import {
+  useEffect,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { StatisticsWindow } from "../StatisticsWindow";
 import { ChatWindow } from "../chat/ChatWindow";
-import { Extensions } from "./Extensions";
+import { Extensions, GroupSettings, SaveError } from "./Extensions";
+import { createDefaultRailItems, IconRail } from "./icons/IconRail";
+import { useAgentSettings } from "./use-agent-settings";
 import "./main-window.css";
 
-const pages = [
-  { id: "hud", title: "HUD", icon: HudIcon },
-  { id: "chat", title: "群聊", icon: ChatIcon },
-  { id: "extensions", title: "拓展", icon: Puzzle },
-] as const;
-type Page = (typeof pages)[number]["id"];
+const railItems = createDefaultRailItems();
+type Page = "hud" | "chat" | "extensions";
+type Destination = Page | "hud-settings";
 
-function HudIcon() {
-  // The 22 × 11 HUD silhouette used by the native status icon.
-  return (
-    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden>
-      <rect
-        x="1"
-        y="6"
-        width="20"
-        height="10"
-        rx="4"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <rect
-        x="3.5"
-        y="8.5"
-        width="15"
-        height="5"
-        rx="2"
-        fill="currentColor"
-        fillOpacity=".35"
-      />
-    </svg>
-  );
-}
-
-function ChatIcon() {
-  return (
-    <svg
-      width="22"
-      height="22"
-      viewBox="0 0 18 18"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.25"
-      aria-hidden
-    >
-      <circle cx="9" cy="6.1" r="3.45" />
-      <circle cx="11.75" cy="10.85" r="3.45" />
-      <circle cx="6.25" cy="10.85" r="3.45" />
-    </svg>
-  );
-}
-
-export default function MainWindow(
-  props: ComponentProps<typeof StatisticsWindow>,
-) {
+export default function MainWindow({
+  hudSettings,
+  ...props
+}: ComponentProps<typeof StatisticsWindow> & { hudSettings: ReactNode }) {
   const [page, setPage] = useState<Page | null>(() =>
     isTauri() ? null : "hud",
   );
-  const [settingsError, setSettingsError] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const needsAgentSettings =
+    page === "extensions" || (page === "chat" && settingsOpen);
+  const agentSettings = useAgentSettings(needsAgentSettings);
+  const selectPage = (id: Page) => {
+    setSettingsOpen(false);
+    setPage(id);
+  };
   useEffect(() => {
     if (!isTauri()) return;
     let stopped = false;
     let revision = 0;
-    const subscription = getCurrentWebviewWindow().listen<Page>(
+    const applyDestination = (destination: Destination) => {
+      setPage(destination === "hud-settings" ? "hud" : destination);
+      setSettingsOpen(destination === "hud-settings");
+    };
+    const subscription = getCurrentWebviewWindow().listen<Destination>(
       "constella:page",
       ({ payload }) => {
         if (stopped) return;
         revision += 1;
-        setPage(payload);
+        applyDestination(payload);
       },
     );
     void subscription
       .then(async () => {
         if (stopped) return;
         const before = revision;
-        const initial = await invoke<Page>("constella_page");
-        if (!stopped && before === revision) setPage(initial);
+        const initial = await invoke<Destination>("constella_page");
+        if (!stopped && before === revision) applyDestination(initial);
       })
       .catch(() => {
         if (!stopped) setPage((current) => current ?? "hud");
@@ -96,65 +67,101 @@ export default function MainWindow(
     };
   }, []);
 
-  function openSettings() {
-    setSettingsError(false);
-    if (isTauri()) {
-      void invoke("hud_show_main").catch(() => setSettingsError(true));
-    } else {
-      window.open("?window=settings", "_blank");
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        !event.metaKey ||
+        event.shiftKey ||
+        event.altKey ||
+        event.ctrlKey
+      )
+        return;
+      switch (event.key) {
+        case "1":
+          selectPage("hud");
+          break;
+        case "2":
+          selectPage("chat");
+          break;
+        case "3":
+          selectPage("extensions");
+          break;
+        case ",":
+          if (page) setSettingsOpen((open) => !open);
+          break;
+        default:
+          return;
+      }
+      event.preventDefault();
     }
-  }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [page]);
 
   return (
     <div className="constella-main constella-colors" data-theme={props.theme}>
-      <nav className="constella-rail" aria-label="星汇主窗口">
-        {pages.map(({ id, title, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            aria-label={title}
-            aria-current={page === id ? "page" : undefined}
-            data-tooltip={title}
-            onClick={() => setPage(id)}
-          >
-            <Icon size={22} aria-hidden />
-          </button>
-        ))}
-        <button
-          type="button"
-          aria-label="设置"
-          data-tooltip="设置"
-          onClick={openSettings}
-        >
-          <Settings size={22} aria-hidden />
-        </button>
-      </nav>
+      <IconRail
+        items={railItems}
+        activeId={settingsOpen ? "settings" : (page ?? "")}
+        onSelect={(id) => {
+          if (id === "settings" && page) setSettingsOpen((open) => !open);
+          if (id === "hud" || id === "chat" || id === "extensions")
+            selectPage(id);
+        }}
+      />
       <div className="constella-main-pages">
-        {settingsError && (
-          <p className="constella-settings-error" role="alert">
-            暂时无法打开设置。
-          </p>
-        )}
+        <SaveError settings={agentSettings} />
         <section
           className="constella-main-page"
-          hidden={page !== "hud"}
+          hidden={page !== "hud" || settingsOpen}
           aria-label="HUD"
         >
           <StatisticsWindow
             {...props}
-            windowActive={props.windowActive && page === "hud"}
+            windowActive={props.windowActive && page === "hud" && !settingsOpen}
           />
         </section>
+        {page === "hud" && settingsOpen && (
+          <section className="constella-main-page" aria-label="HUD 设置">
+            {hudSettings}
+          </section>
+        )}
         <section
           className="constella-main-page"
           hidden={page !== "chat"}
           aria-label="群聊"
         >
-          <ChatWindow active={props.windowActive && page === "chat"} />
+          <ChatWindow
+            active={props.windowActive && page === "chat"}
+            renderSettings={
+              page === "chat" && settingsOpen
+                ? (group) =>
+                    group ? (
+                      <GroupSettings
+                        key={group.id}
+                        group={group}
+                        settings={agentSettings}
+                      />
+                    ) : (
+                      <p className="constella-settings-message">
+                        暂无可设置的当前群。
+                      </p>
+                    )
+                : undefined
+            }
+          />
         </section>
         {page === "extensions" && (
-          <section className="constella-main-page" aria-label="拓展">
-            <Extensions />
+          <section
+            className="constella-main-page"
+            aria-label={settingsOpen ? "全局设置" : "拓展"}
+          >
+            <Extensions
+              settings={agentSettings}
+              dark={props.theme === "dark"}
+              settingsView={settingsOpen}
+            />
           </section>
         )}
       </div>

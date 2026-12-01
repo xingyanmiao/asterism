@@ -55,3 +55,26 @@ COREPACK_ENABLE_NETWORK=0 CARGO_NET_OFFLINE=true pnpm run build:macos
 星汇从 Dock、应用启动和单实例唤回进入主窗口的 HUD 页。三环菜单和 Window 菜单可直达 HUD、群聊、拓展。设置仍用原生独立窗口。主窗口沿用第二阶段的 `chat-window.json` 尺寸与位置记录，关闭时卸载页面，菜单栏进程继续运行。群聊离开当前页时暂停轮询，仍使用第二阶段的只读快照。群聊和 Agent 检测 IPC 只接受星汇主窗口的请求。主窗口另外开放现有统计、会话和外观所需的命令，沿用星汇的原生限制。群聊沙箱现有的可写例外为 `/dev/null` 和 Bash here-document 所需的 `/private/tmp`。
 
 拓展页复用本地可执行文件定位器，查看 Claude Code、Codex、Cursor、Antigravity 和 OpenCode。CLI 版本探测仅传入 `--version`，使用清空的环境、空 HOME 和 macOS 子进程沙箱，禁止写入和联网，阻止访问常见 Agent 配置目录及钥匙串。仅返回路径和解析出的数字版本，探测失败时仍显示已检测到的可执行文件。只有桌面 bundle 的 Antigravity 从应用元数据取版本。检测结果和默认主管由当前发现结果计算，不落盘。
+
+## 第三阶段 B 设置
+
+图标栏和拓展页沿用 Neon 的图形、布局和样式。拓展页沿用 3A 的本机发现，IPC 增加稳定工具 ID，保留安装状态、路径和可读的 Antigravity 应用包版本。发现阶段停止执行 CLI 的 `--version`。已检测到表示找到可执行文件，未检查登录状态。
+
+主窗口左下角的设置按当前页打开。HUD 复用原设置组件，群聊显示当前 agmsg 群名、成员和本群覆盖，拓展打开全局设置。菜单栏的设置入口和原 HUD 设置链接也打开主窗口内的 HUD 设置。群聊仍沿用只读快照，群管理与主管权限保留为占位。API Key 对话框可打开，密钥输入与保存禁用，显示「下一阶段开放」。
+
+主窗口专用 IPC `constella_agent_settings` 读取或写入星汇数据目录下的 `agents.json`。写入在同目录创建独占临时文件，在 Unix 上使用 0600 权限，写完同步后用原子重命名替换。前端串行保存。文件缺失、JSON 无法解析或版本未知时返回内置默认值，读取不改文件。其他 I/O 错误会在界面提示。该 IPC 未对 Agent 暴露，设置不会作为 Agent 的运行参数下发。
+
+文件格式示例：
+
+```json
+{
+  "version": 1,
+  "supervisor": { "mode": "manual", "agentId": "codex" },
+  "global": { "codex": { "model": "gpt-5.2", "thinkingEffort": "medium" } },
+  "groups": { "研发": { "codex": { "roleDescription": "评审变更" } } }
+}
+```
+
+自动主管保存为 `{"mode":"auto"}`，展示时按 Claude Code 已安装优先、否则 Codex 解析。手动下拉只接受已发现的工具，已保存的主管后来未检测到时标注状态。工具 ID 为 `claude-code`、`codex`、`cursor`、`antigravity`、`opencode`。群键使用 agmsg 稳定群名。三个配置字段各自按本群覆盖、全局值、内置默认值的顺序解析。未设置模型显示「自动检测」，未设置分工为空，Claude Code 和 Codex 的思考强度默认显示「中」，其他工具禁用强度控件。群内可显式保存与全局当时一致的值，删除字段即恢复继承，空 Agent 与空群记录移除。全局模型恢复「自动检测」时删除该字段。模型候选是离线静态列表，并支持手填。
+
+Neon 接线契约的改动包括 `ExtensionsPage.settingsView`（全局设置视图）、`AgentSettings.fixedGroup`（锁定当前群）和 `AddApiKeyDialog.saveDisabled`（阶段 3B）。群覆盖的回调传显式字段，包括与全局同值的字段，空对象重置本群该 Agent。原始设计交付说明随拓展组件保留，以本节为实际接线说明。

@@ -9,6 +9,7 @@ pub(crate) struct Discovery {
 
 #[derive(Serialize)]
 struct Agent {
+    id: &'static str,
     name: &'static str,
     path: Option<PathBuf>,
     version: Option<String>,
@@ -19,17 +20,18 @@ pub(super) fn discover(
     version: impl Fn(&std::path::Path) -> Option<String>,
 ) -> Discovery {
     let agents: Vec<_> = [
-        ("Claude Code", &["claude"][..]),
-        ("Codex", &["codex"][..]),
-        ("Cursor", &["cursor-agent"][..]),
-        ("Antigravity", &["agy", "antigravity"][..]),
-        ("OpenCode", &["opencode"][..]),
+        ("claude-code", "Claude Code", &["claude"][..]),
+        ("codex", "Codex", &["codex"][..]),
+        ("cursor", "Cursor", &["cursor-agent"][..]),
+        ("antigravity", "Antigravity", &["agy", "antigravity"][..]),
+        ("opencode", "OpenCode", &["opencode"][..]),
     ]
     .into_iter()
-    .map(|(name, commands)| {
+    .map(|(id, name, commands)| {
         let path = commands.iter().find_map(|command| locate(command));
         let version = path.as_deref().and_then(&version);
         Agent {
+            id,
             name,
             path,
             version,

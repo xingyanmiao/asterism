@@ -25,6 +25,9 @@ pub(crate) struct AuxiliaryWindows {
 /// Settings, built again from its configuration when it was closed. Never on
 /// the UI thread: Windows WebView2 creation can deadlock there.
 fn show_settings(app: &tauri::AppHandle) -> Result<(), String> {
+    if app.state::<crate::AppState>().constella {
+        return crate::constella_main::open(app, crate::constella_main::Page::HudSettings);
+    }
     let windows = app.state::<AuxiliaryWindows>();
     let _guard = windows.lock.lock().unwrap_or_else(PoisonError::into_inner);
     let window = match app.get_webview_window("main") {
@@ -72,7 +75,12 @@ pub(crate) fn show_settings_page(app: &tauri::AppHandle, page: String) {
     tauri::async_runtime::spawn_blocking(move || match show_settings(&app) {
         Ok(()) => {
             use tauri::Emitter;
-            let _ = app.emit_to("main", "settings:page", page);
+            let label = if app.state::<crate::AppState>().constella {
+                crate::constella_main::LABEL
+            } else {
+                "main"
+            };
+            let _ = app.emit_to(label, "settings:page", page);
         }
         Err(error) => eprintln!("Agent HUD Settings: {error}"),
     });

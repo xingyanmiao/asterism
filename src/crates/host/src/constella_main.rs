@@ -20,6 +20,8 @@ pub(crate) struct MainWindow {
 pub(crate) enum Page {
     #[default]
     Hud,
+    #[serde(rename = "hud-settings")]
+    HudSettings,
     Chat,
     Extensions,
 }

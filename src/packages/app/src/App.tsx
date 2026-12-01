@@ -76,6 +76,7 @@ function AppContent({
   const statistics = constellaMain || parameters.get("window") === "statistics";
   const mark = parameters.get("window") === "mark";
   const settings = !surface && !statistics && !mark;
+  const canShowSettings = settings || constellaMain;
   // The app plans the HUD windows, draws the menu bar and directs the Bots
   // itself. A page listens only while its window is on screen, and reads what
   // it missed when it is back.
@@ -103,7 +104,7 @@ function AppContent({
   const { selectedId, selectScreen } = useSelectedScreen(
     surfaceScreenId,
     monitors,
-    settings,
+    canShowSettings,
   );
   const screenContexts = useMemo<HUDScreenContext[]>(
     () =>
@@ -130,7 +131,7 @@ function AppContent({
     () => withAppDraft(collectedSnapshot, store.appDraft),
     [collectedSnapshot, store.appDraft, store.sources],
   );
-  useRequestDeliveryToasts(snapshot, settings && windowActive);
+  useRequestDeliveryToasts(snapshot, canShowSettings && windowActive);
   useWebLinks((url) => act("open_link", { url }));
   const botDirections = useBotDirections(surface && windowActive);
   const measured = geometries[selectedId] ?? null;
@@ -261,25 +262,6 @@ function AppContent({
       ) : null,
     );
   if (mark) return provide(<MarkWindow theme={theme} />);
-  if (statistics) {
-    const statisticsView = {
-      snapshot,
-      theme,
-      act,
-      windowActive,
-      demo,
-      error,
-      refresh,
-      sourceMenu,
-    };
-    return provide(
-      constellaMain ? (
-        <ConstellaMain {...statisticsView} />
-      ) : (
-        <StatisticsWindow {...statisticsView} />
-      ),
-    );
-  }
   const settingsProps = snapshot
     ? {
         snapshot,
@@ -289,7 +271,7 @@ function AppContent({
         active: windowActive,
       }
     : null;
-  return provide(
+  const settingsView = (
     <PanelServicesProvider value={panelServices}>
       <SettingsWindow
         extensionPages={extensionPages}
@@ -316,6 +298,26 @@ function AppContent({
         preferences={store.sources ?? {}}
         onPreferences={setSource}
       />
-    </PanelServicesProvider>,
+    </PanelServicesProvider>
   );
+  if (statistics) {
+    const statisticsView = {
+      snapshot,
+      theme,
+      act,
+      windowActive,
+      demo,
+      error,
+      refresh,
+      sourceMenu,
+    };
+    return provide(
+      constellaMain ? (
+        <ConstellaMain {...statisticsView} hudSettings={settingsView} />
+      ) : (
+        <StatisticsWindow {...statisticsView} />
+      ),
+    );
+  }
+  return provide(settingsView);
 }

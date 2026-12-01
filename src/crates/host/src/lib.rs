@@ -15,6 +15,7 @@ mod client_cli;
 mod constella_agents;
 mod constella_chat;
 mod constella_main;
+mod constella_settings;
 mod coordinator;
 mod deepseek_plugin;
 mod demo;

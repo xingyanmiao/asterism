@@ -1,0 +1,1751 @@
+/* 星汇 Constella · 拓展页专用样式（星昼 Light / 星夜 Dark · 星耀靛蓝）
+ * 严格对齐 src/chat/chat.css token；只挂在 .constella-ext 作用域内，不污染宿主全局。 */
+
+.constella-ext,
+.constella-ext__dialog-layer {
+  --ext-brand: #4f5bd5;
+  --ext-brand-strong: #3f4ac2;
+  --ext-brand-soft: color-mix(in srgb, var(--ext-brand) 12%, transparent);
+  --ext-brand-ring: color-mix(in srgb, var(--ext-brand) 36%, transparent);
+
+  --ext-side: #f2f4fa;
+  --ext-canvas: #f8f9fc;
+  --ext-panel: rgba(248, 249, 252, 0.86);
+  --ext-card: #ffffff;
+  --ext-card-elevated: #ffffff;
+  --ext-input: #ffffff;
+
+  --ext-ink: #0f172a;
+  --ext-ink-secondary: #334155;
+  --ext-muted: #5c6b82;
+  --ext-line: rgba(15, 23, 42, 0.08);
+  --ext-line-strong: rgba(15, 23, 42, 0.14);
+  --ext-hover: rgba(15, 23, 42, 0.045);
+  --ext-active: color-mix(in srgb, var(--ext-brand) 10%, transparent);
+
+  --ext-shadow-card:
+    0 1px 2px rgba(15, 23, 42, 0.045), 0 0 0 0.5px rgba(15, 23, 42, 0.03);
+  --ext-shadow-pop:
+    0 18px 46px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.08);
+
+  --ext-ok: #15803d;
+  --ext-warn: #c26d0a;
+  --ext-danger: #dc2626;
+  --ext-info: #0284c7;
+  --ext-code-bg: rgba(15, 23, 42, 0.055);
+
+  --ext-claude: #c85a32;
+  --ext-codex: #0284c7;
+  --ext-gemini: #7c3aed;
+  --ext-cursor: #0d9488;
+  --ext-opencode: #6366f1;
+  --ext-other: #64748b;
+
+  --ext-detail-w: 392px;
+  --ext-font:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI",
+    sans-serif;
+  --ext-mono: "SF Mono", ui-monospace, Menlo, monospace;
+
+  color: var(--ext-ink);
+  font-family: var(--ext-font);
+  font-size: 13.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+.constella-ext {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  background: var(--ext-canvas);
+  position: relative;
+  overflow: hidden;
+}
+
+.dark .constella-ext,
+[data-theme="dark"] .constella-ext,
+.constella-ext.constella-ext--dark,
+.dark .constella-ext__dialog-layer,
+[data-theme="dark"] .constella-ext__dialog-layer,
+.constella-ext--dark .constella-ext__dialog-layer,
+.constella-ext__dialog-layer.constella-ext--dark {
+  --ext-brand: #8192ff;
+  --ext-brand-strong: #9aa7ff;
+  --ext-brand-soft: color-mix(in srgb, var(--ext-brand) 18%, transparent);
+  --ext-brand-ring: color-mix(in srgb, var(--ext-brand) 44%, transparent);
+
+  --ext-side: #10141f;
+  --ext-canvas: #0b0e16;
+  --ext-panel: rgba(18, 23, 35, 0.86);
+  --ext-card: #181f2e;
+  --ext-card-elevated: #20293d;
+  --ext-input: #141a27;
+
+  --ext-ink: #edf2fa;
+  --ext-ink-secondary: #cbd5e6;
+  --ext-muted: #93a1b9;
+  --ext-line: rgba(255, 255, 255, 0.09);
+  --ext-line-strong: rgba(255, 255, 255, 0.16);
+  --ext-hover: rgba(255, 255, 255, 0.055);
+  --ext-active: color-mix(in srgb, var(--ext-brand) 17%, transparent);
+
+  --ext-shadow-card:
+    0 1px 3px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --ext-shadow-pop:
+    0 22px 54px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(255, 255, 255, 0.08);
+
+  --ext-ok: #4ade80;
+  --ext-warn: #fbbf24;
+  --ext-danger: #f87171;
+  --ext-info: #5cc8ff;
+  --ext-code-bg: rgba(0, 0, 0, 0.34);
+
+  --ext-claude: #ff9b73;
+  --ext-codex: #5cc8ff;
+  --ext-gemini: #b89aff;
+  --ext-cursor: #4fd1c5;
+  --ext-opencode: #9aa7ff;
+  --ext-other: #9aa7bd;
+}
+
+.constella-ext *,
+.constella-ext *::before,
+.constella-ext *::after,
+.constella-ext__dialog-layer *,
+.constella-ext__dialog-layer *::before,
+.constella-ext__dialog-layer *::after {
+  box-sizing: border-box;
+}
+
+.constella-ext button,
+.constella-ext input,
+.constella-ext select,
+.constella-ext textarea,
+.constella-ext__dialog-layer button,
+.constella-ext__dialog-layer input,
+.constella-ext__dialog-layer select,
+.constella-ext__dialog-layer textarea {
+  font: inherit;
+}
+
+.constella-ext button,
+.constella-ext__dialog-layer button {
+  cursor: pointer;
+}
+
+.constella-ext button:disabled,
+.constella-ext__dialog-layer button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.constella-ext button:focus-visible,
+.constella-ext input:focus-visible,
+.constella-ext select:focus-visible,
+.constella-ext textarea:focus-visible,
+.constella-ext__dialog-layer button:focus-visible,
+.constella-ext__dialog-layer input:focus-visible,
+.constella-ext__dialog-layer select:focus-visible,
+.constella-ext__dialog-layer textarea:focus-visible {
+  outline: 2px solid var(--ext-brand-ring);
+  outline-offset: 1px;
+}
+
+/* ── Unified 52px Frosted Header ───────────────────────────────────────── */
+
+.constella-ext__header {
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 18px;
+  background: var(--ext-panel);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border-bottom: 1px solid var(--ext-line);
+}
+
+.constella-ext__header-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.constella-ext__brand-mark {
+  flex-shrink: 0;
+  color: var(--ext-brand);
+}
+
+.constella-ext__header-title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ext-ink);
+  white-space: nowrap;
+}
+
+.constella-ext__header-count {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ext-hover);
+  border: 1px solid var(--ext-line);
+  color: var(--ext-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.constella-ext__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ── Workspace Two-Column Grid ─────────────────────────────────────────── */
+
+.constella-ext__workspace {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--ext-detail-w);
+  position: relative;
+  overflow: hidden;
+}
+
+.constella-ext__workspace[data-narrow="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.constella-ext__scroll {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ext-muted) 32%, transparent)
+    transparent;
+}
+
+.constella-ext__scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.constella-ext__scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.constella-ext__scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ext-muted) 28%, transparent);
+  border-radius: 999px;
+}
+
+.constella-ext__scroll::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--ext-muted) 48%, transparent);
+}
+
+.constella-ext__main {
+  background: var(--ext-canvas);
+}
+
+.constella-ext__main-inner {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 18px 20px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* ── Supervisor Card ───────────────────────────────────────────────────── */
+
+.constella-ext__supervisor-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 18px;
+  padding: 15px 18px;
+  border-radius: 14px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ext-brand) 8%, var(--ext-card)) 0%,
+    var(--ext-card) 62%
+  );
+  border: 1px solid color-mix(in srgb, var(--ext-brand) 22%, var(--ext-line));
+  box-shadow: var(--ext-shadow-card);
+}
+
+.constella-ext__supervisor-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.constella-ext__supervisor-icon {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: var(--ext-brand-soft);
+  color: var(--ext-brand);
+  border: 1px solid color-mix(in srgb, var(--ext-brand) 24%, transparent);
+}
+
+.constella-ext__supervisor-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.constella-ext__supervisor-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.constella-ext__supervisor-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ext-ink);
+}
+
+.constella-ext__supervisor-live,
+.constella-ext__supervisor-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.constella-ext__supervisor-live {
+  background: var(--ext-brand-soft);
+  color: var(--ext-brand);
+  border: 1px solid color-mix(in srgb, var(--ext-brand) 24%, transparent);
+}
+
+.constella-ext__supervisor-warn {
+  background: color-mix(in srgb, var(--ext-warn) 14%, transparent);
+  color: var(--ext-warn);
+  border: 1px solid color-mix(in srgb, var(--ext-warn) 30%, transparent);
+}
+
+.constella-ext__supervisor-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.constella-ext__supervisor-desc {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.48;
+  color: var(--ext-muted);
+}
+
+.constella-ext__supervisor-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.constella-ext__supervisor-select {
+  min-width: 176px;
+}
+
+/* ── Sections & Agent Card Grid ────────────────────────────────────────── */
+
+.constella-ext__section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.constella-ext__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.constella-ext__section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ext-ink-secondary);
+}
+
+.constella-ext__section-title h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ext-ink);
+}
+
+.constella-ext__section-count {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ext-hover);
+  color: var(--ext-muted);
+}
+
+.constella-ext__compliance-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ext-ok) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ext-ok) 22%, transparent);
+  color: var(--ext-ok);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.constella-ext__card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(256px, 1fr));
+  gap: 10px;
+}
+
+.constella-ext__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 13px 14px;
+  border-radius: 13px;
+  border: 1px solid var(--ext-line);
+  background: var(--ext-card);
+  box-shadow: var(--ext-shadow-card);
+  color: var(--ext-ink);
+  text-align: left;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease,
+    box-shadow 140ms ease,
+    transform 120ms ease;
+}
+
+.constella-ext__card:hover {
+  border-color: var(--ext-line-strong);
+  box-shadow:
+    0 3px 10px rgba(15, 23, 42, 0.06),
+    var(--ext-shadow-card);
+}
+
+.constella-ext__card[data-active="true"] {
+  background: color-mix(in srgb, var(--ext-brand) 6%, var(--ext-card));
+  border-color: color-mix(in srgb, var(--ext-brand) 48%, var(--ext-line));
+  box-shadow:
+    0 0 0 2px var(--ext-brand-soft),
+    var(--ext-shadow-card);
+}
+
+.constella-ext__card[data-active="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 13px;
+  bottom: 13px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ext-brand);
+}
+
+.constella-ext__card[data-status="not-installed"] {
+  background: color-mix(in srgb, var(--ext-card) 72%, var(--ext-canvas));
+}
+
+.constella-ext__card[data-status="key-invalid"] {
+  border-color: color-mix(in srgb, var(--ext-danger) 36%, var(--ext-line));
+}
+
+.constella-ext__card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.constella-ext__avatar {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  border: 1px solid var(--ext-line);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.constella-ext__avatar--lg {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  font-size: 13px;
+}
+
+.constella-ext__card-title-block {
+  flex: 1;
+  min-width: 0;
+}
+
+.constella-ext__card-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.constella-ext__card-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ext-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.constella-ext__supervisor-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ext-brand-soft);
+  color: var(--ext-brand);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
+.constella-ext__card-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 1px;
+  font-size: 11.5px;
+  color: var(--ext-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.constella-ext__last4 {
+  font-family: var(--ext-mono);
+  font-size: 11px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--ext-code-bg);
+  color: var(--ext-ink-secondary);
+}
+
+.constella-ext__status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.35;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+}
+
+.constella-ext__status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.constella-ext__status-pill[data-tone="ok"] {
+  background: color-mix(in srgb, var(--ext-ok) 12%, transparent);
+  border-color: color-mix(in srgb, var(--ext-ok) 24%, transparent);
+  color: var(--ext-ok);
+}
+
+.constella-ext__status-pill[data-tone="warn"] {
+  background: color-mix(in srgb, var(--ext-warn) 13%, transparent);
+  border-color: color-mix(in srgb, var(--ext-warn) 28%, transparent);
+  color: var(--ext-warn);
+}
+
+.constella-ext__status-pill[data-tone="danger"] {
+  background: color-mix(in srgb, var(--ext-danger) 13%, transparent);
+  border-color: color-mix(in srgb, var(--ext-danger) 28%, transparent);
+  color: var(--ext-danger);
+}
+
+.constella-ext__status-pill[data-tone="muted"] {
+  background: var(--ext-hover);
+  border-color: var(--ext-line);
+  color: var(--ext-muted);
+}
+
+.constella-ext__card-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ext-ink-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 36px;
+}
+
+.constella-ext__card-desc[data-error="true"] {
+  color: var(--ext-danger);
+}
+
+.constella-ext__card-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.constella-ext__meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--ext-hover);
+  border: 1px solid var(--ext-line);
+  color: var(--ext-ink-secondary);
+  font-size: 11px;
+  line-height: 1.35;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.constella-ext__meta-chip--mono {
+  font-family: var(--ext-mono);
+  font-size: 10.5px;
+}
+
+.constella-ext__meta-chip[data-muted="true"] {
+  color: var(--ext-muted);
+  opacity: 0.78;
+}
+
+.constella-ext__meta-chip--brand {
+  background: var(--ext-brand-soft);
+  border-color: color-mix(in srgb, var(--ext-brand) 28%, transparent);
+  color: var(--ext-brand);
+  font-weight: 500;
+}
+
+/* ── Empty Cards ───────────────────────────────────────────────────────── */
+
+.constella-ext__empty-card {
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px dashed var(--ext-line-strong);
+  color: var(--ext-muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.constella-ext__empty-cta {
+  width: 100%;
+  padding: 22px 18px;
+  border-radius: 13px;
+  border: 1px dashed var(--ext-line-strong);
+  background: transparent;
+  color: var(--ext-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease;
+}
+
+.constella-ext__empty-cta:hover {
+  background: var(--ext-hover);
+  border-color: color-mix(in srgb, var(--ext-brand) 42%, var(--ext-line));
+}
+
+.constella-ext__empty-cta-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--ext-brand-soft);
+  color: var(--ext-brand);
+  border: 1px solid color-mix(in srgb, var(--ext-brand) 22%, transparent);
+  margin-bottom: 2px;
+}
+
+.constella-ext__empty-cta-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ext-ink);
+}
+
+.constella-ext__empty-cta-sub {
+  max-width: 300px;
+  font-size: 12px;
+  color: var(--ext-muted);
+  line-height: 1.48;
+}
+
+/* ── Right Detail Panel (AgentSettings) ────────────────────────────────── */
+
+.constella-ext__detail-slot {
+  min-width: 0;
+  min-height: 0;
+  background: var(--ext-side);
+  border-left: 1px solid var(--ext-line);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.constella-ext__detail-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  background: var(--ext-side);
+}
+
+.constella-ext__detail-header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--ext-line);
+  background: var(--ext-panel);
+  flex-shrink: 0;
+}
+
+.constella-ext__detail-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.constella-ext__detail-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.constella-ext__detail-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ext-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.constella-ext__detail-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.constella-ext__source-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--ext-muted);
+}
+
+.constella-ext__detail-body {
+  flex: 1;
+  padding: 14px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.constella-ext__detail-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 28px;
+  text-align: center;
+}
+
+/* ── Scope Switcher (Global vs Group Override) ─────────────────────────── */
+
+.constella-ext__scope-box {
+  padding: 10px 11px;
+  border-radius: 11px;
+  background: var(--ext-card);
+  border: 1px solid var(--ext-line);
+  box-shadow: var(--ext-shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.constella-ext__scope-top {
+  display: flex;
+  align-items: center;
+}
+
+.constella-ext__scope-group-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.constella-ext__scope-select-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.constella-ext__scope-note {
+  font-size: 11.5px;
+  color: var(--ext-muted);
+  line-height: 1.4;
+}
+
+.constella-ext__scope-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.constella-ext__scope-summary-text {
+  font-size: 11.5px;
+  color: var(--ext-muted);
+}
+
+.constella-ext__scope-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.constella-ext__override-jump {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ext-brand) 30%, transparent);
+  background: var(--ext-brand-soft);
+  color: var(--ext-brand);
+  font-size: 11px;
+  font-weight: 500;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
+}
+
+.constella-ext__override-jump:hover {
+  background: color-mix(in srgb, var(--ext-brand) 20%, transparent);
+  border-color: color-mix(in srgb, var(--ext-brand) 48%, transparent);
+}
+
+/* ── Segmented Controls ────────────────────────────────────────────────── */
+
+.constella-ext__seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ext-muted) 13%, transparent);
+  border: 1px solid var(--ext-line);
+  gap: 2px;
+}
+
+.constella-ext__seg--full {
+  display: flex;
+  width: 100%;
+}
+
+.constella-ext__seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ext-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.constella-ext__seg--full .constella-ext__seg-btn {
+  flex: 1;
+}
+
+.constella-ext__seg-btn:hover:not(:disabled) {
+  color: var(--ext-ink);
+}
+
+.constella-ext__seg-btn[data-active="true"] {
+  background: var(--ext-card-elevated);
+  color: var(--ext-ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+.constella-ext__seg-count {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--ext-brand-soft);
+  color: var(--ext-brand);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* ── Thinking Effort 4-Segment Control ─────────────────────────────────── */
+
+.constella-ext__effort-seg {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 3px;
+  gap: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ext-muted) 12%, transparent);
+  border: 1px solid var(--ext-line);
+}
+
+.constella-ext__effort-seg[data-disabled="true"] {
+  opacity: 0.55;
+  background: color-mix(in srgb, var(--ext-muted) 8%, transparent);
+}
+
+.constella-ext__effort-seg[data-inherited="true"] {
+  border-style: dashed;
+}
+
+.constella-ext__effort-btn {
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ext-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.constella-ext__effort-btn:hover:not(:disabled) {
+  color: var(--ext-ink);
+  background: var(--ext-hover);
+}
+
+.constella-ext__effort-btn[data-active="true"] {
+  background: var(--ext-card-elevated);
+  color: var(--ext-brand);
+  border-color: color-mix(in srgb, var(--ext-brand) 32%, var(--ext-line));
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.constella-ext__effort-seg[data-inherited="true"]
+  .constella-ext__effort-btn[data-active="true"] {
+  color: var(--ext-ink-secondary);
+  border-color: var(--ext-line-strong);
+  font-weight: 500;
+}
+
+/* ── Form Fields & Inputs ──────────────────────────────────────────────── */
+
+.constella-ext__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.constella-ext__label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 20px;
+}
+
+.constella-ext__label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ext-ink);
+}
+
+.constella-ext__field-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.constella-ext__inherit-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ext-hover);
+  border: 1px dashed var(--ext-line-strong);
+  color: var(--ext-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.constella-ext__override-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ext-brand-soft);
+  border: 1px solid color-mix(in srgb, var(--ext-brand) 30%, transparent);
+  color: var(--ext-brand);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.constella-ext__mini-reset,
+.constella-ext__mini-save {
+  border: 0;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.constella-ext__mini-reset {
+  background: transparent;
+  color: var(--ext-muted);
+}
+
+.constella-ext__mini-reset:hover {
+  background: var(--ext-hover);
+  color: var(--ext-ink);
+}
+
+.constella-ext__mini-save {
+  background: var(--ext-brand);
+  color: #ffffff;
+}
+
+.constella-ext__mini-save:hover {
+  background: var(--ext-brand-strong);
+}
+
+.constella-ext__input,
+.constella-ext__select,
+.constella-ext__textarea {
+  width: 100%;
+  min-width: 0;
+  border-radius: 9px;
+  border: 1px solid var(--ext-line-strong);
+  background: var(--ext-input);
+  color: var(--ext-ink);
+  font-size: 13px;
+  transition:
+    border-color 130ms ease,
+    box-shadow 130ms ease,
+    background 130ms ease;
+}
+
+.constella-ext__input {
+  height: 36px;
+  padding: 0 11px;
+}
+
+.constella-ext__input--mono {
+  font-family: var(--ext-mono);
+  font-size: 12.5px;
+}
+
+.constella-ext__input::placeholder,
+.constella-ext__textarea::placeholder {
+  color: var(--ext-muted);
+  opacity: 0.8;
+}
+
+.constella-ext__select-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.constella-ext__select-wrap--flex {
+  flex: 1;
+  min-width: 0;
+}
+
+.constella-ext__select-wrap::after {
+  content: "";
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--ext-muted);
+  border-bottom: 1.5px solid var(--ext-muted);
+  transform: translateY(-65%) rotate(45deg);
+  pointer-events: none;
+}
+
+.constella-ext__select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 36px;
+  padding: 0 30px 0 11px;
+  cursor: pointer;
+}
+
+.constella-ext__select--compact {
+  height: 30px;
+  font-size: 12.5px;
+  padding: 0 28px 0 10px;
+}
+
+.constella-ext__select-wrap[data-inherited="true"] .constella-ext__select,
+.constella-ext__textarea[data-inherited="true"] {
+  border-style: dashed;
+  color: var(--ext-ink-secondary);
+}
+
+.constella-ext__textarea {
+  padding: 9px 11px;
+  line-height: 1.55;
+  resize: vertical;
+  min-height: 92px;
+}
+
+.constella-ext__input:focus,
+.constella-ext__select:focus,
+.constella-ext__textarea:focus {
+  border-color: color-mix(in srgb, var(--ext-brand) 60%, transparent);
+  box-shadow: 0 0 0 3px var(--ext-brand-soft);
+  outline: none;
+}
+
+.constella-ext__field-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ext-muted);
+}
+
+.constella-ext__field-hint svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.constella-ext__field-hint--muted {
+  color: var(--ext-muted);
+}
+
+/* ── Callouts & Info Cards ─────────────────────────────────────────────── */
+
+.constella-ext__callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ext-line);
+  background: var(--ext-card);
+}
+
+.constella-ext__callout--warn {
+  background: color-mix(in srgb, var(--ext-warn) 11%, var(--ext-card));
+  border-color: color-mix(in srgb, var(--ext-warn) 36%, var(--ext-line));
+}
+
+.constella-ext__callout--warn .constella-ext__callout-icon,
+.constella-ext__callout--warn .constella-ext__callout-title {
+  color: var(--ext-warn);
+}
+
+.constella-ext__callout--danger {
+  background: color-mix(in srgb, var(--ext-danger) 10%, var(--ext-card));
+  border-color: color-mix(in srgb, var(--ext-danger) 36%, var(--ext-line));
+}
+
+.constella-ext__callout--danger .constella-ext__callout-icon,
+.constella-ext__callout--danger .constella-ext__callout-desc {
+  color: var(--ext-danger);
+}
+
+.constella-ext__callout--muted {
+  background: color-mix(in srgb, var(--ext-muted) 9%, var(--ext-card));
+  border-color: var(--ext-line-strong);
+}
+
+.constella-ext__callout-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--ext-muted);
+}
+
+.constella-ext__callout-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.constella-ext__callout-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.constella-ext__callout-desc {
+  font-size: 12px;
+  line-height: 1.48;
+  color: var(--ext-ink-secondary);
+}
+
+.constella-ext__callout-title + .constella-ext__callout-desc {
+  margin-top: 2px;
+}
+
+.constella-ext__info-card {
+  padding: 12px 13px;
+  border-radius: 11px;
+  background: var(--ext-card);
+  border: 1px solid var(--ext-line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.constella-ext__info-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ext-ink);
+}
+
+.constella-ext__info-title svg {
+  color: var(--ext-brand);
+}
+
+.constella-ext__info-text {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ext-muted);
+}
+
+.constella-ext__path-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ext-line);
+  font-size: 11.5px;
+  color: var(--ext-muted);
+}
+
+.constella-ext__path-line code {
+  font-family: var(--ext-mono);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--ext-code-bg);
+  color: var(--ext-ink-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.constella-ext__kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.constella-ext__kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--ext-muted);
+}
+
+.constella-ext__kv-row strong {
+  font-weight: 500;
+  color: var(--ext-ink);
+}
+
+.constella-ext__kv-row code {
+  font-family: var(--ext-mono);
+  font-size: 11.5px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--ext-code-bg);
+  color: var(--ext-ink);
+}
+
+.constella-ext__kv-url {
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.constella-ext__danger-zone {
+  padding-top: 8px;
+  border-top: 1px solid var(--ext-line);
+}
+
+.constella-ext__confirm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.constella-ext__confirm-text {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ext-danger);
+}
+
+.constella-ext__confirm-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── Buttons ───────────────────────────────────────────────────────────── */
+
+.constella-ext__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    transform 100ms ease;
+}
+
+.constella-ext__btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.constella-ext__btn--sm {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+
+.constella-ext__btn--primary {
+  background: var(--ext-brand);
+  color: #ffffff;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--ext-brand) 30%, transparent);
+}
+
+.constella-ext__btn--primary:hover:not(:disabled) {
+  background: var(--ext-brand-strong);
+}
+
+.constella-ext__btn--ghost {
+  background: transparent;
+  border-color: var(--ext-line-strong);
+  color: var(--ext-ink-secondary);
+}
+
+.constella-ext__btn--ghost:hover:not(:disabled) {
+  background: var(--ext-hover);
+  color: var(--ext-ink);
+}
+
+.constella-ext__btn--danger {
+  background: var(--ext-danger);
+  color: #ffffff;
+}
+
+.constella-ext__btn--danger:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.constella-ext__btn--danger-outline {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--ext-danger) 36%, transparent);
+  color: var(--ext-danger);
+}
+
+.constella-ext__btn--danger-outline:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ext-danger) 10%, transparent);
+  border-color: color-mix(in srgb, var(--ext-danger) 54%, transparent);
+}
+
+.constella-ext__link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ext-brand);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 120ms ease;
+}
+
+.constella-ext__link-btn:hover {
+  background: var(--ext-brand-soft);
+}
+
+.constella-ext__icon-btn {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  display: inline-grid;
+  place-items: center;
+  background: transparent;
+  color: var(--ext-muted);
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.constella-ext__icon-btn:hover:not(:disabled) {
+  background: var(--ext-hover);
+  color: var(--ext-ink);
+}
+
+/* ── Narrow Drawer ─────────────────────────────────────────────────────── */
+
+.constella-ext__drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: rgba(8, 11, 20, 0.44);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  border: 0;
+  padding: 0;
+  animation: constella-ext-fade 150ms ease;
+}
+
+.constella-ext__drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  width: min(392px, 92vw);
+  background: var(--ext-side);
+  border-left: 1px solid var(--ext-line-strong);
+  box-shadow: -14px 0 42px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: constella-ext-drawer 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ── AddApiKeyDialog Modal ─────────────────────────────────────────────── */
+
+.constella-ext__dialog-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.constella-ext__dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 11, 20, 0.5);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: constella-ext-fade 150ms ease;
+}
+
+.constella-ext__dialog {
+  position: relative;
+  z-index: 1;
+  width: min(492px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  border-radius: 16px;
+  background: var(--ext-card-elevated);
+  border: 1px solid var(--ext-line-strong);
+  box-shadow: var(--ext-shadow-pop);
+  color: var(--ext-ink);
+  animation: constella-ext-pop 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.constella-ext__dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 14px;
+  border-bottom: 1px solid var(--ext-line);
+}
+
+.constella-ext__dialog-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  min-width: 0;
+}
+
+.constella-ext__dialog-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--ext-brand-soft);
+  color: var(--ext-brand);
+  border: 1px solid color-mix(in srgb, var(--ext-brand) 26%, transparent);
+}
+
+.constella-ext__dialog-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ext-ink);
+  line-height: 1.3;
+}
+
+.constella-ext__dialog-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ext-muted);
+}
+
+.constella-ext__dialog-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.constella-ext__dialog-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 520px) {
+  .constella-ext__dialog-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.constella-ext__provider-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.constella-ext__provider-pill {
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--ext-line-strong);
+  background: var(--ext-input);
+  color: var(--ext-ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.constella-ext__provider-pill:hover:not(:disabled) {
+  background: var(--ext-hover);
+  color: var(--ext-ink);
+}
+
+.constella-ext__provider-pill[data-active="true"] {
+  background: var(--ext-brand-soft);
+  border-color: color-mix(in srgb, var(--ext-brand) 52%, transparent);
+  color: var(--ext-brand);
+  font-weight: 600;
+}
+
+.constella-ext__keychain-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--ext-muted);
+}
+
+.constella-ext__secret-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.constella-ext__secret-input {
+  padding-right: 38px;
+}
+
+.constella-ext__secret-toggle {
+  position: absolute;
+  right: 5px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  display: inline-grid;
+  place-items: center;
+  background: transparent;
+  color: var(--ext-muted);
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.constella-ext__secret-toggle:hover:not(:disabled) {
+  background: var(--ext-hover);
+  color: var(--ext-ink);
+}
+
+.constella-ext__dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ext-line);
+}
+
+/* ── Animations ────────────────────────────────────────────────────────── */
+
+.constella-ext__spin {
+  animation: constella-ext-spin 900ms linear infinite;
+}
+
+@keyframes constella-ext-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes constella-ext-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes constella-ext-drawer {
+  from {
+    transform: translateX(22px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes constella-ext-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .constella-ext__card,
+  .constella-ext__btn,
+  .constella-ext__drawer,
+  .constella-ext__drawer-backdrop,
+  .constella-ext__dialog,
+  .constella-ext__dialog-backdrop,
+  .constella-ext__spin {
+    animation: none;
+    transition: none;
+  }
+}

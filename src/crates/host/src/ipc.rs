@@ -9,6 +9,7 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
         constella_chat::constella_chat_snapshot,
         constella_agents::constella_discover_agents,
         constella_main::constella_page,
+        constella_settings::constella_agent_settings,
         appearance::window_appearance,
         requests::presentation_request,
         mcp_clients::native_mcp_clients,
@@ -48,6 +49,7 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
                 "constella_chat_snapshot"
                     | "constella_discover_agents"
                     | "constella_page"
+                    | "constella_agent_settings"
                     | "native_request"
                     | "cached_snapshot"
                     | "startup_mode"
@@ -56,6 +58,7 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
                     | "window_activity"
                     | "window_appearance"
                     | "take_statistics_target"
+                    | "take_settings_page"
                     | "hud_show_main"
                     | "open_statistics"
                     | "quit_app"

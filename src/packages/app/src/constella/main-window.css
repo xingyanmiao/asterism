@@ -4,65 +4,6 @@
   overflow: hidden;
 }
 
-.constella-rail {
-  position: relative;
-  z-index: 30;
-  box-sizing: border-box;
-  flex: 0 0 60px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 0;
-  border-inline-end: 1px solid var(--chat-line);
-  background: var(--chat-side);
-}
-
-.constella-rail button {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  color: var(--chat-muted);
-  cursor: pointer;
-}
-
-.constella-rail button:last-child {
-  margin-top: auto;
-}
-
-.constella-rail button:hover {
-  background: var(--chat-hover);
-  color: var(--chat-ink);
-}
-
-.constella-rail button[aria-current="page"] {
-  background: var(--chat-active);
-  color: var(--chat-brand-strong);
-}
-
-.constella-rail button:focus-visible {
-  outline: 2px solid var(--chat-brand);
-  outline-offset: 2px;
-}
-
-.constella-rail button:is(:hover, :focus-visible)::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  left: calc(100% + 8px);
-  white-space: nowrap;
-  pointer-events: none;
-  padding: 3px 8px;
-  border: 1px solid var(--chat-line);
-  border-radius: 6px;
-  background: var(--chat-card-elevated);
-  color: var(--chat-ink);
-  box-shadow: var(--chat-shadow-pop);
-  font-size: 12px;
-}
-
 .constella-main-pages {
   position: relative;
   flex: 1;
@@ -74,12 +15,20 @@
   overflow: auto;
 }
 
+.constella-main .apple-app {
+  height: 100%;
+}
+
 .constella-main .statistics-window {
   min-height: 100%;
 }
 
 .constella-main .statistics-toolbar-spacer {
   min-width: 0;
+}
+
+.constella-settings-message {
+  padding: 16px;
 }
 
 .constella-settings-error {
@@ -93,52 +42,34 @@
   color: var(--chat-danger);
 }
 
-.constella-extensions {
-  max-width: 1080px;
-  padding: clamp(16px, 4vw, 40px);
+.constella-settings-message button,
+.constella-settings-error button {
+  text-decoration: underline;
+  cursor: pointer;
 }
 
-.constella-extensions h1 {
-  margin: 0 0 8px;
-  font-size: 22px;
-  font-weight: 650;
+.constella-ext.constella-group-settings {
+  height: 100%;
+  overflow: auto;
 }
 
-.constella-extensions p {
-  color: var(--chat-ink-secondary);
+.constella-group-settings-content {
+  max-width: 720px;
+  margin-inline: auto;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
 }
 
-.constella-extensions table {
-  width: 100%;
-  margin-top: 20px;
-  border-collapse: separate;
-  border-spacing: 0;
-  border: 1px solid var(--chat-line);
-  border-radius: 12px;
-  background: var(--chat-card);
+.constella-group-settings-content dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
 }
 
-.constella-extensions th,
-.constella-extensions td {
-  padding: 10px;
-  text-align: start;
-  vertical-align: top;
-}
-
-.constella-extensions thead th {
-  color: var(--chat-muted);
-}
-
-.constella-extensions tbody tr > * {
-  border-top: 1px solid var(--chat-line);
-}
-
-.constella-extensions tbody th {
-  font-weight: 600;
-}
-
-.constella-extensions code {
-  font-family: var(--chat-mono);
-  font-size: 12px;
-  overflow-wrap: anywhere;
+.constella-model-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }

@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { ChatLayout } from "./ChatLayout";
 import type { FlowNode, Group, Member, Message } from "./types";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 interface Snapshot {
   groups: Group[];
@@ -12,7 +12,13 @@ interface Snapshot {
   notice?: string;
 }
 
-export function ChatWindow({ active = true }: { active?: boolean }) {
+export function ChatWindow({
+  active = true,
+  renderSettings,
+}: {
+  active?: boolean;
+  renderSettings?: (group: Group | undefined) => ReactNode;
+}) {
   const [selected, setSelected] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [error, setError] = useState<string>();
@@ -59,6 +65,13 @@ export function ChatWindow({ active = true }: { active?: boolean }) {
         snapshot.activeGroupId !== selected &&
         snapshot.groups.some((g) => g.id === selected)));
   const notice = error ?? (loading ? "正在读取群聊…" : snapshot?.notice);
+
+  if (renderSettings) {
+    const current = snapshot?.groups.find(
+      (group) => group.id === snapshot.activeGroupId,
+    );
+    return renderSettings(loading || error ? undefined : current);
+  }
 
   return (
     <main style={{ height: "100%", display: "flex", flexDirection: "column" }}>
