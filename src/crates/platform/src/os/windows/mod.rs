@@ -80,7 +80,7 @@ pub(crate) fn shared_lock_folder(home: &Path) -> PathBuf {
 }
 /// Where builds before `~/.agenthud` kept that lock.
 pub(crate) fn legacy_lock_folder(home: &Path) -> Option<PathBuf> {
-    Some(local_app_data(home).join("app.agenthud"))
+    Some(local_app_data(home).join("local.constella.desktop"))
 }
 fn local_app_data(home: &Path) -> PathBuf {
     std::env::var_os("LOCALAPPDATA")

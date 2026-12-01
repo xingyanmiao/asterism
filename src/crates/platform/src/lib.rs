@@ -218,7 +218,7 @@ impl NativePlatform {
 }
 
 /// Names the data folder in development and tests.
-const DATA_DIR_VARIABLE: &str = "AGENTHUD_DATA_DIR";
+const DATA_DIR_VARIABLE: &str = "CONSTELLA_DATA_DIR";
 
 fn directory(key: &str) -> Option<PathBuf> {
     std::env::var_os(key)

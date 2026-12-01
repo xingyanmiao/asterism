@@ -26,17 +26,17 @@ function render(children: React.ReactNode) {
 if (nativeSurface) {
   // Pictures choose a language from their job. Both surfaces keep their own
   // loading and error paths rather than preloading the system language.
-  render(<App />);
+  render(<App localOnly />);
 } else {
   void Promise.resolve()
     .then(() => loadCatalog(interfaceLanguage("system")))
     .then(
-      () => render(<App />),
+      () => render(<App localOnly />),
       (error: unknown) => {
-        console.error("Agent HUD startup catalog:", error);
+        console.error("星汇 Constella startup catalog:", error);
         render(
           <main role="alert" style={{ padding: 32 }}>
-            <h1>Couldn’t load Agent HUD</h1>
+            <h1>Couldn’t load 星汇 Constella</h1>
             <p>
               The interface language could not be loaded. Reload to try again.
             </p>

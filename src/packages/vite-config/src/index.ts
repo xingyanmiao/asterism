@@ -10,11 +10,17 @@ export { devBridge };
  * engine. One React serves the app and every package it imports; a product
  * that links these packages from another checkout names its other shared
  * dependencies in `dedupe`, so they too resolve from its own root. */
-export function agentHudVite(options: { dedupe?: string[] } = {}): UserConfig {
+export function agentHudVite(
+  options: { dedupe?: string[]; bridge?: boolean; port?: number } = {},
+): UserConfig {
   return {
-    plugins: [react(), tailwindcss(), devBridge()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      ...(options.bridge === false ? [] : [devBridge()]),
+    ],
     resolve: { dedupe: ["react", "react-dom", ...(options.dedupe ?? [])] },
-    server: { port: 1420, strictPort: true },
+    server: { host: "127.0.0.1", port: options.port ?? 1420, strictPort: true },
     clearScreen: false,
   };
 }

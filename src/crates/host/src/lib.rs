@@ -37,10 +37,13 @@ mod window_events;
 
 use service::Service;
 
+const CONSTELLA_ID: &str = "local.constella.desktop";
+
 /// Immutable process-wide startup mode, shared by Settings, Statistics and every HUD.
 #[derive(Clone, Copy, serde::Serialize)]
 struct AppState {
     demo: bool,
+    constella: bool,
 }
 
 #[tauri::command]
@@ -63,14 +66,24 @@ pub fn run_with_options(
     extension: Option<Arc<dyn extension::ProductExtension>>,
     options: HostOptions,
 ) {
+    let constella = context.config().identifier == CONSTELLA_ID;
+    // The isolated app carries no delivery, sharing or update provider.
+    let extension = if constella { None } else { extension };
     let arguments = std::env::args().collect::<Vec<_>>();
-    if let Some(status) = cli::entry(&arguments) {
-        std::process::exit(status);
+    if constella {
+        if arguments.len() > 1 {
+            eprintln!("Constella uses its macOS application entry point.");
+            std::process::exit(2);
+        }
+    } else {
+        if let Some(status) = cli::entry(&arguments) {
+            std::process::exit(status);
+        }
+        if let Some(status) = agent_hud_runtime::hooks::entry(&arguments) {
+            std::process::exit(status);
+        }
     }
-    if let Some(status) = agent_hud_runtime::hooks::entry(&arguments) {
-        std::process::exit(status);
-    }
-    let demo = demo::wanted(&arguments);
+    let demo = !constella && demo::wanted(&arguments);
     let mut demo_script = match demo::script(&arguments) {
         Ok(script) => script,
         Err(error) => {
@@ -84,7 +97,7 @@ pub fn run_with_options(
     let instance = if demo {
         None
     } else {
-        match instance::claim(options.canonical_executable.is_some()) {
+        match instance::claim(!constella && options.canonical_executable.is_some()) {
             instance::Launch::Run(locks) => Some(locks),
             instance::Launch::HandOver(lock) => {
                 if !agent_hud_runtime::instance::hand_over(&lock) {
@@ -106,7 +119,7 @@ pub fn run_with_options(
     tauri::Builder::default()
         .manage(appearance::Appearance::load(demo))
         .manage(options.clone())
-        .manage(AppState { demo })
+        .manage(AppState { demo, constella })
         .invoke_handler({
             let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
                 requests::native_request,
@@ -145,6 +158,23 @@ pub fn run_with_options(
             // A sign-in window shows another site's page: none of Agent
             // HUD's commands answer it, whatever its capabilities say.
             move |invoke| {
+                if constella
+                    && matches!(
+                        invoke.message.command(),
+                        "native_mcp_clients"
+                            | "native_claude_plugin"
+                            | "native_deepseek_plugin"
+                            | "web_sign_in"
+                            | "inspect_request"
+                            | "held_request"
+                            | "open_update"
+                    )
+                {
+                    invoke
+                        .resolver
+                        .reject("This integration is disabled in Constella.");
+                    return true;
+                }
                 if web_sign_in::foreign(invoke.message.webview_ref().label()) {
                     invoke
                         .resolver
@@ -163,20 +193,22 @@ pub fn run_with_options(
                 eprintln!("Agent HUD session-end monitor: {error}");
             }
             app.manage(system::System::new(app.config().identifier.clone()));
-            app.manage(mcp_clients::Clients::default());
-            app.manage(claude_plugin::ClaudePlugin::new(
-                extension
-                    .as_ref()
-                    .and_then(|product| product.claude_plugin_paths()),
-            )?);
-            app.manage(deepseek_plugin::DeepSeekPlugin::new()?);
-            claude_plugin::repair_on_launch(app.handle());
-            deepseek_plugin::repair_on_launch(app.handle());
-            mcp_clients::repair_on_launch(app.handle());
+            if !constella {
+                app.manage(mcp_clients::Clients::default());
+                app.manage(claude_plugin::ClaudePlugin::new(
+                    extension
+                        .as_ref()
+                        .and_then(|product| product.claude_plugin_paths()),
+                )?);
+                app.manage(deepseek_plugin::DeepSeekPlugin::new()?);
+                claude_plugin::repair_on_launch(app.handle());
+                deepseek_plugin::repair_on_launch(app.handle());
+                mcp_clients::repair_on_launch(app.handle());
+            }
             app.manage(picture::Pictures::default());
             let directory = agent_hud_runtime::local_tools_directory()?;
             let demo_data = directory.join("demo-run");
-            let legacy = if app.state::<AppState>().demo {
+            let legacy = if constella || app.state::<AppState>().demo {
                 None
             } else {
                 agent_hud_runtime::legacy_preferences()
@@ -209,6 +241,16 @@ pub fn run_with_options(
                 )?;
                 demo::play(app.handle().clone(), &service);
                 app.manage(service);
+            } else if constella {
+                let data = agent_hud_runtime::local_tools_directory()?;
+                let runtime = Runtime::constella(data.clone())?;
+                app.manage(Service::start(
+                    app.handle().clone(),
+                    runtime,
+                    None,
+                    data,
+                    None,
+                )?);
             } else {
                 let mut runtime = Runtime::new_with_preferences(
                     None,
@@ -235,7 +277,9 @@ pub fn run_with_options(
                 }
                 app.manage(service);
             }
-            inspect::install(app.handle(), app.state::<AppState>().demo)?;
+            if !constella {
+                inspect::install(app.handle(), app.state::<AppState>().demo)?;
+            }
             app.manage(hud::HudWindows::default());
             app.manage(auxiliary::AuxiliaryWindows::default());
             app.manage(tray::TrayState::default());
@@ -253,7 +297,7 @@ pub fn run_with_options(
         })
         .on_window_event(window_events::handle)
         .build(context)
-        .expect("Agent HUD could not start")
+        .expect("Constella could not start")
         .run(|app, event| {
             // The app lives in the menu bar: closing its last window does not quit it.
             if let tauri::RunEvent::ExitRequested {

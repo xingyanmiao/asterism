@@ -1,3 +1,9 @@
+# 星汇 Constella
+
+星汇 Constella 基于 jazzenchen 的 [agent-hud-open](https://github.com/jazzenchen/agent-hud-open) 修改，沿用 Apache-2.0 许可与原作者版权声明。macOS 构建与隔离说明见 [CONSTELLA-ISOLATION.md](CONSTELLA-ISOLATION.md)。
+
+以下是上游项目文档，内含上游的安装入口。
+
 <h1 align="center">Agent HUD</h1>
 
 <p align="center">

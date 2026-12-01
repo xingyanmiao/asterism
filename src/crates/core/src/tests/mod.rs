@@ -19,7 +19,7 @@ mod workbuddy;
 fn launch_at_login_reads_saved_and_imported_choices_before_any_snapshot() {
     let home = tempfile::tempdir().unwrap();
     let mut core = fixture(home.path());
-    assert!(core.launch_at_login_enabled());
+    assert!(!core.launch_at_login_enabled());
     core.seed_initial_preferences(&json!({"launchAtLogin": false}))
         .unwrap();
     assert!(

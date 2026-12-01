@@ -129,7 +129,7 @@ pub(super) fn configure(
                 .into(),
             );
             let window = host::panel_builder(app, &owner.label, url)
-                .title("Agent HUD")
+                .title(app.config().product_name.as_deref().unwrap_or("Constella"))
                 .decorations(false)
                 .resizable(false)
                 .maximizable(false)

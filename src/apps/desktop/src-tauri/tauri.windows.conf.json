@@ -1,15 +1,19 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "identifier": "app.agenthud.windows",
-  "app": { "appDirectoriesOverride": "$HOME/.agenthud/data" },
+  "app": {
+    "appDirectoriesOverride": "$HOME/.constella/data"
+  },
   "bundle": {
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "windows": {
       "nsis": {
-        "installMode": "currentUser",
-        "installerHooks": "windows/installer-hooks.nsh"
+        "installMode": "currentUser"
       },
-      "webviewInstallMode": { "type": "downloadBootstrapper" }
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
     }
   }
 }

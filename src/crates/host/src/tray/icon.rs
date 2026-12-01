@@ -65,3 +65,23 @@ pub(super) fn status_icon(state: &Presentation) -> tauri::image::Image<'static> 
     }
     tauri::image::Image::new_owned(pixels, width, height)
 }
+
+/// The approved 18 pt SVG rasterized at 2× for the native template image.
+pub(super) fn constella_icon() -> tauri::image::Image<'static> {
+    let png =
+        include_bytes!("../../../../apps/desktop/src-tauri/icons/constella-tray-template.png");
+    let decoder = png::Decoder::new(std::io::Cursor::new(png));
+    let mut reader = decoder.read_info().expect("Constella tray PNG header");
+    let mut pixels = vec![
+        0;
+        reader
+            .output_buffer_size()
+            .expect("Constella tray PNG size")
+    ];
+    let frame = reader
+        .next_frame(&mut pixels)
+        .expect("Constella tray PNG pixels");
+    assert_eq!(frame.color_type, png::ColorType::Rgba);
+    assert_eq!(frame.bit_depth, png::BitDepth::Eight);
+    tauri::image::Image::new_owned(pixels, frame.width, frame.height)
+}

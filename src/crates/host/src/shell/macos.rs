@@ -11,7 +11,9 @@ pub(crate) fn prepare(_app: &tauri::AppHandle) -> Result<(), String> {
 }
 
 pub(crate) fn install(app: &tauri::AppHandle) {
-    hotkey::install(app);
+    if !app.state::<crate::AppState>().constella {
+        hotkey::install(app);
+    }
     windows_changed(app);
 }
 

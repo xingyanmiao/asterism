@@ -21,11 +21,18 @@ pub struct TrayState(Mutex<Option<Presentation>>);
 pub fn install(app: &tauri::App) -> tauri::Result<()> {
     let initial = Presentation::default();
     let menu = make_menu(app.handle(), &initial)?;
+    use tauri::Manager;
+    let constella = app.state::<crate::AppState>().constella;
+    let image = if constella {
+        icon::constella_icon()
+    } else {
+        status_icon(&initial)
+    };
     TrayIconBuilder::with_id("main")
-        .icon(status_icon(&initial))
-        .icon_as_template(false)
+        .icon(image)
+        .icon_as_template(constella)
         .title(" —")
-        .tooltip("Agent HUD · highest usage")
+        .tooltip("星汇 Constella")
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -72,17 +79,19 @@ pub(crate) fn apply(app: &tauri::AppHandle, state: Presentation) -> Result<(), S
             )
         },
     );
-    tray.set_icon_with_as_template(Some(status_icon(&state)), false)
-        .map_err(|e| e.to_string())?;
+    if !app.state::<crate::AppState>().constella {
+        tray.set_icon_with_as_template(Some(status_icon(&state)), false)
+            .map_err(|e| e.to_string())?;
+    }
     tray.set_title(Some(format!(" {value}")))
         .map_err(|e| e.to_string())?;
     let tooltip = if state.remaining {
         tr_in(
             state.language,
-            "Agent HUD · lowest remaining quota: {{value}}",
+            "星汇 Constella · lowest remaining quota: {{value}}",
         )
     } else {
-        tr_in(state.language, "Agent HUD · highest usage: {{value}}")
+        tr_in(state.language, "星汇 Constella · highest usage: {{value}}")
     };
     tray.set_tooltip(Some(l10n::fill(&tooltip, &[("value", &value)])))
         .map_err(|e| e.to_string())?;
@@ -136,7 +145,7 @@ fn make_menu(app: &tauri::AppHandle, state: &Presentation) -> tauri::Result<Menu
         "tray-toggle-glow",
         glow,
         true,
-        Some("Alt+CmdOrCtrl+H"),
+        (!tauri::Manager::state::<crate::AppState>(app).constella).then_some("Alt+CmdOrCtrl+H"),
     )?)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     menu.append(&MenuItem::with_id(

@@ -26,7 +26,11 @@ const appearanceKeys = ["appearance", "appearanceFollowsScreen", "language"];
 const usageKeys = ["quotaDisplay"];
 const startupKeys = ["launchAtLogin", "showMenuBarIcon"];
 
-export function GeneralPane({ snapshot, action }: SettingsPaneProps) {
+export function GeneralPane({
+  snapshot,
+  action,
+  localOnly,
+}: SettingsPaneProps & { localOnly?: boolean }) {
   useEffect(() => {
     if (isTauri())
       void invoke("native_system_status").catch((error) =>
@@ -151,16 +155,20 @@ export function GeneralPane({ snapshot, action }: SettingsPaneProps) {
             />
             {problem(startupKeys)}
           </Section>
-          <Section title={t("Help")}>
-            <Row
-              title={t("Getting started")}
-              subtitle={t("Walk through the HUD and its key settings again.")}
-            >
-              <SmallButton onClick={() => void emit(guideEvents.open, "tour")}>
-                {t("Start again")}
-              </SmallButton>
-            </Row>
-          </Section>
+          {!localOnly && (
+            <Section title={t("Help")}>
+              <Row
+                title={t("Getting started")}
+                subtitle={t("Walk through the HUD and its key settings again.")}
+              >
+                <SmallButton
+                  onClick={() => void emit(guideEvents.open, "tour")}
+                >
+                  {t("Start again")}
+                </SmallButton>
+              </Row>
+            </Section>
+          )}
         </Column>
       </Columns>
     </Page>

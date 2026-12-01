@@ -20,6 +20,9 @@ pub(crate) async fn native_request(
 ) -> Result<Value, String> {
     // What the person agrees to, they agree to in Settings alone.
     let in_settings = window.label() == "main";
+    if app.state::<AppState>().constella && !constella_request(&method, &params) {
+        return Err("This operation is disabled in Constella.".into());
+    }
     let backend = Arc::clone(&service.backend);
     let latest_snapshot = Arc::clone(&service.latest_snapshot);
     let hooks = Arc::clone(&service.hooks);
@@ -34,6 +37,11 @@ pub(crate) async fn native_request(
         // behind a collection pass. When its client could not open it, only
         // its log takes the lock: the client is not asked a second time.
         if method == "open_session" {
+            if app.state::<AppState>().constella {
+                let id = params["id"].as_str().ok_or("Session ID is required")?;
+                let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
+                return backend.runtime.reveal_session(id);
+            }
             let snapshot = latest_snapshot
                 .read()
                 .unwrap_or_else(PoisonError::into_inner)
@@ -161,4 +169,36 @@ pub(crate) async fn presentation_request(
         };
         coordinator::presentation_changed(&app,&value);Ok(value)
     }).await.map_err(|e|e.to_string())?
+}
+
+/// Only local reads and settings belong to the Constella desktop.
+fn constella_request(method: &str, params: &Value) -> bool {
+    match method {
+        "snapshot" | "request_snapshot" | "refresh" | "open_session" | "open_link"
+        | "open_client" | "statistics" | "price_list" | "usage_buckets" | "quota_history"
+        | "plan_value" | "set_provider" | "sessions" | "session_detail" => true,
+        "set_setting" => !matches!(
+            params["key"].as_str(),
+            Some(
+                "launchAtLogin"
+                    | "clientHooks"
+                    | "optInApprovals"
+                    | "antigravityCliSettings"
+                    | "codexHomes"
+                    | "claudeHomes"
+                    | "hudTools"
+                    | "quotaReading"
+                    | "readCopilotQuota"
+                    | "relayReading"
+                    | "claudeAnswers"
+                    | "agentMessages"
+                    | "agentMessagesAsUser"
+                    | "claudeMessages"
+                    | "deepseekMessages"
+                    | "answerInHud"
+                    | "autoApprove"
+            )
+        ),
+        _ => false,
+    }
 }

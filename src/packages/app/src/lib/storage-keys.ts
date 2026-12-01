@@ -1,22 +1,22 @@
 /**
  * Every localStorage key the app's windows use. Builds before the app took
- * its identifiers kept them under "agenthud.next."; loading this module
+ * its identifiers kept them under "constella.next."; loading this module
  * carries those values over once.
  */
 export const storageKeys = {
-  selectedScreen: "agenthud.selected-screen",
-  highlightProvider: "agenthud.highlight-provider",
-  hiddenAgentCards: "agenthud.hidden-agent-cards",
-  quotaHistoryFilter: "agenthud.quota-history-filter",
-  planValueFilter: "agenthud.plan-value-filter",
-  statisticsRange: "agenthud.statistics-range",
-  hudConfig: "agenthud.hud-config.v3",
-  hudConfigV2: "agenthud.hud-config.v2",
-  hudConfigV1: "agenthud.hud-config",
+  selectedScreen: "constella.selected-screen",
+  highlightProvider: "constella.highlight-provider",
+  hiddenAgentCards: "constella.hidden-agent-cards",
+  quotaHistoryFilter: "constella.quota-history-filter",
+  planValueFilter: "constella.plan-value-filter",
+  statisticsRange: "constella.statistics-range",
+  hudConfig: "constella.hud-config.v3",
+  hudConfigV2: "constella.hud-config.v2",
+  hudConfigV1: "constella.hud-config",
 } as const;
 
-const prefix = "agenthud.";
-const earlierPrefix = "agenthud.next.";
+const prefix = "constella.";
+const earlierPrefix = "constella.next.";
 
 /** Moves each value an earlier build kept to its key here. A value already
  * under the new key stays. */

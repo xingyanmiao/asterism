@@ -8,6 +8,9 @@ impl NativePlatform {
     /// own (`data_folder`): on Windows in `~/.agenthud`, or where an earlier
     /// build kept it until the app has moved it (`home_folder`).
     pub fn data_dir(&self) -> PathBuf {
+        if cfg!(target_os = "macos") {
+            return os::data_parent(&self.home).join(os::DATA_FOLDER);
+        }
         if let Some(path) = directory(DATA_DIR_VARIABLE) {
             return path;
         }

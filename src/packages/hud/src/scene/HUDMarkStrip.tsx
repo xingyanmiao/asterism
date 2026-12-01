@@ -70,7 +70,7 @@ export function HUDMarkStrip({
       {config.mode === "notch" ? (
         <div
           className="hud-classic-silhouette"
-          aria-label={t("Hover to expand Agent HUD")}
+          aria-label={t("Hover to expand 星汇 Constella")}
           tabIndex={-1}
           role="button"
           aria-describedby={`hud-instructions-${id}`}

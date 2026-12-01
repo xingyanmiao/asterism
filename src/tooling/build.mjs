@@ -81,6 +81,7 @@ export function buildPlan(options, env = process.env, host = process.platform) {
     command = "pnpm";
     args = ["--filter", "@agent-hud/desktop", "exec", "tauri", "build"];
     if (!options.bundle) args.push("--no-bundle");
+    else if (options.platform === "macos") args.push("--bundles", "app");
     if (options.debug) args.push("--debug");
   }
   return {

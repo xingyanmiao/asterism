@@ -1,3 +1,9 @@
+# 星汇 Constella
+
+Constella is a modified fork of [jazzenchen/agent-hud-open](https://github.com/jazzenchen/agent-hud-open). The upstream Apache-2.0 license and copyright notices are retained. See [CONSTELLA-ISOLATION.md](CONSTELLA-ISOLATION.md) for the macOS build and isolation audit.
+
+The upstream documentation follows, including its installation links.
+
 <h1 align="center">Agent HUD</h1>
 
 <p align="center">

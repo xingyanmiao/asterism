@@ -49,6 +49,7 @@ export interface AppProps {
     request: (method: string, params?: unknown) => Promise<unknown>,
   ) => FooterAction[];
   productName?: string;
+  localOnly?: boolean;
   version?: string;
 }
 const PictureView = lazy(() => import("./HUDPicture"));
@@ -64,7 +65,8 @@ function AppContent({
   agentPlugins = [],
   guide,
   useFooterActions = noFooterActions,
-  productName = "Agent HUD",
+  productName = "星汇 Constella",
+  localOnly = false,
   version = "0.1.0",
 }: AppProps) {
   const parameters = new URLSearchParams(location.search);
@@ -154,7 +156,7 @@ function AppContent({
     footerActions: surface ? footerActions : undefined,
     sources: snapshot?.sourcePreferences ?? store.sources,
     ends: surface ? hudEndsLink : undefined,
-    inspect: surface ? hudInspect : undefined,
+    inspect: surface && !localOnly ? hudInspect : undefined,
     held: surface ? hudHeld : undefined,
     openSession: async (session) => {
       try {
@@ -251,6 +253,7 @@ function AppContent({
             updateConfig={updateConfig}
             demo={demo}
             guide={guide}
+            localOnly={localOnly}
           />
         </PanelServicesProvider>
       ) : null,
@@ -285,6 +288,7 @@ function AppContent({
         guide={guide}
         agentPlugins={agentPlugins}
         productName={productName}
+        localOnly={localOnly}
         version={version}
         theme={theme}
         demo={demo}

@@ -20,7 +20,7 @@ use std::{
 };
 
 /// The folder's name in the home folder.
-pub const NAME: &str = ".agenthud";
+pub const NAME: &str = ".constella";
 
 /// `~/.agenthud` under `home`.
 pub fn directory(home: &Path) -> PathBuf {

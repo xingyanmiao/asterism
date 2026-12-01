@@ -51,6 +51,7 @@ export function SettingsWindow({
   guide,
   agentPlugins,
   productName,
+  localOnly,
   version,
   theme,
   demo,
@@ -74,6 +75,7 @@ export function SettingsWindow({
   guide?: ProductGuide;
   agentPlugins: AgentPluginItem[];
   productName: string;
+  localOnly: boolean;
   version: string;
   theme: "dark" | "light";
   demo: boolean;
@@ -96,8 +98,12 @@ export function SettingsWindow({
   const t = useT();
   const { language } = useFormat();
   const allPages = useMemo(
-    () => sidebarPages(extensionPages, t, language),
-    [extensionPages, t, language],
+    () =>
+      sidebarPages(extensionPages, t, language).filter(
+        ({ id }) =>
+          !localOnly || ["general", "display", "agents", "prices"].includes(id),
+      ),
+    [extensionPages, t, language, localOnly],
   );
   const [page, setPage] = useState<Page>("display");
   // On Agents, the client whose page a link opened ("agents/claude").
@@ -179,7 +185,7 @@ export function SettingsWindow({
               })}
             </nav>
             <div className="sidebar-product">
-              <img src={appIcon} alt="Agent HUD" width={32} height={32} />
+              <img src={appIcon} alt="" width={32} height={32} />
               <div>
                 <strong>{productName}</strong>
                 <span>
@@ -193,7 +199,13 @@ export function SettingsWindow({
             <div className="settings-header" data-tauri-drag-region="deep">
               <div className="settings-column">
                 <h1>{currentPage?.label}</h1>
-                {currentPage?.description ? (
+                {localOnly && page === "agents" ? (
+                  <p>
+                    {t(
+                      "Usage and session history from local Claude Code and Codex logs.",
+                    )}
+                  </p>
+                ) : currentPage?.description ? (
                   <p>{currentPage.description}</p>
                 ) : null}
               </div>
@@ -231,6 +243,7 @@ export function SettingsWindow({
                       <SettingsPane
                         page={page}
                         settingsProps={settingsProps}
+                        localOnly={localOnly}
                         ready={ready}
                         selectedId={selectedId}
                         monitors={monitors}
@@ -260,13 +273,15 @@ export function SettingsWindow({
               </div>
             </div>
           </main>
-          <GuideLayer
-            snapshot={snapshot}
-            settingsProps={settingsProps}
-            version={runningVersion}
-            steps={[...openSettingsSteps, ...(guide?.steps ?? [])]}
-            setPage={go}
-          />
+          {!localOnly && (
+            <GuideLayer
+              snapshot={snapshot}
+              settingsProps={settingsProps}
+              version={runningVersion}
+              steps={[...openSettingsSteps, ...(guide?.steps ?? [])]}
+              setPage={go}
+            />
+          )}
           <Toaster theme={theme} position="bottom-right" />
         </div>
       </TooltipProvider>

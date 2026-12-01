@@ -25,7 +25,9 @@ pub(crate) enum Launch {
 pub(crate) fn claim(owns_hooks: bool) -> Launch {
     let executable = std::env::current_exe().ok();
     // Windows: the data leaves AppData for ~/.agenthud before it is claimed.
-    agent_hud_runtime::move_data(executable.as_deref());
+    if owns_hooks {
+        agent_hud_runtime::move_data(executable.as_deref());
+    }
     launch(
         agent_hud_runtime::claim_collector(owns_hooks, executable.as_deref()),
         executable.as_deref(),
@@ -55,7 +57,7 @@ pub(crate) fn unavailable(error: &str) {
         "The data directory or client hooks could not be prepared. Collection has not started."
     );
     crate::shell::alert(
-        &tr!("Agent HUD could not start"),
+        &tr!("星汇 Constella could not start"),
         &format!("{body}\n{error}"),
         &tr!("OK"),
     );
@@ -77,9 +79,9 @@ pub(crate) fn refuse(holder: Option<&Path>) {
                 place = place
             )
         }
-        None => tr!("Quit the Agent HUD that is running first, then open this one."),
+        None => tr!("Quit the copy of 星汇 Constella that is running, then open this one."),
     };
-    crate::shell::alert(&tr!("Agent HUD is already running"), &body, &tr!("OK"));
+    crate::shell::alert(&tr!("星汇 Constella is already running"), &body, &tr!("OK"));
 }
 
 fn abbreviated(path: &Path) -> String {

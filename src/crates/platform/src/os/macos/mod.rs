@@ -62,7 +62,7 @@ pub(crate) fn legacy_data_parent(_home: &Path) -> Option<PathBuf> {
 }
 /// The folder of the lock every copy that owns client hooks takes.
 pub(crate) fn shared_lock_folder(home: &Path) -> PathBuf {
-    caches_dir(home).join("app.agenthud")
+    caches_dir(home).join("local.constella.desktop")
 }
 pub(crate) fn legacy_lock_folder(_home: &Path) -> Option<PathBuf> {
     None

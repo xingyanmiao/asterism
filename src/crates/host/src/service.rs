@@ -68,103 +68,108 @@ impl Service {
             extension: extension.clone(),
             share: None,
         }));
-        let tools = Arc::new(tools::ToolsChannel::new(
-            app.clone(),
-            Arc::downgrade(&backend),
-            Arc::clone(&latest_snapshot),
-            tools_directory.clone(),
-        ));
-        backend.lock().unwrap_or_else(PoisonError::into_inner).tools = Some(Arc::clone(&tools));
-        let share = phones::start(
-            share_directory,
-            extension.as_deref(),
-            Arc::downgrade(&backend),
-        );
-        backend.lock().unwrap_or_else(PoisonError::into_inner).share = share.clone();
-        // Whoever sends puts the permission requests of what it drives over
-        // ACP to the person.
-        let requests = hooks
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .requests();
-        if let Some(product) = &extension {
-            let snapshots = Arc::downgrade(&backend);
-            let queries = snapshots.clone();
-            let answers = snapshots.clone();
-            let events = app.clone();
-            let updates = app.clone();
-            product.start(extension::HostContext {
-                snapshot: Arc::new(move || {
-                    let backend = snapshots.upgrade().ok_or("Application is stopping")?;
-                    let backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
-                    backend
-                        .snapshot
-                        .as_ref()
-                        .map(|snapshot| snapshot.as_ref().clone())
-                        .ok_or("Application data is loading".into())
-                }),
-                query: Arc::new(move |method, params| {
-                    let backend = queries.upgrade().ok_or("Application is stopping")?;
-                    let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
-                    backend.runtime.local_query(method, params)
-                }),
-                answer: Arc::new(move |id, decision| {
-                    let backend = answers.upgrade().ok_or("Application is stopping")?;
-                    let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
-                    backend.runtime.request(
-                        "answer_request",
-                        serde_json::json!({"id":id,"decision":decision}),
-                    )
-                }),
-                publish: Arc::new(move |value| {
-                    use tauri::Emitter;
-                    let _ = events.emit("product:event", value);
-                }),
-                update: Arc::new(move |notice| coordinator::update_notice(&updates, notice)),
-                requests: requests.clone(),
-            })?;
-        }
-        // Agent messages, over the product's senders when it has some.
-        let messages = messages::AgentMessages::start(
-            &app,
-            Arc::downgrade(&backend),
-            Arc::clone(&latest_snapshot),
-            extension.as_ref().and_then(|product| product.delivery()),
-            tools_directory,
-            requests,
-        )?;
-        tools.set_messages(Arc::clone(&messages));
-        backend
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .messages = Some(messages);
-        // Before the first collection pass, so a Claude desktop question the
-        // app can answer never shows first as one it cannot: the product's own
-        // way into sessions, else Agent HUD's Claude Code plugin.
-        let replies = match extension
-            .as_ref()
-            .and_then(|product| product.session_replies())
-        {
-            Some(replies) => replies,
-            None => app.state::<claude_plugin::ClaudePlugin>().replies()?,
-        };
-        backend
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .runtime
-            .set_session_replies(Some(replies));
-        // Before the first collection pass too, so the first reads already
-        // reach the product's conversation store.
-        if let Some(sink) = extension
-            .as_ref()
-            .and_then(|product| product.conversation_sink())
-        {
+        let share = if app.state::<crate::AppState>().constella {
+            None
+        } else {
+            let tools = Arc::new(tools::ToolsChannel::new(
+                app.clone(),
+                Arc::downgrade(&backend),
+                Arc::clone(&latest_snapshot),
+                tools_directory.clone(),
+            ));
+            backend.lock().unwrap_or_else(PoisonError::into_inner).tools = Some(Arc::clone(&tools));
+            let share = phones::start(
+                share_directory,
+                extension.as_deref(),
+                Arc::downgrade(&backend),
+            );
+            backend.lock().unwrap_or_else(PoisonError::into_inner).share = share.clone();
+            // Whoever sends puts the permission requests of what it drives over
+            // ACP to the person.
+            let requests = hooks
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .requests();
+            if let Some(product) = &extension {
+                let snapshots = Arc::downgrade(&backend);
+                let queries = snapshots.clone();
+                let answers = snapshots.clone();
+                let events = app.clone();
+                let updates = app.clone();
+                product.start(extension::HostContext {
+                    snapshot: Arc::new(move || {
+                        let backend = snapshots.upgrade().ok_or("Application is stopping")?;
+                        let backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
+                        backend
+                            .snapshot
+                            .as_ref()
+                            .map(|snapshot| snapshot.as_ref().clone())
+                            .ok_or("Application data is loading".into())
+                    }),
+                    query: Arc::new(move |method, params| {
+                        let backend = queries.upgrade().ok_or("Application is stopping")?;
+                        let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
+                        backend.runtime.local_query(method, params)
+                    }),
+                    answer: Arc::new(move |id, decision| {
+                        let backend = answers.upgrade().ok_or("Application is stopping")?;
+                        let mut backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
+                        backend.runtime.request(
+                            "answer_request",
+                            serde_json::json!({"id":id,"decision":decision}),
+                        )
+                    }),
+                    publish: Arc::new(move |value| {
+                        use tauri::Emitter;
+                        let _ = events.emit("product:event", value);
+                    }),
+                    update: Arc::new(move |notice| coordinator::update_notice(&updates, notice)),
+                    requests: requests.clone(),
+                })?;
+            }
+            // Agent messages, over the product's senders when it has some.
+            let messages = messages::AgentMessages::start(
+                &app,
+                Arc::downgrade(&backend),
+                Arc::clone(&latest_snapshot),
+                extension.as_ref().and_then(|product| product.delivery()),
+                tools_directory,
+                requests,
+            )?;
+            tools.set_messages(Arc::clone(&messages));
+            backend
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .messages = Some(messages);
+            // Before the first collection pass, so a Claude desktop question the
+            // app can answer never shows first as one it cannot: the product's own
+            // way into sessions, else Agent HUD's Claude Code plugin.
+            let replies = match extension
+                .as_ref()
+                .and_then(|product| product.session_replies())
+            {
+                Some(replies) => replies,
+                None => app.state::<claude_plugin::ClaudePlugin>().replies()?,
+            };
             backend
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .runtime
-                .set_conversation_sink(Some(sink));
-        }
+                .set_session_replies(Some(replies));
+            // Before the first collection pass too, so the first reads already
+            // reach the product's conversation store.
+            if let Some(sink) = extension
+                .as_ref()
+                .and_then(|product| product.conversation_sink())
+            {
+                backend
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .runtime
+                    .set_conversation_sink(Some(sink));
+            }
+            share
+        };
         let stopped = Arc::new(AtomicBool::new(false));
         let worker_backend = Arc::clone(&backend);
         let worker_stopped = Arc::clone(&stopped);

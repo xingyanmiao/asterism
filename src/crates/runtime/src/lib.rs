@@ -132,6 +132,24 @@ impl Runtime {
             demo: None,
         })
     }
+    /// The desktop edition collects read-only CLI transcripts and local usage.
+    pub fn constella(data_dir: PathBuf) -> Result<Self, String> {
+        let platform = NativePlatform::new()?;
+        let home = platform.home_dir();
+        let roots = [
+            ("claude", ".claude/projects"),
+            ("codex", ".codex/sessions"),
+            ("codex", ".codex/archived_sessions"),
+        ]
+        .into_iter()
+        .map(|(provider, path)| SourceRoot {
+            provider,
+            path: home.join(path),
+        })
+        .collect();
+        Self::with_sources(roots, data_dir)
+    }
+
     pub fn with_sources(roots: Vec<SourceRoot>, data_dir: PathBuf) -> Result<Self, String> {
         let platform = NativePlatform::new()?;
         let changes = FileChanges::new(&roots);

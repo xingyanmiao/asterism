@@ -1,0 +1,7 @@
+星汇 Constella
+
+This application is a modified fork of agent-hud-open by jazzenchen and
+contributors (https://github.com/jazzenchen/agent-hud-open), licensed under
+the Apache License, Version 2.0. The fork changes the application identity,
+artwork, and desktop integration behavior. Upstream copyright notices and
+third-party attribution are retained.

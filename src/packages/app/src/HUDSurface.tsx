@@ -40,6 +40,7 @@ export default function NativeHUDSurface({
   updateConfig,
   demo = false,
   guide: product,
+  localOnly = false,
 }: {
   screenId: string;
   snapshot: Snapshot;
@@ -59,6 +60,7 @@ export default function NativeHUDSurface({
   updateConfig: (patch: Partial<HUDConfig>) => unknown;
   demo?: boolean;
   guide?: ProductGuide;
+  localOnly?: boolean;
 }) {
   const nativePointer = useHUDPointer(screenId, zoom);
   const textFocused = useHUDTextFocus(
@@ -161,7 +163,7 @@ export default function NativeHUDSurface({
     monitors.find((m) => m.screenId === screenId)?.primary ??
     monitors[0]?.screenId === screenId;
   const guide = useHUDGuide({
-    active: primary,
+    active: primary && !localOnly,
     snapshot,
     config,
     update: updateConfig,
@@ -294,7 +296,7 @@ export default function NativeHUDSurface({
         onRequestDecision={decide}
         panelCommand={primary ? panelCommand : undefined}
         flights={flights}
-        guide={guide}
+        guide={localOnly ? undefined : guide}
       />
     </HUDCanvas>
   );

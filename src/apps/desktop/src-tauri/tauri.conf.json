@@ -1,20 +1,20 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Agent HUD",
-  "mainBinaryName": "Agent HUD",
+  "productName": "星汇 Constella",
+  "mainBinaryName": "Constella",
   "version": "0.1.0",
-  "identifier": "app.agenthud.mac",
+  "identifier": "local.constella.desktop",
   "build": {
     "beforeDevCommand": "pnpm run dev",
-    "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "node ../../tooling/package-resources.mjs && pnpm run build",
+    "devUrl": "http://localhost:1421",
+    "beforeBuildCommand": "pnpm run build",
     "frontendDist": "../dist"
   },
   "app": {
     "windows": [
       {
         "label": "main",
-        "title": "Agent HUD \u2014 Settings",
+        "title": "星汇 Constella — Settings",
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "width": 960,
@@ -32,12 +32,15 @@
     "active": true,
     "targets": "all",
     "icon": [
-      "icons/icon.icns",
+      "icons/Constella.icns",
       "icons/icon.ico",
-      "icons/icon.png"
+      "icons/constella-1024.png"
     ],
     "resources": {
-      "resources/": "./"
+      "../../../../LICENSE": "LICENSE",
+      "../../../../NOTICE": "NOTICE",
+      "../../../../src/packages/hud/src/assets/THIRD_PARTY_NOTICES.txt": "THIRD_PARTY_NOTICES.txt",
+      "../../../../src/packages/hud/src/assets/LobeIcons-LICENSE.txt": "LobeIcons-LICENSE.txt"
     }
   }
 }

@@ -4,6 +4,7 @@ import AgentsPage from "./settings/agents/AgentsPage";
 import { useT } from "@agent-hud/ui/format-context";
 import { LoadingState } from "./LoadingState";
 import type { AgentPluginItem } from "./settings/agent-plugins/types";
+import { ToggleRow } from "./settings/SettingsControls";
 import { DisplayPane } from "./settings/DisplayPane";
 import { ExperimentalPane } from "./settings/ExperimentalPane";
 import { GeneralPane } from "./settings/GeneralPane";
@@ -11,11 +12,16 @@ import { LocalNetworkPane } from "./settings/LocalNetworkPane";
 import { PricesPane } from "./settings/PricesPane";
 import { RelaysPane } from "./settings/RelaysPane";
 import { UpdatesPane } from "./settings/UpdatesPane";
-import type { SettingsPaneProps } from "./settings/SettingsPrimitives";
+import {
+  Page,
+  Section,
+  type SettingsPaneProps,
+} from "./settings/SettingsPrimitives";
 
 export default function SettingsPane({
   page,
   settingsProps,
+  localOnly = false,
   ready,
   selectedId,
   monitors,
@@ -30,6 +36,7 @@ export default function SettingsPane({
 }: {
   page: string;
   settingsProps: SettingsPaneProps;
+  localOnly?: boolean;
   ready: boolean;
   selectedId: string;
   monitors: NativeHUDMonitor[];
@@ -44,7 +51,8 @@ export default function SettingsPane({
   agent?: string | null;
 }) {
   const t = useT();
-  if (page === "general") return <GeneralPane {...settingsProps} />;
+  if (page === "general")
+    return <GeneralPane {...settingsProps} localOnly={localOnly} />;
   if (page === "prices") return <PricesPane {...settingsProps} />;
   if (page === "relays") return <RelaysPane {...settingsProps} />;
   if (page === "local-network") return <LocalNetworkPane {...settingsProps} />;
@@ -62,6 +70,33 @@ export default function SettingsPane({
     ) : (
       <LoadingState label={t("Reading displays…")} />
     );
+  if (page === "agents" && localOnly) {
+    return (
+      <Page>
+        <Section title={t("Local session logs")}>
+          {(
+            [
+              ["claude", "Claude Code"],
+              ["codex", "Codex"],
+            ] as const
+          ).map(([id, name]) => (
+            <ToggleRow
+              key={id}
+              title={name}
+              checked={
+                settingsProps.snapshot.clients?.find(
+                  (client) => client.id === id,
+                )?.enabled !== false
+              }
+              change={(enabled) =>
+                void settingsProps.action("set_provider", { id, enabled })
+              }
+            />
+          ))}
+        </Section>
+      </Page>
+    );
+  }
   if (page === "agents")
     return (
       <AgentsPage

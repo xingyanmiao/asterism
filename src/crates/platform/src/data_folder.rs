@@ -15,13 +15,13 @@ use std::{
 /// desktop app's Tauri configuration gives it. A build uses its own system's
 /// name; the test below checks all three on every system.
 #[allow(dead_code)]
-pub(crate) const MAC: &str = "app.agenthud.mac";
+pub(crate) const MAC: &str = "Constella";
 #[allow(dead_code)]
-pub(crate) const WINDOWS: &str = "app.agenthud.windows";
+pub(crate) const WINDOWS: &str = "local.constella.desktop";
 #[allow(dead_code)]
-pub(crate) const LINUX: &str = "app.agenthud.linux";
+pub(crate) const LINUX: &str = "Constella";
 /// The name earlier builds used on every system.
-pub(crate) const EARLIER: &str = "app.agenthud.next";
+pub(crate) const EARLIER: &str = "local.constella.preview";
 /// The file every collector locks in the folder it uses. Once it is in this
 /// build's folder, that folder is the one in use.
 pub(crate) const LOCK: &str = "instance.lock";
@@ -100,15 +100,14 @@ mod tests {
     }
 
     #[test]
-    fn each_name_is_the_apps_identifier_on_its_system() {
+    fn bundle_config_uses_the_constella_identifier() {
         let tauri = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/desktop/src-tauri");
-        for (file, name) in [
-            ("tauri.conf.json", MAC),
-            ("tauri.windows.conf.json", WINDOWS),
-            ("tauri.linux.conf.json", LINUX),
-        ] {
+        let config: serde_json::Value =
+            serde_json::from_str(&read(&tauri.join("tauri.conf.json"))).unwrap();
+        assert_eq!(config["identifier"], "local.constella.desktop");
+        for file in ["tauri.windows.conf.json", "tauri.linux.conf.json"] {
             let config: serde_json::Value = serde_json::from_str(&read(&tauri.join(file))).unwrap();
-            assert_eq!(config["identifier"], name, "{file}");
+            assert!(config.get("identifier").is_none(), "{file}");
         }
     }
 

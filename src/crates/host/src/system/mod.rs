@@ -52,7 +52,11 @@ impl System {
         }
     }
     fn refresh(&self) -> Result<Value, String> {
-        let status = target::status(&self.identifier)?;
+        let status = if self.identifier == crate::CONSTELLA_ID {
+            json!({"platform":std::env::consts::OS,"launchAtLogin":{"supported":false,"enabled":false,"status":"unavailable"}})
+        } else {
+            target::status(&self.identifier)?
+        };
         *self.cached.lock().unwrap_or_else(PoisonError::into_inner) = Some(status.clone());
         Ok(status)
     }
@@ -80,6 +84,9 @@ impl System {
     pub fn set_setting(&self, key: &str, value: &Value) -> Result<Option<Value>, String> {
         if key != "launchAtLogin" {
             return Ok(None);
+        }
+        if self.identifier == crate::CONSTELLA_ID {
+            return Err("Launch at login is disabled in Constella.".into());
         }
         let enabled = value
             .as_bool()
