@@ -262,8 +262,8 @@ test("expanded rows/columns distribute evenly across fixed length and leave room
       }
       if (!isHorizontal(edge)) {
         // Enough horizontal room for enlarged icon + "-¥0.02" / "免费" + margins.
-        assert.ok(metrics.label >= 52);
-        assert.ok(metrics.width >= 110);
+        assert.ok(metrics.label >= 26);
+        assert.ok(metrics.width >= 80);
       }
     }
   }

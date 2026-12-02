@@ -34,7 +34,7 @@ export const SIDE_NOTCH_RADIUS_MAX = 14;
 /** Fixed expanded panel visual metrics (independent of narrow-strip sliders). */
 export const SIDE_NOTCH_EXPANDED_MARK_V = 30;
 export const SIDE_NOTCH_EXPANDED_FONT_V = 12;
-export const SIDE_NOTCH_EXPANDED_MIN_LABEL = 52;
+export const SIDE_NOTCH_EXPANDED_MIN_LABEL = 26;
 export const SIDE_NOTCH_EXPANDED_MARK_H = 28;
 export const SIDE_NOTCH_EXPANDED_FONT_H = 12;
 export const SIDE_NOTCH_EXPANDED_CELL_H = 48;
@@ -198,7 +198,7 @@ export function sideNotchExpandedSize(
       )
     : 0;
   const padLeft = 12;
-  const padRight = numbers ? 14 : 12;
+  const padRight = numbers ? 10 : 12;
   const labelGap = 6;
   const depth =
     padLeft +
@@ -254,11 +254,7 @@ export function sideNotchExpandedMetrics(
     numbers ? measureText(meterLabel(v, display), font) : 0,
   );
   const sampleMax = numbers
-    ? Math.max(
-        SIDE_NOTCH_EXPANDED_MIN_LABEL,
-        measureText("-¥0.02", font),
-        measureText("免费", font),
-      )
+    ? Math.max(SIDE_NOTCH_EXPANDED_MIN_LABEL, measureText("100%", font))
     : 0;
   const maxLabel = numbers ? Math.max(sampleMax, ...labels) : 0;
   const fixed = sideNotchExpandedSize(config.edge, n, {
@@ -322,7 +318,7 @@ export function sideNotchExpandedMetrics(
     bar,
     padding: {
       top: padTop,
-      right: numbers ? 14 : 12,
+      right: numbers ? 10 : 12,
       bottom: padBottom,
       left: 12,
     },
