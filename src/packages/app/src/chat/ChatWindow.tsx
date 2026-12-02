@@ -15,6 +15,8 @@ import {
 } from "./GroupManagement";
 import { SendComposer, type Draft } from "./SendComposer";
 
+const LAST_GROUP_KEY = "constella.chat.lastGroup";
+
 interface SendResult {
   id: string;
   sent: string[];
@@ -54,7 +56,23 @@ export function ChatWindow({
   const renderBot = (member: AgentProgress, animate = true) => (
     <MemberBot member={member} enabled={animateBots && animate} light={light} />
   );
-  const [selected, setSelected] = useState<string | null>(null);
+  // Open the group used last time; with none remembered, the one with the
+  // newest message (picked once the first snapshot arrives).
+  const [selected, setSelectedState] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(LAST_GROUP_KEY);
+    } catch {
+      return null;
+    }
+  });
+  const setSelected = (id: string | null) => {
+    setSelectedState(id);
+    try {
+      if (id) localStorage.setItem(LAST_GROUP_KEY, id);
+    } catch {
+      // Storage unavailable: the choice just is not remembered.
+    }
+  };
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [error, setError] = useState<string>();
 
@@ -148,6 +166,13 @@ export function ChatWindow({
         });
         if (!stopped) {
           setSnapshot(data);
+          const known = data.groups.some((g) => g.id === selected && !g.archived);
+          if (!known) {
+            const newest = data.groups
+              .filter((g) => !g.archived && g.lastMessageAt)
+              .sort((a, b) => (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? ""))[0];
+            if (newest && newest.id !== data.activeGroupId) setSelected(newest.id);
+          }
           setError(undefined);
         }
       } catch (failure) {
