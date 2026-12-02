@@ -234,32 +234,6 @@ export function DispatchSettings({
                         )}
                       </label>
                     ))}
-                    {!group && (
-                      <label className="constella-dispatch-live">
-                        <input
-                          type="checkbox"
-                          role="switch"
-                          checked={settings.agents[id].live}
-                          disabled={dispatch.busy}
-                          onChange={(event) =>
-                            void dispatch.update({
-                              setLive: {
-                                agent: id,
-                                live: event.target.checked,
-                              },
-                            })
-                          }
-                          aria-label={`${name} 真实叫醒`}
-                          aria-describedby={`dispatch-live-${id}`}
-                        />
-                        <span>真实叫醒</span>
-                        <small id={`dispatch-live-${id}`}>
-                          {id === "opencode"
-                            ? "使用免费模型，消息内容可能被服务方收集，别发敏感信息。"
-                            : "打开后会真的启动这个 Agent，消耗它的额度"}
-                        </small>
-                      </label>
-                    )}
                   </div>
                 ))}
               <button type="submit" className="constella-ext__select">

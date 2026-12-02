@@ -5,7 +5,8 @@ import {
   DispatchSettings,
   type DispatchSettingsState,
 } from "./DispatchSettings";
-import { AgentSettings } from "./extensions/AgentSettings";
+import type { Snapshot } from "@agent-hud/protocol";
+import { GroupAgentSettings } from "./extensions/GroupAgentSettings";
 import { ExtensionsPage } from "./extensions/ExtensionsPage";
 import type { useAgentSettings } from "./use-agent-settings";
 
@@ -41,9 +42,17 @@ export function SaveError({ settings }: { settings: Settings }) {
 
 export function Extensions({
   settings,
+  dispatch,
+  snapshot,
+  active,
+  onOpenUsage,
   dark,
 }: {
   settings: Settings;
+  dispatch: DispatchSettingsState;
+  snapshot: Snapshot | null;
+  active: boolean;
+  onOpenUsage: () => void;
   dark: boolean;
 }) {
   if (!settings.agents) return <Loading settings={settings} />;
@@ -51,7 +60,10 @@ export function Extensions({
     <ExtensionsPage
       agents={settings.agents}
       apiKeys={[]}
-      groups={[]}
+      dispatch={dispatch}
+      snapshot={snapshot}
+      active={active}
+      onOpenUsage={onOpenUsage}
       groupOverrides={settings.groupOverrides}
       supervisor={settings.supervisor}
       callbacks={settings.callbacks}
@@ -118,15 +130,12 @@ export function GroupSettings({
                 </option>
               ))}
             </select>
-            <AgentSettings
+            <GroupAgentSettings
               key={agent.id}
               agent={agent}
-              groups={[group]}
-              fixedGroup={group}
+              group={group}
               groupOverrides={settings.groupOverrides}
-              onUpdateGlobal={settings.callbacks.onUpdateAgentGlobal}
-              onUpdateGroupOverride={settings.callbacks.onUpdateGroupOverride}
-              onResetGroupOverride={settings.callbacks.onResetGroupOverride}
+              callbacks={settings.callbacks}
             />
           </>
         ) : (

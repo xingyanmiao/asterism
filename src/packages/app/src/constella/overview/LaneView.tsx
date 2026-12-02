@@ -298,7 +298,10 @@ export function LaneView({
   };
 
   const getTimeRegionHit = React.useCallback(
-    (clientX: number, clientY: number): { ratio: number; width: number } | null => {
+    (
+      clientX: number,
+      clientY: number,
+    ): { ratio: number; width: number } | null => {
       const axisEl = axisRef.current;
       const bodyEl = bodyRef.current;
       if (!axisEl || !bodyEl) return null;
@@ -428,8 +431,7 @@ export function LaneView({
 
       e.preventDefault();
 
-      const modeScale =
-        e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+      const modeScale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
       const dx = e.deltaX * modeScale;
       const dy = e.deltaY * modeScale;
 
@@ -671,9 +673,7 @@ export function LaneView({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(sliderPos * 100)}
-            aria-valuetext={
-              spanLabel ? `当前视野${spanLabel}` : "暂无时间记录"
-            }
+            aria-valuetext={spanLabel ? `当前视野${spanLabel}` : "暂无时间记录"}
             aria-disabled={!hasTimeline ? "true" : undefined}
             data-disabled={!hasTimeline ? "true" : "false"}
             data-sliding={isSliding ? "true" : "false"}

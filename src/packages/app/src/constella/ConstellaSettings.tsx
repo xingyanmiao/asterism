@@ -11,7 +11,7 @@ import type { NativeHUDMonitor } from "../lib/use-hud-geometry";
 import { LoadingState } from "../LoadingState";
 import { DisplayPane } from "../settings/DisplayPane";
 import { GeneralPane } from "../settings/GeneralPane";
-import { ToggleRow } from "../settings/SettingsControls";
+import { SmallButton, ToggleRow } from "../settings/SettingsControls";
 import {
   Notice,
   Page,
@@ -19,7 +19,6 @@ import {
   type SettingsPaneProps,
 } from "../settings/SettingsPrimitives";
 import { ViewErrorBoundary } from "../ViewErrorBoundary";
-import { AccountReaders } from "./AccountReaders";
 import {
   DispatchSettings,
   type DispatchSettingsState,
@@ -39,6 +38,7 @@ const guideSteps = openSettingsSteps.filter((step) => step.page === "display");
 export function ConstellaSettings({
   group,
   onGroupChange,
+  onOpenMembers,
   dispatch,
   theme,
   localOnly,
@@ -54,6 +54,7 @@ export function ConstellaSettings({
 }: {
   group: SettingsGroup;
   onGroupChange: (group: SettingsGroup) => void;
+  onOpenMembers: () => void;
   dispatch: DispatchSettingsState;
   theme: "light" | "dark";
   localOnly: boolean;
@@ -118,7 +119,12 @@ export function ConstellaSettings({
               }}
             />
           </Section>
-          <AccountReaders />
+          <Section title="额度读取" plain>
+            <p>
+              默认关闭额度读取，开启后使用本机登录凭据查询额度，凭据仅在本机使用。
+            </p>
+            <SmallButton onClick={onOpenMembers}>在成员页管理</SmallButton>
+          </Section>
           <Section title="凭据使用说明" plain>
             <p>API Key 接入的密钥由 macOS 钥匙串保管。API 调用费用由你承担。</p>
           </Section>

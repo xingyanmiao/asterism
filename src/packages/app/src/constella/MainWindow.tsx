@@ -26,7 +26,7 @@ type Destination = Page | "hud-settings";
 type MainWindowProps = ComponentProps<typeof StatisticsWindow> & {
   settings: Omit<
     ComponentProps<typeof ConstellaSettings>,
-    "group" | "onGroupChange" | "dispatch"
+    "group" | "onGroupChange" | "onOpenMembers" | "dispatch"
   >;
 };
 
@@ -198,6 +198,7 @@ function MainWindowContent({ settings, ...props }: MainWindowProps) {
               {...settings}
               group={settingsGroup}
               onGroupChange={setSettingsGroup}
+              onOpenMembers={() => selectPage("extensions")}
               dispatch={dispatch}
             />
           </section>
@@ -248,6 +249,10 @@ function MainWindowContent({ settings, ...props }: MainWindowProps) {
           <section className="constella-main-page" aria-label="成员">
             <Extensions
               settings={agentSettings}
+              dispatch={dispatch}
+              snapshot={props.snapshot}
+              active={props.windowActive && !props.demo}
+              onOpenUsage={() => selectPage("hud")}
               dark={props.theme === "dark"}
             />
           </section>

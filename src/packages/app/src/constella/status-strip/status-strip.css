@@ -16,8 +16,8 @@
   --ss-hover: rgba(15, 23, 42, 0.055);
   --ss-surface-chip: #f2f4fa;
 
-  --ss-shadow-card: 0 12px 32px rgba(15, 23, 42, 0.14),
-    0 2px 6px rgba(15, 23, 42, 0.06);
+  --ss-shadow-card:
+    0 12px 32px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
 
   --ss-ok: #15803d;
   --ss-warn: #c26d0a;
@@ -30,8 +30,9 @@
   --ss-opencode: #6366f1;
   --ss-other: #64748b;
 
-  --ss-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
-    "Segoe UI", sans-serif;
+  --ss-font:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI",
+    sans-serif;
 
   position: relative;
   z-index: 25;
@@ -70,8 +71,8 @@
   --ss-hover: rgba(255, 255, 255, 0.065);
   --ss-surface-chip: #161c2a;
 
-  --ss-shadow-card: 0 16px 40px rgba(0, 0, 0, 0.54),
-    0 0 0 1px rgba(255, 255, 255, 0.07);
+  --ss-shadow-card:
+    0 16px 40px rgba(0, 0, 0, 0.54), 0 0 0 1px rgba(255, 255, 255, 0.07);
 
   --ss-ok: #4ade80;
   --ss-warn: #fbbf24;
@@ -117,7 +118,9 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 130ms ease, background 130ms ease;
+  transition:
+    transform 130ms ease,
+    background 130ms ease;
 }
 
 .constella-ss__btn:hover {
@@ -152,7 +155,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: opacity 150ms ease, transform 150ms ease;
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
 }
 
 .constella-ss__btn[data-status="idle"] .constella-ss__icon-inner {
@@ -204,7 +209,9 @@
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 130ms ease, transform 130ms ease;
+  transition:
+    opacity 130ms ease,
+    transform 130ms ease;
 }
 
 .constella-ss__hover-name[data-visible="true"] {
@@ -227,7 +234,9 @@
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 160ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+  transition:
+    opacity 160ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
     visibility 160ms ease;
 }
 
@@ -284,18 +293,42 @@
 }
 
 .constella-ss__card[data-status="done"] .constella-ss__card-caret {
-  border-right-color: color-mix(in srgb, var(--ss-ok) 32%, var(--ss-card-border));
-  border-bottom-color: color-mix(in srgb, var(--ss-ok) 32%, var(--ss-card-border));
+  border-right-color: color-mix(
+    in srgb,
+    var(--ss-ok) 32%,
+    var(--ss-card-border)
+  );
+  border-bottom-color: color-mix(
+    in srgb,
+    var(--ss-ok) 32%,
+    var(--ss-card-border)
+  );
 }
 
 .constella-ss__card[data-status="partial"] .constella-ss__card-caret {
-  border-right-color: color-mix(in srgb, var(--ss-warn) 34%, var(--ss-card-border));
-  border-bottom-color: color-mix(in srgb, var(--ss-warn) 34%, var(--ss-card-border));
+  border-right-color: color-mix(
+    in srgb,
+    var(--ss-warn) 34%,
+    var(--ss-card-border)
+  );
+  border-bottom-color: color-mix(
+    in srgb,
+    var(--ss-warn) 34%,
+    var(--ss-card-border)
+  );
 }
 
 .constella-ss__card[data-status="error"] .constella-ss__card-caret {
-  border-right-color: color-mix(in srgb, var(--ss-danger) 36%, var(--ss-card-border));
-  border-bottom-color: color-mix(in srgb, var(--ss-danger) 36%, var(--ss-card-border));
+  border-right-color: color-mix(
+    in srgb,
+    var(--ss-danger) 36%,
+    var(--ss-card-border)
+  );
+  border-bottom-color: color-mix(
+    in srgb,
+    var(--ss-danger) 36%,
+    var(--ss-card-border)
+  );
 }
 
 .constella-ss__card[data-align="center"] .constella-ss__card-caret {
@@ -561,7 +594,9 @@
   font-weight: 500;
   line-height: 1.35;
   cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
 }
 
 .constella-ss__address:hover {

@@ -2,7 +2,8 @@ import * as React from "react";
 import { clampPercent } from "./helpers";
 import "./overview.css";
 
-export type ProgressRingStatus = "working" | "done" | "error" | "idle" | "paused";
+export type ProgressRingStatus =
+  "working" | "done" | "error" | "idle" | "paused";
 
 export interface ProgressRingProps {
   /** 进度 0–100 */
@@ -57,7 +58,10 @@ export function ProgressRing({
 
   // 前端那一小段略亮、略白的高光弧（占已走弧段前端约 14%，有上下限）
   const tipLength = isWorkingActive
-    ? Math.min(filledLength * 0.28, Math.max(strokeWidth * 1.4, circumference * 0.085))
+    ? Math.min(
+        filledLength * 0.28,
+        Math.max(strokeWidth * 1.4, circumference * 0.085),
+      )
     : 0;
   const tipDashOffset = circumference - tipLength;
   // 把 tip 弧起点旋转到 (filledLength - tipLength) 处（主圆环已整体 -90deg 从 12 点钟起）

@@ -1,17 +1,17 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 
-const readers = {
+export const readerNames = {
   cursor: "Cursor",
   grokBot: "Grok Bot",
   deepseek: "DeepSeek Harness",
   claude: "Claude 桌面 App",
 } as const;
 
-type Reader = keyof typeof readers;
+export type Reader = keyof typeof readerNames;
 export type AccountReaderSettings = Record<Reader, boolean>;
 
-export function AccountReaders() {
+export function useAccountReaders(onSaved: () => void) {
   const [settings, setSettings] = useState<AccountReaderSettings | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -41,6 +41,7 @@ export function AccountReaders() {
           settings: { ...settings, [reader]: enabled },
         }),
       );
+      onSaved();
     } catch {
       setError("无法保存额度读取设置。");
     } finally {
@@ -48,35 +49,33 @@ export function AccountReaders() {
     }
   }
 
+  return { settings, saving, error, update };
+}
+
+export function AccountReaderSwitch({
+  reader,
+  state,
+}: {
+  reader: Reader;
+  state: ReturnType<typeof useAccountReaders>;
+}) {
   return (
-    <section className="constella-dispatch-settings">
-      <h2>额度读取</h2>
-      <fieldset disabled={!settings || saving}>
-        <p>
-          默认不读取登录凭证；你在设置里开启某家的额度读取后，星汇只在本机用它查询额度，不保存、不外传。
-        </p>
-        {(Object.keys(readers) as Reader[]).map((reader) => (
-          <div key={reader}>
-            <label className="constella-dispatch-live">
-              <input
-                type="checkbox"
-                role="switch"
-                checked={settings?.[reader] ?? false}
-                aria-describedby={`account-reader-${reader}`}
-                onChange={(event) =>
-                  void update(reader, event.currentTarget.checked)
-                }
-              />
-              <span>{readers[reader]}</span>
-              <small id={`account-reader-${reader}`}>
-                开启后，星汇会在本机读取 {readers[reader]}{" "}
-                的登录信息来查询额度，只在本机使用，不保存、不外传。
-              </small>
-            </label>
-          </div>
-        ))}
-        {error && <p role="alert">{error}</p>}
-      </fieldset>
-    </section>
+    <label className="constella-dispatch-live">
+      <input
+        type="checkbox"
+        role="switch"
+        checked={state.settings?.[reader] ?? false}
+        disabled={!state.settings || state.saving}
+        aria-label={`${readerNames[reader]} 额度读取`}
+        aria-describedby={`account-reader-${reader}`}
+        onChange={(event) =>
+          void state.update(reader, event.currentTarget.checked)
+        }
+      />
+      <span>额度读取</span>
+      <small id={`account-reader-${reader}`}>
+        使用 {readerNames[reader]} 的登录信息查询额度，凭据仅在本机使用。
+      </small>
+    </label>
   );
 }
