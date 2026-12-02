@@ -65,13 +65,30 @@ export function SendComposer({
     editable,
     unavailable,
     onRecipientDrop: () => {
-      if (dragged) address(dragged.id);
+      // With the native drag-drop handler on (needed for file drops), WebKit
+      // fires dragend before Tauri's drop event reaches JS, so `dragged` is
+      // often already cleared. Fall back to the bot released a moment ago.
+      const recent = released.current;
+      const id =
+        dragged?.id ??
+        (recent && Date.now() - recent.at < 1500 ? recent.id : undefined);
+      released.current = undefined;
+      if (id) address(id);
     },
     change: (next) => update({ ...draft, attachments: next, error: undefined }),
   });
   const dragged = editable
     ? recipients.find((member) => member.id === draggedId)
     : undefined;
+  const released = useRef<{ id: string; at: number }>(undefined);
+  const holding = useRef<string>(undefined);
+  useLayoutEffect(() => {
+    if (dragged) holding.current = dragged.id;
+    else if (holding.current) {
+      released.current = { id: holding.current, at: Date.now() };
+      holding.current = undefined;
+    }
+  }, [dragged]);
   const choices =
     editable && mention
       ? mentionChoices(group.members, draft.recipients, mention.query)
