@@ -177,6 +177,32 @@ fn snapshot(selected: Option<String>) -> Result<Snapshot, String> {
             Err(error) => result.notice = Some(error),
         }
     }
+    // The other groups in the list still need a member count and their last
+    // message, or the list falls back to "0 位成员" for every group that is not
+    // open. Read failures here only leave that group's line as it was.
+    for (other, group) in groups.iter_mut().enumerate() {
+        if Some(other) == index || group.archived {
+            continue;
+        }
+        if let Ok(seats) =
+            get(&home, &[&group.name, "members"]).and_then(|output| parse_jsonl::<Seat>(&output))
+        {
+            group.members = seats
+                .into_iter()
+                .map(|seat| Member::from_seat(seat, group.managed))
+                .collect();
+        }
+        if let Ok(rows) = get(&home, &[&group.name, "messages", "--limit", "1"])
+            .and_then(|output| parse_jsonl::<data::Row>(&output))
+        {
+            if let Some(row) = rows.into_iter().last() {
+                let message = Message::from_row(&group.id, row);
+                let (at, preview) = message.preview();
+                group.last_message_at = Some(at.to_owned());
+                group.last_preview = Some(preview);
+            }
+        }
+    }
     result.groups = groups;
     Ok(result)
 }
