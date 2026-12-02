@@ -138,7 +138,6 @@ pub fn run_with_options(
         .setup(move |app| {
             if constella {
                 constella_chat::migrate_at_startup();
-                constella_chat::dispatch::start();
             } else {
                 appearance::open_initial(app.handle(), initial_window.as_ref())?;
             }
@@ -250,6 +249,7 @@ pub fn run_with_options(
                 app.manage(lock.listen(Arc::new(move || show_primary(&handle))));
             }
             if constella {
+                constella_chat::dispatch::start(app.handle().clone());
                 show_primary(app.handle());
             }
             Ok(())

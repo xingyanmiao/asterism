@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { HUDScene } from "@agent-hud/hud/HUDScene";
 import type {
   HUDDragStartArgs,
-  HUDFlight,
   HUDFlightCommand,
 } from "@agent-hud/hud/HUDScene";
 import type {
@@ -26,6 +31,10 @@ import type { ProductGuide } from "./guide/plan";
 import { openSettingsSteps } from "./guide/steps";
 import { openNews } from "./guide/news";
 import { useHUDGuide } from "./guide/use-hud-guide";
+import {
+  shouldPlayHUDFlight,
+  type IncomingHUDFlight,
+} from "./lib/constella-flight";
 
 export default function NativeHUDSurface({
   screenId,
@@ -175,17 +184,27 @@ export default function NativeHUDSurface({
   });
   // A product's flights between two agents' marks; every screen's HUD plays them.
   const [flights, setFlights] = useState<readonly HUDFlightCommand[]>([]);
+  const receiveFlight = useEffectEvent((flight: IncomingHUDFlight) => {
+    const hasMark = (key: string) =>
+      [
+        ...document.querySelectorAll(".hud-resting-strip [data-bot-source]"),
+      ].some(
+        (mark) =>
+          mark.getAttribute("data-bot-source") === key &&
+          !mark.closest("[data-hud-measurement]"),
+      );
+    if (!shouldPlayHUDFlight(flight, shownConfig, hasMark)) return;
+    const at = performance.now();
+    setFlights((previous) => [
+      ...previous.slice(-15),
+      { flight, sequence: (previous.at(-1)?.sequence ?? 0) + 1, at },
+    ]);
+  });
   useEffect(() => {
     if (!isTauri()) return;
-    const subscription = listen<HUDFlight>("hud:flight", ({ payload }) =>
-      setFlights((previous) => [
-        ...previous.slice(-15),
-        {
-          flight: payload,
-          sequence: (previous.at(-1)?.sequence ?? 0) + 1,
-          at: performance.now(),
-        },
-      ]),
+    const subscription = listen<IncomingHUDFlight>(
+      "hud:flight",
+      ({ payload }) => receiveFlight(payload),
     );
     return () => void subscription.then((unlisten) => unlisten());
   }, []);

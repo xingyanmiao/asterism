@@ -15,6 +15,7 @@ pub(crate) mod config;
 pub(super) mod live;
 #[cfg(target_os = "macos")]
 pub(crate) use live::{hud_usage_command, model_command};
+mod flights;
 mod log;
 mod rows;
 mod rules;
@@ -78,6 +79,7 @@ struct PollClock {
     baseline: DateTime<Utc>,
     cursors: BTreeMap<String, DateTime<Utc>>,
     sleep_sample: u128,
+    flights: flights::RecentFlights,
 }
 
 impl PollClock {
@@ -86,6 +88,7 @@ impl PollClock {
             baseline,
             cursors: BTreeMap::new(),
             sleep_sample,
+            flights: flights::RecentFlights::default(),
         }
     }
 
@@ -97,6 +100,11 @@ impl PollClock {
         true
     }
 
+    fn advance(&mut self, next: BTreeMap<String, DateTime<Utc>>) {
+        self.flights.prune(&next);
+        self.cursors = next;
+    }
+
     fn since(&self, id: &str) -> DateTime<Utc> {
         self.cursors.get(id).copied().unwrap_or(self.baseline)
     }
@@ -106,13 +114,13 @@ pub(crate) fn shutdown() {
     live::shutdown();
 }
 
-pub(crate) fn start() {
+pub(crate) fn start(app: tauri::AppHandle) {
     let started = Utc::now();
     let _ = SESSION_START.set(started);
     let mut clock = PollClock::new(started, sleep_offset());
     std::thread::spawn(move || loop {
         clock.resumed(Utc::now(), sleep_offset());
-        let result = poll(&mut clock);
+        let result = poll(&app, &mut clock);
         if let Ok(mut error) = POLL_ERROR.lock() {
             *error = result.err();
         }
@@ -143,7 +151,7 @@ fn sleep_gap(before: u128, after: u128) -> bool {
     after.saturating_sub(before) > 50_000_000
 }
 
-fn poll(clock: &mut PollClock) -> Result<(), String> {
+fn poll(app: &tauri::AppHandle, clock: &mut PollClock) -> Result<(), String> {
     let home = agent_hud_runtime::home_directory()?;
     let directory = agent_hud_runtime::local_tools_directory()?;
     let config_path = directory.join("dispatch.json");
@@ -189,7 +197,7 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
         return Ok(());
     }
     if messages.is_empty() {
-        clock.cursors = next;
+        clock.advance(next);
         return notice.map_or(Ok(()), Err);
     }
 
@@ -203,6 +211,15 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
         }
     }
     messages.sort_by_key(|(at, _, _)| *at);
+    for (at, group, row) in &messages {
+        if let Some(flight) =
+            clock
+                .flights
+                .observe(*at, group, row, &chat.groups[*group].group.members)
+        {
+            crate::activity::publish(app, "hud:flight", &flight);
+        }
+    }
     let access = ACCESS.lock().map_err(|_| state::STATE_ERROR)?;
     let mut ledger: Ledger = state::read(&ledger_path)?;
     let config = config::read(&config_path)?;
@@ -309,7 +326,7 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
         }
     }
     drop(access);
-    clock.cursors = next;
+    clock.advance(next);
     notice.map_or(Ok(()), Err)
 }
 
