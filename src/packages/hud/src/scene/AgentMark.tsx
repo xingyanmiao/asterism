@@ -130,7 +130,7 @@ export function AgentMark({
         flexShrink: 0,
         cursor: dragVisual
           ? "grabbing"
-          : config.separatesAgents
+          : config.separatesAgents || vendor.constellaLabel !== undefined
             ? "pointer"
             : "default",
         ...parts?.button,

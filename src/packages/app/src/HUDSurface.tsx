@@ -24,6 +24,7 @@ import type {
   NativeHUDMonitor,
 } from "./lib/use-hud-geometry";
 import { useHUDPointer } from "./lib/use-hud-pointer";
+import { useConstellaHudData } from "./lib/use-constella-hud-data";
 import { dragToHost } from "./lib/hud-units";
 import { HUDCanvas } from "./HUDCanvas";
 import { useHUDTextFocus } from "./lib/use-hud-text-focus";
@@ -72,6 +73,7 @@ export default function NativeHUDSurface({
   localOnly?: boolean;
 }) {
   const nativePointer = useHUDPointer(screenId, zoom);
+  const constellaHud = useConstellaHudData(!demo);
   const textFocused = useHUDTextFocus(
     screenId,
     snapshot.approvals,
@@ -316,6 +318,9 @@ export default function NativeHUDSurface({
         panelCommand={primary ? panelCommand : undefined}
         flights={flights}
         guide={localOnly ? undefined : guide}
+        constellaMode={isTauri() && !demo}
+        constellaData={constellaHud.data}
+        onConstellaRefresh={constellaHud.refresh}
       />
     </HUDCanvas>
   );

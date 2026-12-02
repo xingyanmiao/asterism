@@ -11,11 +11,10 @@ import type { Snapshot } from "@agent-hud/protocol";
 export { HUDArtwork as HUDLogo } from "./HUDArtwork";
 import { DockMemory, type Direction } from "./bots/mark-director";
 import { HUDExpandedSurface } from "./scene/HUDExpandedSurface";
-import { HUDInstructions } from "./scene/HUDInstructions";
 import { HUDMarkStrip } from "./scene/HUDMarkStrip";
-import { FlightLayer } from "./scene/FlightLayer";
 import type { HUDFlightCommand } from "./scene/flight-queue";
 import { NotchGlow } from "./scene/NotchSurface";
+import { SceneOverlays } from "./scene/SceneOverlays";
 import {
   useHUDDrag,
   type HUDDragPreview,
@@ -31,7 +30,6 @@ import { useDomTyping } from "./scene/useDomTyping";
 import { useEditHold } from "./scene/useEditHold";
 import { useHeldFrame } from "./scene/useHeldFrame";
 import { MeasuringCopy } from "./scene/MeasuringCopy";
-import { DockEnds } from "./ends/DockEnds";
 import { useDockEnds } from "./ends/useDockEnds";
 import { useEndPanels } from "./ends/useEndPanels";
 import { useInspectView } from "./inspect/useClipEnd";
@@ -44,7 +42,12 @@ import { useSceneAlerts } from "./scene/useSceneAlerts";
 import { useGlowColors } from "./scene/useGlowColors";
 import { useStripMetrics } from "./scene/useStripMetrics";
 import { useSceneWidth, useSystemLight } from "./scene/useSceneMeasures";
-import { GuideDock, type HUDGuide } from "./GuideDock";
+import {
+  useConstellaHud,
+  useConstellaSceneEnvelopes,
+} from "./scene/useConstellaHud";
+import type { ConstellaHudData } from "./constella-hud-data";
+import type { HUDGuide } from "./GuideDock";
 import { usePanelServices } from "./PanelContext";
 import type { HUDRect } from "./geometry";
 import { useHoverMachine } from "./hover";
@@ -114,6 +117,10 @@ export interface HUDSceneProps {
   flights?: readonly HUDFlightCommand[];
   /** The guide's small window beside the resting HUD (GuideDock). */
   guide?: HUDGuide | null;
+  /** Enable Constella's 3-layer HUD (collapsed max / hover all windows / click detail) & white envelopes. */
+  constellaMode?: boolean;
+  constellaData?: ConstellaHudData | null;
+  onConstellaRefresh?: () => void;
 }
 
 /**
@@ -145,6 +152,9 @@ export function HUDScene({
   panelCommand,
   flights,
   guide,
+  constellaMode = false,
+  constellaData,
+  onConstellaRefresh,
 }: HUDSceneProps) {
   const sourceConfig = useMemo(
     () => ({ ...defaultHUDConfig, ...supplied }),
@@ -177,10 +187,18 @@ export function HUDScene({
   const suppressHover = useRef(false);
   const hover = useHoverMachine(config);
   const panelServices = usePanelServices();
-  const vendors = useMemo(
+  const constella = useConstellaHud({
+    constellaMode,
+    constellaData,
+    snapshot,
+    config,
+    silenced: glowHidden || Boolean(snapshot.status?.paused),
+  });
+  const baseVendors = useMemo(
     () => configuredVendors(snapshot, config),
     [snapshot, config.mode, config.panelLayout.order, config.panelLayout.hud],
   );
+  const vendors = constella.vendors ?? baseVendors;
   const { holdActive, endHold, enter, leave } = useEditHold({
     hover,
     panelServices,
@@ -240,7 +258,11 @@ export function HUDScene({
   useEffect(() => {
     if (open)
       onBotLooked?.(config.separatesAgents && hovered ? [hovered] : null);
+    if (!open && constella.openedEnvelopeVendor) constella.closeEnvelope();
   }, [open, hovered, config.separatesAgents]);
+  useEffect(() => {
+    if (constella.enabled && pinned) onConstellaRefresh?.();
+  }, [constella.enabled, pinned, hovered]);
 
   const glowColors = useGlowColors(vendors, snapshot);
   const metrics = useStripMetrics(
@@ -250,7 +272,7 @@ export function HUDScene({
   );
   const alerts = useSceneAlerts({
     snapshot,
-    config,
+    config: constella.enabled ? { ...config, hidesMessages: true } : config,
     vendors,
     held: pointerInside || typing,
     silenced: glowHidden || Boolean(snapshot.status?.paused),
@@ -261,36 +283,7 @@ export function HUDScene({
   const { requests, news, request, event, glowFlash, inUsagePanel } = alerts;
   const { endView, counts } = alerts;
 
-  const {
-    edge,
-    strip,
-    endRects,
-    grab,
-    light,
-    fill,
-    outline,
-    shadow,
-    sender,
-    focusedVendor,
-    delivery,
-    detached,
-    peek,
-    scale,
-    simplePeek,
-    peekTuck,
-    targetSize,
-    surfaceFlare,
-    flared,
-    frame,
-    cardVisible,
-    notchGeometry,
-    bodyPadding,
-    surfacePadding,
-    marginStyle,
-    measurementWidth,
-    bodyMaxHeight,
-    onBodyHeight,
-  } = useHUDLayout({
+  const layout = useHUDLayout({
     config,
     snapshot,
     vendors,
@@ -309,6 +302,24 @@ export function HUDScene({
     inUsagePanel,
     requestsCount: requests.length,
     ends: { view: endView, counts },
+    constella,
+  });
+  const { edge, strip, light, focusedVendor, frame, cardVisible } = layout;
+  const constellaEnvelopes = useConstellaSceneEnvelopes({
+    constella,
+    mode: config.mode,
+    edge,
+    strip,
+    metrics,
+    vendors,
+    frame,
+    cardVisible,
+    screen,
+    setHovered,
+    setPinned,
+    suppressHover,
+    forceOpen,
+    collapse,
   });
 
   // A Simple dock that rests folds while nothing needs it.
@@ -393,6 +404,10 @@ export function HUDScene({
     onStats,
     onEscape: endHold,
     ends: { showing: Boolean(endView), hovered: ends.hovered },
+    constellaMode: constella.enabled,
+    pinned,
+    envelopeRects: constellaEnvelopes.rects,
+    onCloseConstella: constella.closeEnvelope,
   });
 
   const { openSettings, listedSessions, footer } = usePanelHandoffs({
@@ -421,9 +436,12 @@ export function HUDScene({
     focusedVendor,
     footer,
     update,
-    delivery,
+    delivery: layout.delivery,
     services: panelServices,
     listed: listedSessions,
+    constella,
+    onCloseDetail: constellaEnvelopes.closeSurface,
+    onConstellaRefresh,
   });
   return (
     <HUDGroundProvider look={config}>
@@ -457,14 +475,14 @@ export function HUDScene({
           <MeasuringCopy
             measured={measured}
             body={panelBody}
-            width={measurementWidth}
-            padding={bodyPadding}
+            width={layout.measurementWidth}
+            padding={layout.bodyPadding}
             onHeight={setContentHeight}
           />
           <SceneBackdrop>{renderBackdrop}</SceneBackdrop>
           {config.mode === "notch" && config.glowEnabled && !glowHidden && (
             <NotchGlow
-              geometry={notchGeometry}
+              geometry={layout.notchGeometry}
               config={config}
               vendors={vendors}
               colors={glowColors}
@@ -482,29 +500,30 @@ export function HUDScene({
             config={config}
             edge={edge}
             cardVisible={cardVisible}
-            detached={detached}
-            peek={peek}
-            simplePeek={simplePeek}
+            detached={layout.detached}
+            peek={layout.peek}
+            simplePeek={layout.simplePeek}
             open={open}
             reduceMotion={reduceMotion}
             dragging={dragging}
             frame={frame}
             strip={strip}
-            flared={flared}
-            surfaceFlare={surfaceFlare}
+            flared={layout.flared}
+            surfaceFlare={layout.surfaceFlare}
             metricsRadius={metrics.radius}
-            targetSize={targetSize}
-            notchGeometry={notchGeometry}
+            targetSize={layout.targetSize}
+            notchGeometry={layout.notchGeometry}
             light={light}
-            fill={fill}
-            outline={outline}
-            shadow={shadow}
+            fill={layout.fill}
+            outline={layout.outline}
+            shadow={layout.shadow}
             nativePointer={nativePointer}
             entered={entered}
             domExited={domExited}
             focusedVendor={focusedVendor}
-            scale={scale}
-            peekTuck={peekTuck}
+            focusedConstellaAgent={layout.focusedConstellaAgent}
+            scale={layout.scale}
+            peekTuck={layout.peekTuck}
             pin={pin}
             request={request}
             event={event}
@@ -513,15 +532,15 @@ export function HUDScene({
             forceOpen={forceOpen}
             dismissNews={news.dismiss}
             showPanelStats={showPanelStats}
-            surfacePadding={surfacePadding}
+            surfacePadding={layout.surfacePadding}
             inUsagePanel={inUsagePanel}
-            onBodyHeight={onBodyHeight}
+            onBodyHeight={layout.onBodyHeight}
           >
-            {panelBody(snapshot, bodyMaxHeight)}
+            {panelBody(snapshot, layout.bodyMaxHeight)}
           </HUDExpandedSurface>
           <RestingStrip
             strip={strip}
-            grab={grab}
+            grab={layout.grab}
             draggable={Boolean(onDragStart)}
             dragVisual={dragVisual}
             considerDrag={considerDrag}
@@ -545,14 +564,14 @@ export function HUDScene({
               vendors={vendors}
               cardVisible={cardVisible}
               light={light}
-              fill={fill}
-              outline={outline}
-              marginStyle={marginStyle}
+              fill={layout.fill}
+              outline={layout.outline}
+              marginStyle={layout.marginStyle}
               dragVisual={dragVisual}
               hovered={hovered}
               pointerInside={pointerInside}
               open={open}
-              sender={sender}
+              sender={layout.sender}
               focusedVendor={focusedVendor}
               botDirections={botDirections}
               dockMemory={dockMemory}
@@ -564,53 +583,32 @@ export function HUDScene({
               rest={rest}
             />
           </RestingStrip>
-          <DockEnds
+          <SceneOverlays
+            id={id}
             ends={ends}
-            geometry={endRects}
             counts={counts}
             fade={news.ends.fade}
-            clip={panels.clip}
+            panels={panels}
             config={config}
-            edge={edge}
-            strip={strip}
-            frame={frame}
-            cardVisible={cardVisible}
-            showing={Boolean(endView)}
+            layout={layout}
+            screen={screen}
+            showingEnd={Boolean(endView)}
             dragging={dragging}
-            light={light}
-            fill={fill}
-            outline={outline}
             reduceMotion={reduceMotion}
             nativePointer={nativePointer}
             scene={scene}
             collapsed={state.phase === "collapsed"}
             pointerInside={pointerInside}
+            open={open}
+            dragVisual={dragVisual}
             entered={entered}
             domExited={domExited}
             forceOpen={forceOpen}
-          />
-          <FlightLayer
-            {...panels.flight}
-            mode={config.mode}
-            edge={edge}
-            strip={strip}
-            places={endRects}
-            scene={scene}
-            botLogos={config.botLogos}
-            reduceMotion={reduceMotion}
-            light={light}
-          />
-          <GuideDock
+            envelopePlacements={constellaEnvelopes.placements}
+            openedEnvelopeVendor={constella.openedEnvelopeVendor}
+            onClickEnvelope={constellaEnvelopes.onClickEnvelope}
             guide={guide}
-            open={open}
-            hidden={Boolean(dragVisual) || cardVisible}
-            edge={edge}
-            strip={strip}
-            screen={screen}
-            light={light}
-            reduceMotion={reduceMotion}
           />
-          <HUDInstructions id={`hud-instructions-${id}`} />
         </section>
       </ListedSessionsContext.Provider>
     </HUDGroundProvider>

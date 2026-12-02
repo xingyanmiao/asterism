@@ -10,6 +10,8 @@ import {
   type HUDVendor,
 } from "../model";
 import { AgentPeek } from "./AgentPeek";
+import { ConstellaHoverCapsule } from "./ConstellaHoverCapsule";
+import type { ConstellaHudAgent } from "../constella-hud-data";
 import { useShownHeight } from "./useShownHeight";
 
 export interface SurfaceContentProps {
@@ -24,6 +26,7 @@ export interface SurfaceContentProps {
   /** The compact alert's look: a hardware notch's row stays dark. */
   rowLight: boolean;
   focusedVendor?: HUDVendor;
+  focusedConstellaAgent?: ConstellaHudAgent;
   scale: number;
   peekTuck: number;
   pin: (key?: string) => void;
@@ -57,6 +60,7 @@ export function SurfaceContent({
   light,
   rowLight,
   focusedVendor,
+  focusedConstellaAgent,
   scale,
   peekTuck,
   pin,
@@ -105,14 +109,24 @@ export function SurfaceContent({
             textAlign: "left",
           }}
         >
-          <AgentPeek
-            vendor={focusedVendor}
-            simple={config.mode === "simple"}
-            scale={scale}
-            light={light}
-            tuck={peekTuck}
-            edge={edge}
-          />
+          {focusedConstellaAgent ? (
+            <ConstellaHoverCapsule
+              agent={focusedConstellaAgent}
+              scale={scale}
+              light={light}
+              tuck={peekTuck}
+              edge={edge}
+            />
+          ) : (
+            <AgentPeek
+              vendor={focusedVendor}
+              simple={config.mode === "simple"}
+              scale={scale}
+              light={light}
+              tuck={peekTuck}
+              edge={edge}
+            />
+          )}
         </button>
       ) : !open && (request || event) ? (
         <CompactAlertView

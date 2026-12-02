@@ -140,6 +140,8 @@ export interface HUDVendor {
   balanceShort?: string | null;
   /** What an agent with no window and no balance shows instead: its last 24 hours at list prices, else their tokens (`recentLabel`). */
   usage: string | null;
+  /** Constella collapsed-state reading (max across all windows, balance, 免费, or —; never tokens). */
+  constellaLabel?: string;
   quotas: Snapshot["quotas"];
   sessions: Snapshot["sessions"];
 }
@@ -262,6 +264,7 @@ export function markUsed(vendor: HUDVendor): number | null {
 
 /** The number a Simple HUD writes beside a mark: its chosen window (`markUsed`), else its balance, else its last 24 hours (vendors.rs `meter_label`). */
 export function meterLabel(vendor: HUDVendor, display?: QuotaDisplay): string {
+  if (vendor.constellaLabel !== undefined) return vendor.constellaLabel;
   const used = markUsed(vendor);
   return used == null
     ? (vendor.balanceShort ?? vendor.balance ?? vendor.usage ?? "--")

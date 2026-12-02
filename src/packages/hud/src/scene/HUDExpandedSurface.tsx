@@ -180,7 +180,13 @@ export function HUDExpandedSurface({
               overflow: config.mode === "notch" ? "visible" : "hidden",
               borderRadius: detached
                 ? Math.min(
-                    peek ? (simplePeek ? targetSize.height / 2 : 14) : 22,
+                    peek
+                      ? simplePeek
+                        ? targetSize.height > 34
+                          ? 14
+                          : targetSize.height / 2
+                        : 14
+                      : 22,
                     targetSize.height / 2,
                   )
                 : config.mode === "simple"

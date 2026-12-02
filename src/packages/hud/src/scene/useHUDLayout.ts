@@ -6,12 +6,15 @@ import { horizontal, type HUDRect, type StripMetrics } from "../geometry";
 import { cardRect, dragSurfaceGeometry, parkedRect } from "../placement";
 import {
   HUD_METRICS,
-  vendorKey,
   type HUDConfig,
   type HUDEdge,
   type HUDVendor,
 } from "../model";
-import { peekLineWidth } from "./AgentPeek";
+import {
+  resolveFocusedVendor,
+  resolvePeekSize,
+  type ConstellaLayoutInput,
+} from "./hud-layout-size";
 import { SIMPLE_EDGE_MARGIN, surfaceBorder } from "./simple-panel";
 import { useNotchGeometry } from "./NotchSurface";
 import { useRequestDelivery } from "./request-delivery";
@@ -40,6 +43,7 @@ export interface UseHUDLayoutArgs {
   requestsCount: number;
   /** The end whose panel shows, and how many each end shows. */
   ends: { view: EndSide | null; counts: Record<EndSide, number> };
+  constella?: ConstellaLayoutInput;
 }
 
 export function useHUDLayout({
@@ -61,6 +65,7 @@ export function useHUDLayout({
   inUsagePanel = false,
   requestsCount,
   ends,
+  constella,
 }: UseHUDLayoutArgs) {
   const edge: HUDEdge = config.mode === "notch" ? "top" : config.edge;
   const strip =
@@ -79,28 +84,32 @@ export function useHUDLayout({
     1 - config.solidTransparency,
   );
 
-  // The agent the card is for: the sender of the event on show, otherwise the hovered mark. A dock never gives
-  // its marks up to an event, so hovering another mark does not move an event's card (ScreenHUD.focus).
   const sender = fromEnd ? undefined : (request ?? event);
   const standaloneAlert = Boolean(request || (event && !inUsagePanel));
-  const focusedVendor = fromEnd
-    ? undefined
-    : sender && config.mode !== "notch" && !inUsagePanel
-      ? vendors.find((v) => v.key === vendorKey(sender.source))
-      : config.separatesAgents && config.mode !== "notch"
-        ? vendors.find((v) => v.key === hovered)
-        : undefined;
+  const { constellaOn, envelopeOpen, focusedVendor, focusedConstellaAgent } =
+    resolveFocusedVendor({
+      fromEnd,
+      sender,
+      config,
+      inUsagePanel,
+      vendors,
+      hovered,
+      constella,
+    });
 
   const delivery = useRequestDelivery(snapshot, request, focusedVendor?.key);
 
-  // The inspector and the messages not delivered, like a message, are a card
-  // of their own beside the dock; only the notch grows it out of itself.
   const endPanel = ends.view === "clip" || ends.view === "held";
   const detached =
     config.mode !== "notch" &&
-    Boolean(focusedVendor || standaloneAlert || endPanel);
+    Boolean(focusedVendor || standaloneAlert || endPanel || envelopeOpen);
   const peek = Boolean(
-    open && detached && !pinned && !standaloneAlert && focusedVendor,
+    open &&
+    detached &&
+    !pinned &&
+    !standaloneAlert &&
+    !envelopeOpen &&
+    focusedVendor,
   );
   const scale = Math.max(
     1,
@@ -120,30 +129,31 @@ export function useHUDLayout({
       (detached || horizontal(edge) ? 0 : metrics.width + 12)
     : standaloneAlert
       ? 470
-      : focusedVendor
-        ? Math.max(440, config.panelWidth - 100)
-        : !horizontal(edge) && !detached
-          ? Math.min(
-              screen.width - 16,
-              Math.max(
-                config.panelWidth,
-                404 + metrics.width + 12 + surfaceFlare + 16,
-              ),
-            )
-          : config.panelWidth;
-  // On a side edge the line starts behind the dock, so it reads as the dock growing; that side carries no text.
+      : focusedVendor && constellaOn && !envelopeOpen
+        ? Math.min(screen.width - 16, 380)
+        : focusedVendor
+          ? Math.max(440, config.panelWidth - 100)
+          : !horizontal(edge) && !detached
+            ? Math.min(
+                screen.width - 16,
+                Math.max(
+                  config.panelWidth,
+                  404 + metrics.width + 12 + surfaceFlare + 16,
+                ),
+              )
+            : config.panelWidth;
   const peekTuck =
     simplePeek && !horizontal(edge) ? Math.round(strip.width / 2) : 0;
-  const peekWidth =
-    simplePeek && focusedVendor
-      ? peekLineWidth(
-          focusedVendor,
-          scale,
-          snapshotLanguage(snapshot),
-          peekTuck,
-          snapshot.settings.quotaDisplay,
-        )
-      : 196 * scale;
+  const peekSize = peek
+    ? resolvePeekSize({
+        simplePeek,
+        focusedVendor,
+        focusedConstellaAgent,
+        scale,
+        snapshot,
+        peekTuck,
+      })
+    : null;
   // Cards carry their own padding, so the panel around them keeps less.
   const carded = config.panelLayout.style?.separators !== false;
   const side = carded ? 10 : 18;
@@ -192,18 +202,8 @@ export function useHUDLayout({
               ? Math.max(38, config.notchHeight)
               : 26 * scale,
         }
-      : peek && focusedVendor
-        ? {
-            width: peekWidth,
-            height: simplePeek
-              ? 26 * scale
-              : (20 +
-                  (1 +
-                    focusedVendor.quotas.length +
-                    (focusedVendor.balance ? 1 : 0)) *
-                    18) *
-                scale,
-          }
+      : peek && peekSize
+        ? peekSize
         : {
             width: fullWidth,
             height: Math.max(
@@ -300,6 +300,7 @@ export function useHUDLayout({
     shadow,
     sender,
     focusedVendor,
+    focusedConstellaAgent,
     delivery,
     detached,
     peek,

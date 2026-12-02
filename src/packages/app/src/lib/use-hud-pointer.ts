@@ -29,7 +29,7 @@ function offGuide<T extends HUDNativePointer>(pointer: T): T {
 }
 /** The HUD's parts the pointer can reach: where the host takes clicks. */
 const REGIONS =
-  ".hud-resting-strip, .hud-rest-zone, .hud-expanded-surface, .hud-grab-surface, .hud-hover-floor, .hud-dock-end, .hud-guide";
+  ".hud-resting-strip, .hud-rest-zone, .hud-expanded-surface, .hud-grab-surface, .hud-hover-floor, .hud-dock-end, .hud-envelope, .hud-guide";
 /** A folded dock's strip keeps its place but lets clicks through: only its
  * zone at the edge takes the pointer then. */
 const folded = (element: Element) =>

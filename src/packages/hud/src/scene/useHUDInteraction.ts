@@ -58,6 +58,10 @@ export interface UseHUDInteractionArgs {
   /** Escape only ends an agent's edit hold; the panel is left to the hover. */
   onEscape?: () => void;
   ends?: { showing: boolean; hovered: string | null };
+  constellaMode?: boolean;
+  pinned?: boolean;
+  envelopeRects?: readonly HUDRect[];
+  onCloseConstella?: () => void;
 }
 
 export function useHUDInteraction({
@@ -95,6 +99,10 @@ export function useHUDInteraction({
   onStats,
   onEscape,
   ends,
+  constellaMode = false,
+  pinned = false,
+  envelopeRects,
+  onCloseConstella,
 }: UseHUDInteractionArgs) {
   useEffect(() => {
     if (typing) {
@@ -135,13 +143,32 @@ export function useHUDInteraction({
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onEscape?.();
+      if (event.key === "Escape") {
+        onEscape?.();
+        if (constellaMode && (pinned || open)) {
+          onCloseConstella?.();
+          setPinned(false);
+          suppressHover.current = true;
+          collapse();
+        }
+      }
       if (event.key === "Alt" && pointerInside && !suppressHover.current)
         enter();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [enter, pointerInside, suppressHover, onEscape]);
+  }, [
+    enter,
+    pointerInside,
+    suppressHover,
+    onEscape,
+    constellaMode,
+    pinned,
+    open,
+    onCloseConstella,
+    setPinned,
+    collapse,
+  ]);
 
   function vendorUnderPointer(event: { clientX: number; clientY: number }) {
     const bounds = scene.current?.getBoundingClientRect();
@@ -215,14 +242,27 @@ export function useHUDInteraction({
       return;
     }
     if (dragVisual || dragCandidate.current) return;
+    const pt = nativePointer.point;
+    const onEnvelope = Boolean(
+      envelopeRects?.some(
+        (r) =>
+          pt.x >= r.x &&
+          pt.x <= r.x + r.width &&
+          pt.y >= r.y &&
+          pt.y <= r.y + r.height,
+      ),
+    );
+    if (onEnvelope && !open) return;
     const bounds = scene.current?.getBoundingClientRect();
     const client = {
-      clientX: nativePointer.point.x + (bounds?.left ?? 0),
-      clientY: nativePointer.point.y + (bounds?.top ?? 0),
+      clientX: pt.x + (bounds?.left ?? 0),
+      clientY: pt.y + (bounds?.top ?? 0),
     };
-    followMark(client);
-    entered(nativePointer.altKey === true);
-    openAtTop({ ...client, altKey: nativePointer.altKey });
+    if (!onEnvelope) {
+      followMark(client);
+      entered(nativePointer.altKey === true);
+      openAtTop({ ...client, altKey: nativePointer.altKey });
+    }
   }, [
     nativePointer,
     dragVisual,
@@ -235,6 +275,8 @@ export function useHUDInteraction({
     config.openImmediatelyAtTop,
     width,
     height,
+    open,
+    envelopeRects,
   ]);
 
   const domExited = (event?: { relatedTarget?: EventTarget | null }) => {
@@ -242,7 +284,7 @@ export function useHUDInteraction({
     if (
       event?.relatedTarget instanceof Element &&
       event.relatedTarget.closest(
-        ".hud-resting-strip, .hud-rest-zone, .hud-expanded-surface, .hud-grab-surface, .hud-hover-floor, .hud-dock-end",
+        ".hud-resting-strip, .hud-rest-zone, .hud-expanded-surface, .hud-grab-surface, .hud-hover-floor, .hud-dock-end, .hud-envelope",
       )
     ) {
       return;
@@ -257,8 +299,21 @@ export function useHUDInteraction({
       suppressDragClick.current
     )
       return;
-    if (!config.separatesAgents || config.mode === "notch" || request || event)
+    if (
+      (!config.separatesAgents && !constellaMode) ||
+      config.mode === "notch" ||
+      request ||
+      event
+    )
       return;
+    if (constellaMode && pinned && key && key === hovered) {
+      onCloseConstella?.();
+      setPinned(false);
+      suppressHover.current = true;
+      collapse();
+      return;
+    }
+    onCloseConstella?.();
     if (key) setHovered(key);
     setPinned(true);
     forceOpen();
