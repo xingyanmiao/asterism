@@ -26,17 +26,12 @@ export interface Discovery {
   }[];
 }
 
-const modelCandidates: Record<LocalToolKind, readonly string[]> = {
-  "claude-code": ["sonnet", "opus", "haiku"],
-  codex: ["gpt-5.2-codex", "gpt-5.2", "gpt-5.1-codex-mini"],
-  cursor: ["auto", "sonnet-4.6", "gpt-5.2"],
-  antigravity: ["gemini-3-pro", "gemini-3-flash", "claude-sonnet-4-6"],
-  opencode: [
-    "opencode/big-pickle",
-    "anthropic/claude-sonnet-4-6",
-    "openai/gpt-5.2",
-  ],
-};
+export function formatModelOption(model: {
+  id: string;
+  label: string;
+}): string {
+  return model.label === model.id ? model.id : `${model.label} · ${model.id}`;
+}
 
 export function resolveAgentFields(
   automatic: AgentOverrideFields,
@@ -97,10 +92,7 @@ export function agentProfiles(
       },
       status: path ? "installed" : "not-installed",
       model: fields.model ?? "",
-      availableModels: modelCandidates[id].map((model) => ({
-        id: model,
-        label: model,
-      })),
+      availableModels: [],
       roleDescription: fields.roleDescription ?? "",
       thinkingEffort: supportsThinking ? (fields.thinkingEffort ?? null) : null,
       thinkingCapability: { supported: supportsThinking },

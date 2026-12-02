@@ -78,6 +78,25 @@ fn executable(agent: &str, home: &Path, discovered: &Path) -> Option<PathBuf> {
     (official && metadata.is_file() && metadata.permissions().mode() & 0o111 != 0).then_some(path)
 }
 
+fn official_binary(agent: &str, home: &Path) -> Result<PathBuf, String> {
+    match agent {
+        "antigravity" => executable(agent, home, Path::new(AGY)),
+        "cursor" => [
+            home.join(".local/bin/cursor-agent"),
+            home.join(".cursor/bin/cursor-agent"),
+        ]
+        .into_iter()
+        .find_map(|path| executable(agent, home, &path))
+        .or_else(|| {
+            let path = agent_hud_runtime::constella_client_executable("cursor-agent")?;
+            executable(agent, home, &path)
+        }),
+        "opencode" => executable(agent, home, &home.join(OPENCODE)),
+        _ => None,
+    }
+    .ok_or_else(|| format!("未找到位于官方安装目录的 {} CLI。", agent_name(agent)))
+}
+
 pub(super) fn command(
     home: &Path,
     job: &Job,
@@ -87,22 +106,7 @@ pub(super) fn command(
 ) -> Result<Command, String> {
     let agent = job.agent();
     let home = home.canonicalize().map_err(|_| "无法读取用户目录。")?;
-    let binary = match agent {
-        "antigravity" => executable(agent, &home, Path::new(AGY)),
-        "cursor" => [
-            home.join(".local/bin/cursor-agent"),
-            home.join(".cursor/bin/cursor-agent"),
-        ]
-        .into_iter()
-        .find_map(|path| executable(agent, &home, &path))
-        .or_else(|| {
-            let path = agent_hud_runtime::constella_client_executable("cursor-agent")?;
-            executable(agent, &home, &path)
-        }),
-        "opencode" => executable(agent, &home, &home.join(OPENCODE)),
-        _ => None,
-    }
-    .ok_or_else(|| format!("未找到位于官方安装目录的 {} CLI。", agent_name(agent)))?;
+    let binary = official_binary(agent, &home)?;
     let files = codex::workspace(&home, job)?;
     cli(agent, &binary, &home, &files, model, settings, prompt)
 }
@@ -173,24 +177,7 @@ fn cli(
     command.arg("-p").arg(profile).arg(binary);
     match agent {
         "antigravity" => {
-            let proxy = &settings.antigravity.proxy;
-            if !super::super::config::valid_proxy(proxy) {
-                return Err(
-                    "Gemini 代理须为 http://127.0.0.1:端口 或 http://localhost:端口。".into(),
-                );
-            }
-            // A manual proxy wins; otherwise follow the macOS system proxy so
-            // Gemini works wherever the user's own proxy app points it.
-            let proxy = if proxy.is_empty() {
-                system_proxy().unwrap_or_default()
-            } else {
-                proxy.clone()
-            };
-            if !proxy.is_empty() {
-                for name in ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"] {
-                    command.env(name, &proxy);
-                }
-            }
+            configure_proxy(&mut command, &settings.antigravity.proxy)?;
             command.args([
                 "--model",
                 model.unwrap_or("gemini-4-neon-high"),
@@ -281,6 +268,52 @@ pub(super) fn parse(agent: &str, stdout: &[u8], success: bool) -> Result<String,
         return Err(FAILED);
     }
     Ok(body)
+}
+
+pub(crate) fn model_command(agent: &str, home: &Path) -> Result<Command, String> {
+    let home = home.canonicalize().map_err(|_| "无法读取用户目录。")?;
+    let binary = official_binary(agent, &home)?;
+    // OpenCode reaches its models through a local server; --standalone runs a
+    // private one for this call instead of the user's background service.
+    let mut command = Command::new(binary);
+    minimal_environment(&mut command, &home);
+    command.current_dir(std::env::temp_dir());
+    command.arg(if agent == "cursor" {
+        "--list-models"
+    } else {
+        "models"
+    });
+    if agent == "opencode" {
+        command.arg("--standalone");
+    }
+    if agent == "antigravity" {
+        let proxy = {
+            let path = agent_hud_runtime::local_tools_directory()?.join("dispatch.json");
+            let _access = super::super::ACCESS
+                .lock()
+                .map_err(|_| "无法读取星汇刹车设置。")?;
+            super::super::config::read(&path)?.settings.antigravity.proxy
+        };
+        configure_proxy(&mut command, &proxy)?;
+    }
+    Ok(command)
+}
+
+fn configure_proxy(command: &mut Command, manual: &str) -> Result<(), String> {
+    if !super::super::config::valid_proxy(manual) {
+        return Err("Gemini 代理须为 http://127.0.0.1:端口 或 http://localhost:端口。".into());
+    }
+    let proxy = if manual.is_empty() {
+        system_proxy().unwrap_or_default()
+    } else {
+        manual.to_owned()
+    };
+    if !proxy.is_empty() {
+        for name in ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"] {
+            command.env(name, &proxy);
+        }
+    }
+    Ok(())
 }
 
 /// The HTTPS (else HTTP) proxy from the macOS network settings, if enabled.

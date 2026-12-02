@@ -1,6 +1,7 @@
 use tauri::{Manager, WebviewWindow};
 
 mod discovery;
+mod models;
 use discovery::{discover, Discovery};
 
 #[cfg(target_os = "macos")]
@@ -35,4 +36,20 @@ pub(crate) async fn constella_discover_agents(window: WebviewWindow) -> Result<D
     tauri::async_runtime::spawn_blocking(|| discover(locate, version))
         .await
         .map_err(|_| "暂时无法检测本机 Agent。".into())
+}
+
+#[tauri::command]
+pub(crate) async fn constella_agent_models(
+    window: WebviewWindow,
+    agent: String,
+    refresh: Option<bool>,
+) -> Result<Vec<models::Model>, String> {
+    if window.label() != crate::constella_main::LABEL
+        || !window.state::<crate::AppState>().constella
+    {
+        return Err("Agent 模型查询仅在星汇主窗口中可用。".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || models::list(&agent, refresh.unwrap_or(false)))
+        .await
+        .map_err(|_| "暂时无法读取可用模型。".to_owned())?
 }

@@ -21,6 +21,7 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
         constella_chat::dispatch::constella_rehearsal,
         constella_chat::mutate::constella_chat_mutate,
         constella_agents::constella_discover_agents,
+        constella_agents::constella_agent_models,
         constella_main::constella_page,
         constella_settings::constella_agent_settings,
         constella_profile::constella_profile_get,
@@ -76,6 +77,7 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
                     | "constella_dispatch_config"
                     | "constella_rehearsal"
                     | "constella_discover_agents"
+                    | "constella_agent_models"
                     | "constella_page"
                     | "constella_agent_settings"
                     | "constella_profile_get"

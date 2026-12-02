@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import {
   AlertCircle,
   AlertTriangle,
@@ -14,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import * as React from "react";
-import { resolveAgentFields } from "../agent-settings";
+import { formatModelOption, resolveAgentFields } from "../agent-settings";
 import {
   AGENT_STATUS_META,
   THINKING_LEVELS,
@@ -32,6 +33,7 @@ import type {
   ApiKeyEntry,
   ExtensionGroupRef,
   GroupOverride,
+  ModelOption,
   ThinkingEffort,
 } from "./types";
 
@@ -167,16 +169,56 @@ export function AgentSettings({
     return out;
   }, [groups, groupOverrides, agent.id]);
 
-  const modelOptions = React.useMemo(() => {
-    if (agent.availableModels.some((m) => m.id === effectiveModel)) {
-      return agent.availableModels;
-    }
-    if (!effectiveModel) return agent.availableModels;
-    return [
-      { id: effectiveModel, label: effectiveModel },
-      ...agent.availableModels,
-    ];
-  }, [agent.availableModels, effectiveModel]);
+  const localTool = agent.source.kind === "local" ? agent.source.tool : null;
+  const [modelQuery, setModelQuery] = React.useState<{
+    tool: NonNullable<typeof localTool>;
+    models?: ModelOption[];
+    error?: string;
+  }>();
+  const requestId = React.useRef(0);
+  const loadModels = React.useCallback(
+    (refresh: boolean) => {
+      if (!localTool) return;
+      const id = ++requestId.current;
+      setModelQuery({ tool: localTool });
+      void invoke<ModelOption[]>("constella_agent_models", {
+        agent: localTool,
+        refresh,
+      }).then(
+        (models) => {
+          if (id === requestId.current)
+            setModelQuery({ tool: localTool, models });
+        },
+        (error: unknown) => {
+          if (id === requestId.current) {
+            setModelQuery({
+              tool: localTool,
+              error:
+                typeof error === "string" ? error : "暂时无法读取可用模型。",
+            });
+          }
+        },
+      );
+    },
+    [localTool],
+  );
+
+  React.useEffect(() => {
+    loadModels(false);
+    return () => {
+      requestId.current += 1;
+    };
+  }, [loadModels]);
+
+  const currentQuery = modelQuery?.tool === localTool ? modelQuery : undefined;
+  const loadingModels =
+    localTool !== null && !currentQuery?.models && !currentQuery?.error;
+  const modelOptions = localTool
+    ? (currentQuery?.models ?? [])
+    : agent.availableModels;
+  const savedModelMissing =
+    effectiveModel &&
+    !modelOptions.some((model) => model.id === effectiveModel);
 
   const commitOverride = React.useCallback(
     (nextPartial: AgentOverrideFields) => {
@@ -512,6 +554,16 @@ export function AgentSettings({
                 <span className="constella-ext__inherit-tag">沿用默认</span>
               )
             ) : null}
+            {localTool && (
+              <button
+                type="button"
+                className="constella-ext__mini-reset"
+                disabled={loadingModels}
+                onClick={() => loadModels(true)}
+              >
+                刷新
+              </button>
+            )}
           </div>
           <div
             className="constella-ext__select-wrap"
@@ -527,22 +579,36 @@ export function AgentSettings({
                   return;
                 }
                 setCustomModel(false);
-                handleModelChange(e.target.value.slice("model:".length));
+                const nextModel = e.target.value.slice("model:".length);
+                if (isGroupScope && !nextModel) handleResetModel();
+                else handleModelChange(nextModel);
               }}
             >
-              {(!isGroupScope || !effectiveModel) && (
-                <option value="model:" disabled={isGroupScope}>
-                  自动检测
+              <option
+                value="model:"
+                disabled={isGroupScope && !modelOverridden}
+              >
+                {isGroupScope && agent.model ? "沿用全局默认" : "自动检测"}
+              </option>
+              {savedModelMissing && (
+                <option value={`model:${effectiveModel}`}>
+                  {effectiveModel}
+                  {loadingModels ? "" : "（不在当前列表中）"}
                 </option>
               )}
               {modelOptions.map((opt) => (
                 <option key={opt.id} value={`model:${opt.id}`}>
-                  {opt.tag ? `${opt.label}（${opt.tag}）` : opt.label}
+                  {formatModelOption(opt)}
                 </option>
               ))}
               <option value="custom">手填模型…</option>
             </select>
           </div>
+          {(loadingModels || currentQuery?.error) && (
+            <div className="constella-ext__field-hint" role="status">
+              {loadingModels ? "正在读取可用模型…" : currentQuery?.error}
+            </div>
+          )}
           {customModel && (
             <form
               className="constella-model-form"

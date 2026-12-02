@@ -13,6 +13,8 @@ use tauri::{Manager, WebviewWindow};
 
 pub(crate) mod config;
 pub(super) mod live;
+#[cfg(target_os = "macos")]
+pub(crate) use live::model_command;
 mod log;
 mod rows;
 mod rules;

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  formatModelOption,
   resolveAgentFields,
   setGroupOverride,
 } from "../src/constella/agent-settings.ts";
@@ -52,4 +53,18 @@ test("agmsg names are treated as plain data keys", () => {
   assert.equal(Object.hasOwn(saved, "__proto__"), true);
   assert.deepEqual(saved.__proto__, { codex: { roleDescription: "" } });
   assert.deepEqual(setGroupOverride(saved, "__proto__", "codex", {}), {});
+});
+
+test("model labels include the ID once and preserve version numbers", () => {
+  assert.equal(
+    formatModelOption({ id: "claude-opus-5-5", label: "Opus 5.5" }),
+    "Opus 5.5 · claude-opus-5-5",
+  );
+  assert.equal(
+    formatModelOption({
+      id: "opencode/big-pickle",
+      label: "opencode/big-pickle",
+    }),
+    "opencode/big-pickle",
+  );
 });

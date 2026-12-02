@@ -1,6 +1,6 @@
 use super::OUTPUT_LIMIT;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     io::Read,
     os::unix::process::CommandExt,
     process::{Child, Command, ExitStatus, Stdio},
@@ -19,6 +19,70 @@ pub(super) struct Run {
 struct Worker {
     pid: Option<u32>,
     cancelled: bool,
+    // Every descendant seen while running, as (pid, start time). Agent tools
+    // (Codex's node_repl, for example) may leave our process group, so the send
+    // gate and the clean-up both need them.
+    tree: BTreeSet<(i32, u64)>,
+}
+
+/// (pid, parent pid, start time in microseconds) for every process.
+fn process_table() -> Vec<(i32, i32, u64)> {
+    let mut pids = vec![0i32; 8192];
+    let bytes = unsafe {
+        libc::proc_listallpids(
+            pids.as_mut_ptr().cast(),
+            (pids.len() * std::mem::size_of::<i32>()) as i32,
+        )
+    };
+    if bytes <= 0 {
+        return Vec::new();
+    }
+    pids.truncate(bytes as usize);
+    pids.into_iter()
+        .filter(|pid| *pid > 0)
+        .filter_map(|pid| bsd_info(pid).map(|(ppid, start)| (pid, ppid, start)))
+        .collect()
+}
+
+fn bsd_info(pid: i32) -> Option<(i32, u64)> {
+    let mut info = std::mem::MaybeUninit::<libc::proc_bsdinfo>::zeroed();
+    let size = std::mem::size_of::<libc::proc_bsdinfo>() as i32;
+    let read = unsafe {
+        libc::proc_pidinfo(pid, libc::PROC_PIDTBSDINFO, 0, info.as_mut_ptr().cast(), size)
+    };
+    if read != size {
+        return None;
+    }
+    let info = unsafe { info.assume_init() };
+    Some((
+        info.pbi_ppid as i32,
+        info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec,
+    ))
+}
+
+fn descendants(root: u32, table: &[(i32, i32, u64)]) -> Vec<(i32, u64)> {
+    let mut found = Vec::new();
+    let mut parents = vec![root as i32];
+    while let Some(parent) = parents.pop() {
+        for &(pid, ppid, start) in table {
+            if ppid == parent && !found.iter().any(|(seen, _)| *seen == pid) {
+                found.push((pid, start));
+                parents.push(pid);
+            }
+        }
+    }
+    found
+}
+
+fn kill_tree(tree: &BTreeSet<(i32, u64)>) {
+    for &(pid, start) in tree {
+        // Skip a PID the system has since given to another process.
+        if bsd_info(pid).is_some_and(|(_, now)| now == start) {
+            unsafe {
+                libc::kill(pid, libc::SIGKILL);
+            }
+        }
+    }
 }
 
 impl Run {
@@ -53,6 +117,7 @@ impl Run {
             Worker {
                 pid: Some(child.id()),
                 cancelled: false,
+                tree: BTreeSet::new(),
             },
         );
         Ok(child)
@@ -72,6 +137,7 @@ impl Run {
             if let Some(pid) = worker.pid {
                 kill_group(pid);
             }
+            kill_tree(&worker.tree);
         }
     }
 
@@ -81,6 +147,7 @@ impl Run {
             worker
                 .pid
                 .is_some_and(|leader| leader as libc::pid_t == group)
+                || worker.tree.iter().any(|(seen, _)| *seen == pid)
         })
     }
 }
@@ -139,7 +206,15 @@ pub(super) fn wait(
     run: &Mutex<Run>,
 ) -> Result<ExitStatus, Interrupted> {
     let started = Instant::now();
+    let mut scanned = Instant::now() - Duration::from_secs(1);
     let outcome = loop {
+        if scanned.elapsed() >= Duration::from_millis(500) {
+            scanned = Instant::now();
+            let found = descendants(child.id(), &process_table());
+            if let Some(worker) = run.lock().unwrap().workers.get_mut(agent) {
+                worker.tree.extend(found);
+            }
+        }
         {
             let mut run = run.lock().unwrap();
             let worker = run.workers.get_mut(agent).expect("registered worker");
@@ -155,7 +230,10 @@ pub(super) fn wait(
                 }
             };
             if let Some(outcome) = status {
+                // Catch children started since the last scan, then end them all.
+                worker.tree.extend(descendants(child.id(), &process_table()));
                 kill_group(child.id());
+                kill_tree(&worker.tree);
                 worker.pid = None;
                 break outcome;
             }
