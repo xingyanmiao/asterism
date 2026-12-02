@@ -16,8 +16,7 @@ import {
 } from "../usage-meter/arcs.ts";
 import { markWindows } from "../usage-meter/mark-windows.ts";
 import { estimateLabelWidth } from "./side-notch-label.ts";
-
-export { estimateLabelWidth };
+import { SIDE_NOTCH_FLOAT_GAP } from "./simple-panel.ts";
 
 export const SIMPLE_SIZE_MIN = 20;
 export const SIMPLE_SIZE_MAX = 60;
@@ -186,7 +185,8 @@ export function sideNotchExpandedSize(
       8 +
       SIDE_NOTCH_EXPANDED_MARK_H +
       (figureHeight > 0 ? 4 + figureHeight : 0) +
-      8;
+      8 +
+      SIDE_NOTCH_FLOAT_GAP;
     return { width: length, height: depth, length, depth };
   }
   const bar =
@@ -205,7 +205,8 @@ export function sideNotchExpandedSize(
     SIDE_NOTCH_EXPANDED_MARK_V +
     (bar ? labelGap + bar : 0) +
     (numbers ? labelGap + label : 0) +
-    padRight;
+    padRight +
+    SIDE_NOTCH_FLOAT_GAP;
   return { width: depth, height: length, length, depth };
 }
 

@@ -4,7 +4,8 @@ import { horizontal, type HUDRect, type stripMetrics } from "../geometry";
 import type { HUDConfig, HUDEdge, HUDVendor } from "../model";
 import { Silhouette } from "./NotchSurface";
 import type { Rest } from "./rest";
-import { innerCorners, restingDockStyle } from "./rest-style";
+import { restingDockStyle } from "./rest-style";
+import { SIDE_NOTCH_FLOAT_GAP } from "./simple-panel";
 import type { HUDNativePointer } from "./useHUDInteraction";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentMark } from "./AgentMark";
@@ -114,13 +115,21 @@ export function HUDMarkStrip({
               ? {
                   ...(metrics.sideNotch
                     ? {
-                        marginTop: 0,
-                        marginRight: 0,
-                        marginBottom: 0,
-                        marginLeft: 0,
-                        width: metrics.width,
-                        height: metrics.height,
-                        borderRadius: innerCorners(edge, metrics.radius),
+                        // Floats a little off the edge once expanded; only
+                        // the folded strip at rest is a flush notch.
+                        marginTop: edge === "top" ? SIDE_NOTCH_FLOAT_GAP : 0,
+                        marginRight:
+                          edge === "right" ? SIDE_NOTCH_FLOAT_GAP : 0,
+                        marginBottom:
+                          edge === "bottom" ? SIDE_NOTCH_FLOAT_GAP : 0,
+                        marginLeft: edge === "left" ? SIDE_NOTCH_FLOAT_GAP : 0,
+                        width:
+                          metrics.width -
+                          (horizontal(edge) ? 0 : SIDE_NOTCH_FLOAT_GAP),
+                        height:
+                          metrics.height -
+                          (horizontal(edge) ? SIDE_NOTCH_FLOAT_GAP : 0),
+                        borderRadius: metrics.radius,
                       }
                     : {
                         ...marginStyle,

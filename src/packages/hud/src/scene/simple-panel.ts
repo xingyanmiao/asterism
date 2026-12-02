@@ -4,9 +4,16 @@ import type { HUDConfig, HUDEdge } from "../model";
 /** The room a Simple panel leaves on its parked side, inside its strip (SimpleMeterConfig.edgeMargin). */
 export const SIMPLE_EDGE_MARGIN = 3;
 
+/** How far the expanded side-notch panel floats off its screen edge on hover;
+ * only the folded strip at rest sits flush like a notch. */
+export const SIDE_NOTCH_FLOAT_GAP = 6;
+
 /** The Simple panel's own place: its strip without the margin on the parked side (Open IslandRootView.simplePanelRect). */
-export function simplePanelRect(strip: HUDRect, edge: HUDEdge): HUDRect {
-  const m = SIMPLE_EDGE_MARGIN;
+export function simplePanelRect(
+  strip: HUDRect,
+  edge: HUDEdge,
+  m = SIMPLE_EDGE_MARGIN,
+): HUDRect {
   switch (edge) {
     case "top":
       return { ...strip, y: strip.y + m, height: strip.height - m };
@@ -25,14 +32,18 @@ export function outsideSimplePanel(
   strip: HUDRect,
   edge: HUDEdge,
   radius: number,
-  flush = false,
+  sideNotch = false,
 ): string {
   const {
     x,
     y,
     width: w,
     height: h,
-  } = flush ? strip : simplePanelRect(strip, edge);
+  } = simplePanelRect(
+    strip,
+    edge,
+    sideNotch ? SIDE_NOTCH_FLOAT_GAP : SIMPLE_EDGE_MARGIN,
+  );
   const r = Math.max(0, Math.min(radius, w / 2, h / 2));
   const arc = (toX: number, toY: number) => `A${r} ${r} 0 0 1 ${toX} ${toY}`;
   const panel =
