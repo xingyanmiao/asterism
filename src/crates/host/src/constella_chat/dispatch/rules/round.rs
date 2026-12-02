@@ -35,16 +35,19 @@ impl<'a> Round<'a> {
         }
     }
 
-    #[cfg(target_os = "macos")]
-    pub(in crate::constella_chat::dispatch) fn defer_handoff(&self, input: &Candidate<'_>) -> bool {
+    #[cfg(any(target_os = "macos", test))]
+    pub(in crate::constella_chat::dispatch) fn defer_live(&self, input: &Candidate<'_>) -> bool {
         self.live_busy
             && !self.config.paused
             && self.config.can_wake(input.recipient)
-            && self
-                .ledger
-                .groups
-                .get(input.group)
-                .is_some_and(|group| group.handoffs.contains_key(input.id))
+            && input.members.iter().any(|member| member == input.recipient)
+            && match self.ledger.groups.get(input.group) {
+                Some(group) => {
+                    !group.seen.contains(input.id)
+                        && (input.sender == "xingyan" || group.handoffs.contains_key(input.id))
+                }
+                None => input.sender == "xingyan",
+            }
     }
 
     pub(in crate::constella_chat::dispatch) fn evaluate(
@@ -179,6 +182,7 @@ impl<'a> Round<'a> {
             chain_id: link.id,
             depth: link.depth,
             summary,
+            trigger_message_id: None,
             trigger_title: None,
             outcome: None,
             tokens: None,

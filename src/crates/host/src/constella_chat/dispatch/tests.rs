@@ -60,17 +60,21 @@ fn writeback_registers_reply_in_the_original_chain_and_dedup_ledger() {
     let group = "group";
     let path = home.join("dispatch-state.json");
     let at = Utc::now();
-    let config = config::Config::default();
+    let mut settings = serde_json::to_value(config::Config::default()).unwrap();
+    settings["agents"]["codex"]["live"] = true.into();
+    let config = serde_json::from_value(settings).unwrap();
     let mut ledger = Ledger::default();
-    let event = Round::new(&config, &mut ledger, "claude-code", at, at.date_naive())
+    let mut event = Round::new(&config, &mut ledger, "claude-code", at, at.date_naive())
         .evaluate(Candidate {
             group,
-            members: &["claude-code".into()],
+            members: &["codex".into()],
             id: "trigger",
             sender: "xingyan",
-            recipient: "claude-code",
+            recipient: "codex",
         })
         .unwrap();
+    event.prepare_direct_task(&config, "你好");
+    assert!(event.should_wake(&config));
     ledger.pending.insert(group.into(), vec![event.clone()]);
     flush(home, &path, &mut ledger).unwrap();
     for _ in 0..2 {
@@ -88,11 +92,68 @@ fn writeback_registers_reply_in_the_original_chain_and_dedup_ledger() {
         Round::new(&config, &mut restored, "claude-code", at, at.date_naive())
             .evaluate(Candidate {
                 group,
-                members: &["claude-code".into()],
+                members: &["codex".into()],
                 id: "reply",
-                sender: "claude-code",
+                sender: "codex",
                 recipient: "xingyan",
             })
             .is_none()
     );
+}
+
+#[test]
+fn explicit_multiple_wakes_each_live_recipient_once_under_the_brakes() {
+    use state::{Batch, Delivery};
+
+    let at = Utc::now();
+    let mut settings = serde_json::to_value(config::Config::default()).unwrap();
+    settings["agents"]["claude-code"]["live"] = true.into();
+    settings["agents"]["codex"]["live"] = true.into();
+    let batch = Batch {
+        group: "group".into(),
+        body_hash: "test".into(),
+        recipient: None,
+        explicit_multiple: true,
+        recipients: ["claude-code", "codex"]
+            .map(|target| {
+                (
+                    target.to_owned(),
+                    Delivery::Sent(Some(format!("row-{target}"))),
+                )
+            })
+            .into(),
+    };
+    assert!(batch.matches_recipients(&["codex".into(), "claude-code".into()].into()));
+    assert!(!batch.matches_recipients(&Default::default()));
+    let members: Vec<_> = batch.recipients.keys().cloned().collect();
+    for limit in [1, 30] {
+        settings["globalHourly"] = limit.into();
+        let config = serde_json::from_value(settings.clone()).unwrap();
+        let mut ledger = Ledger::default();
+        let (claude_id, claude) = batch.dispatch_address("token", "claude-code");
+        let (codex_id, codex) = batch.dispatch_address("token", "codex");
+        assert_ne!(claude_id, codex_id);
+        let candidate = |id, recipient| Candidate {
+            group: "group",
+            members: &members,
+            id,
+            sender: "xingyan",
+            recipient,
+        };
+
+        let mut round = Round::new(&config, &mut ledger, "claude-code", at, at.date_naive());
+        let event = round.evaluate(candidate(&claude_id, claude)).unwrap();
+        assert!(event.should_wake(&config));
+        round.live_busy = true;
+        assert!(round.defer_live(&candidate(&codex_id, codex)));
+        assert!(!round.defer_live(&candidate(&claude_id, claude)));
+
+        let mut round = Round::new(&config, &mut ledger, "claude-code", at, at.date_naive());
+        assert!(!round.defer_live(&candidate(&codex_id, codex)));
+        let mut event = round.evaluate(candidate(&codex_id, codex)).unwrap();
+        event.prepare_direct_task(&config, "你好");
+        assert_eq!(event.rule, rules::Rule::Direct);
+        assert_eq!(event.should_wake(&config), limit == 30);
+        assert!(round.evaluate(candidate(&codex_id, codex)).is_none());
+    }
 }

@@ -236,7 +236,15 @@ export function DispatchSettings({
                       </label>
                     ))}
                     {!group && (
-                      <label className="constella-dispatch-live">
+                      <label
+                        className="constella-dispatch-live"
+                        data-locked={id !== "claude-code" && id !== "codex"}
+                        title={
+                          id !== "claude-code" && id !== "codex"
+                            ? "下一阶段开放"
+                            : undefined
+                        }
+                      >
                         <input
                           type="checkbox"
                           role="switch"
@@ -260,10 +268,9 @@ export function DispatchSettings({
                         />
                         <span>真实叫醒</span>
                         <small id={`dispatch-live-${id}`}>
-                          打开后会真的启动这个 Agent，消耗它的额度
-                          {id !== "claude-code" &&
-                            id !== "codex" &&
-                            "。当前只演练"}
+                          {id === "claude-code" || id === "codex"
+                            ? "打开后会真的启动这个 Agent，消耗它的额度"
+                            : "下一阶段开放"}
                         </small>
                       </label>
                     )}

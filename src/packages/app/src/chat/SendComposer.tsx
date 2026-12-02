@@ -1,9 +1,18 @@
+import { useRef, useState } from "react";
 import { Send } from "lucide-react";
 import type { Group } from "./types";
+import {
+  droppedRecipient,
+  mentionAt,
+  mentionChoices,
+  RECIPIENT_DRAG_TYPE,
+  recipientMembers,
+  selectRecipient,
+} from "./recipients";
 
 export interface Draft {
   body: string;
-  recipient: string;
+  recipients: string[];
   batch?: string;
   busy?: boolean;
   error?: string;
@@ -16,24 +25,56 @@ export function SendComposer({
   update,
   send,
   disabled,
+  draggedId,
 }: {
   group: Group;
   draft: Draft;
   update: (draft: Draft) => void;
   send: (retry: boolean) => void;
   disabled: boolean;
+  draggedId?: string;
 }) {
-  const recipients = group.members.filter((member) => !member.isMe);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const [mention, setMention] = useState<ReturnType<typeof mentionAt>>(null);
+  const [highlight, setHighlight] = useState(0);
+  const recipients = recipientMembers(group.members);
   const locked = disabled || Boolean(draft.busy);
-  const missing =
-    draft.recipient !== "" &&
-    !recipients.some((member) => member.id === draft.recipient);
+  const editable = !locked && !draft.batch;
+  const dragged = editable
+    ? recipients.find((member) => member.id === draggedId)
+    : undefined;
+  const choices =
+    editable && mention
+      ? mentionChoices(group.members, draft.recipients, mention.query)
+      : [];
+  const active = choices[highlight] ?? choices[0];
   const canSend =
-    !locked &&
-    !missing &&
-    !draft.batch &&
+    editable &&
+    !draft.recipients.some(
+      (id) => !recipients.some((member) => member.id === id),
+    ) &&
     !!draft.body.trim() &&
     recipients.length > 0;
+
+  function scan(body: string, cursor: number) {
+    setMention(mentionAt(body, cursor));
+    setHighlight(0);
+  }
+
+  function address(id: string, token?: NonNullable<typeof mention>) {
+    const selected = selectRecipient(draft.recipients, group.members, id);
+    const body = token
+      ? draft.body.slice(0, token.start) + draft.body.slice(token.end)
+      : draft.body;
+    update({ ...draft, body, recipients: selected });
+    input.current?.focus();
+    setMention(null);
+    if (token)
+      requestAnimationFrame(() =>
+        input.current?.setSelectionRange(token.start, token.start),
+      );
+  }
+
   const placeholder = group.archived
     ? "此群已归档"
     : group.managed
@@ -44,47 +85,149 @@ export function SendComposer({
     <div className="constella-chat__composer-wrap">
       <form
         className="constella-chat__composer"
+        data-recipient-drag={dragged ? "true" : undefined}
+        onDragOver={(event) => {
+          if (
+            !dragged ||
+            !event.dataTransfer.types.includes(RECIPIENT_DRAG_TYPE)
+          )
+            return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "copy";
+        }}
+        onDrop={(event) => {
+          if (
+            !dragged ||
+            !event.dataTransfer.types.includes(RECIPIENT_DRAG_TYPE)
+          )
+            return;
+          event.preventDefault();
+          const id = droppedRecipient(event.dataTransfer, dragged.id);
+          if (id) address(id);
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           if (canSend) send(false);
         }}
       >
-        <select
-          className="constella-chat__to-btn"
-          aria-label="收件人"
-          value={draft.recipient}
-          disabled={locked || Boolean(draft.batch)}
-          onChange={(event) =>
-            update({ ...draft, recipient: event.target.value })
-          }
-        >
-          <option value="">全体</option>
-          {missing && <option value={draft.recipient}>收件人已离群</option>}
-          {recipients.map((member) => (
-            <option key={member.id} value={member.id}>
-              {member.name}
-            </option>
-          ))}
-        </select>
-        <textarea
-          className="constella-chat__textarea"
-          aria-label="消息内容"
-          placeholder={placeholder}
-          value={draft.body}
-          rows={2}
-          disabled={locked || Boolean(draft.batch)}
-          onChange={(event) => update({ ...draft, body: event.target.value })}
-          onKeyDown={(event) => {
-            if (
-              event.key === "Enter" &&
-              !event.shiftKey &&
-              !event.nativeEvent.isComposing
-            ) {
-              event.preventDefault();
-              if (canSend) send(false);
+        <div className="constella-chat__editor">
+          {dragged && <span role="status">松开发给 {dragged.name}</span>}
+          {draft.recipients.length > 0 && (
+            <div
+              className="constella-chat__recipient-chips"
+              role="group"
+              aria-label="收件人"
+            >
+              {draft.recipients.map((id) => {
+                const name =
+                  recipients.find((member) => member.id === id)?.name ??
+                  `${id}（已离群）`;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    disabled={!editable}
+                    aria-label={`移除收件人 ${name}`}
+                    onClick={() =>
+                      update({
+                        ...draft,
+                        recipients: draft.recipients.filter(
+                          (recipient) => recipient !== id,
+                        ),
+                      })
+                    }
+                  >
+                    → {name} ×
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <textarea
+            ref={input}
+            className="constella-chat__textarea"
+            aria-label="消息内容"
+            aria-describedby="constella-recipient-hint"
+            aria-controls={
+              choices.length ? "constella-mention-options" : undefined
             }
-          }}
-        />
+            aria-activedescendant={
+              active ? `constella-mention-${active.id}` : undefined
+            }
+            placeholder={placeholder}
+            value={draft.body}
+            rows={2}
+            disabled={!editable}
+            onBlur={() => setMention(null)}
+            onChange={(event) => {
+              const { value, selectionStart } = event.currentTarget;
+              update({ ...draft, body: value });
+              scan(value, selectionStart);
+            }}
+            onClick={(event) =>
+              scan(draft.body, event.currentTarget.selectionStart)
+            }
+            onKeyUp={(event) => {
+              if (
+                ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
+              )
+                scan(draft.body, event.currentTarget.selectionStart);
+            }}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (mention && event.key === "Escape") {
+                event.preventDefault();
+                setMention(null);
+              } else if (
+                active &&
+                (event.key === "ArrowDown" || event.key === "ArrowUp")
+              ) {
+                event.preventDefault();
+                const index = choices.indexOf(active);
+                setHighlight(
+                  (index +
+                    (event.key === "ArrowDown" ? 1 : choices.length - 1)) %
+                    choices.length,
+                );
+              } else if (active && event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                address(active.id, mention ?? undefined);
+              } else if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                if (canSend) send(false);
+              }
+            }}
+          />
+          <span
+            id="constella-recipient-hint"
+            className="constella-chat__address-hint"
+          >
+            {draft.recipients.length
+              ? "输入 @ 添加收件人"
+              : "发给全体 · 输入 @ 选择收件人"}
+          </span>
+          {choices.length > 0 && (
+            <ul
+              className="constella-chat__mentions"
+              id="constella-mention-options"
+              role="listbox"
+              aria-label="选择收件人"
+            >
+              {choices.map((member) => (
+                <li
+                  key={member.id}
+                  id={`constella-mention-${member.id}`}
+                  role="option"
+                  aria-selected={member === active}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => address(member.id, mention ?? undefined)}
+                >
+                  {member.name}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <button
           type="submit"
           className="constella-chat__send"
@@ -113,7 +256,7 @@ export function SendComposer({
           )}
           <button
             type="button"
-            onClick={() => update({ body: "", recipient: "" })}
+            onClick={() => update({ body: "", recipients: [] })}
           >
             结束此批次
           </button>

@@ -1716,3 +1716,59 @@
   height: 22px;
   flex: none;
 }
+
+.constella-chat__composer[data-recipient-drag="true"] {
+  border-color: var(--chat-brand);
+  box-shadow: 0 0 0 3px var(--chat-brand-soft);
+}
+
+.constella-chat__editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  position: relative;
+  min-width: 0;
+}
+
+.constella-chat__recipient-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.constella-chat__recipient-chips button {
+  padding: 2px 8px;
+  border: 1px solid var(--chat-line-strong);
+  border-radius: 12px;
+  background: var(--chat-brand-soft);
+  color: var(--chat-ink);
+}
+
+.constella-chat__address-hint {
+  color: var(--chat-muted);
+  font-size: 11px;
+}
+
+.constella-chat__mentions {
+  position: absolute;
+  z-index: 65;
+  bottom: 100%;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--chat-line-strong);
+  border-radius: 8px;
+  background: var(--chat-card);
+  box-shadow: var(--chat-shadow-composer);
+}
+
+.constella-chat__mentions li {
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.constella-chat__mentions li[aria-selected="true"],
+.constella-chat__mentions li:hover {
+  background: var(--chat-brand-soft);
+}

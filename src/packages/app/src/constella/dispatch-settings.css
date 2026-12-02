@@ -66,3 +66,14 @@
   color: #352204;
   font-weight: 700;
 }
+
+.constella-dispatch-live[data-locked="true"] {
+  color: var(--chat-muted, GrayText);
+  cursor: not-allowed;
+}
+
+.constella-dispatch-live[data-locked="true"] input {
+  accent-color: GrayText;
+  opacity: 0.5;
+  cursor: inherit;
+}

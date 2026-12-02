@@ -1,6 +1,6 @@
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::{self, Write},
     path::Path,
@@ -52,6 +52,8 @@ pub(super) struct Batch {
     pub group: String,
     pub body_hash: String,
     pub recipient: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub explicit_multiple: bool,
     pub recipients: BTreeMap<String, Delivery>,
 }
 
@@ -149,6 +151,25 @@ pub(super) fn available_id<'a>(id: &str, existing: impl IntoIterator<Item = &'a 
 }
 
 impl Batch {
+    pub fn matches_recipients(&self, selected: &BTreeSet<String>) -> bool {
+        if self.explicit_multiple {
+            self.recipients.keys().eq(selected.iter())
+        } else {
+            self.recipient.iter().eq(selected.iter())
+        }
+    }
+
+    pub fn dispatch_address<'a>(&'a self, token: &str, target: &'a str) -> (String, &'a str) {
+        if self.explicit_multiple {
+            (format!("batch-{token}-{target}"), target)
+        } else {
+            (
+                format!("batch-{token}"),
+                self.recipient.as_deref().unwrap_or("all"),
+            )
+        }
+    }
+
     pub fn targets(&self, retry: bool) -> Vec<String> {
         if !retry {
             return Vec::new();

@@ -2,7 +2,7 @@ use super::{claude, codex, Job, Task, RUN};
 use crate::constella_chat::{
     dispatch::{
         config, log,
-        rules::{agent_name, Ledger},
+        rules::{agent_name, Ledger, Rule},
         ACCESS,
     },
     mutate, state,
@@ -157,6 +157,15 @@ pub(super) fn deliver(
         .as_mut()
         .expect("Codex executes registered tasks");
     task.steps_done = delivery.done.len() as u8;
+    if job.event.rule == Rule::Direct {
+        let body = match delivery.line.as_deref() {
+            Some(line) => with_line(delivery.result, line),
+            None => delivery.result,
+        };
+        job.event.reply_id = send(home, directory, job, "xingyan", &body, None)?;
+        job.event.summary = "Codex 已回复星衍。".into();
+        return Ok(());
+    }
     let fallback = format!("Codex 完成了 {}/{} 步", task.steps_done, task.steps.len());
     let done = delivery
         .done

@@ -5,6 +5,7 @@ import {
   type ProgressRingStatus,
 } from "../overview";
 import type { AgentProgress } from "../overview/types";
+import { RECIPIENT_DRAG_TYPE } from "../../chat/recipients";
 import "./status-strip.css";
 
 export interface StatusStripHandle {
@@ -23,6 +24,8 @@ export interface StatusStripProps {
   /** 由外部传入的图标渲染函数（未来接入官方 HUD 会动的小机器人） */
   renderIcon: (member: AgentProgress, index: number) => React.ReactNode;
   /** 点击某个成员图标（可选） */
+  onAddressMember?: (memberId: string) => void;
+  onDragMember?: (memberId: string | null) => void;
   onSelectMember?: (memberId: string) => void;
   /** 受控展开某成员卡片（传 string 时强制展开该成员；传 null 时不强制） */
   expandedMemberId?: string | null;
@@ -179,6 +182,8 @@ export const StatusStrip = React.forwardRef<
     members,
     renderIcon,
     onSelectMember,
+    onAddressMember,
+    onDragMember,
     expandedMemberId,
     defaultExpandedMemberId = null,
     onIconRefChange,
@@ -410,6 +415,13 @@ export const StatusStrip = React.forwardRef<
               data-expanded={isExpanded ? "true" : "false"}
               data-supervisor={member.isSupervisor ? "true" : "false"}
               style={{ "--ss-accent": accent } as React.CSSProperties}
+              onFocus={() => setFocusedId(member.memberId)}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                  setFocusedId((cur) => (cur === member.memberId ? null : cur));
+                  setPinnedId((cur) => (cur === member.memberId ? null : cur));
+                }
+              }}
               onMouseEnter={() => {
                 setHoveredId(member.memberId);
                 if (pinnedId !== null && pinnedId !== member.memberId) {
@@ -420,10 +432,93 @@ export const StatusStrip = React.forwardRef<
                 setHoveredId((cur) => (cur === member.memberId ? null : cur));
               }}
             >
+              {/* 图标槽位：暴露 DOM ref 给未来飞行动画 */}
+              <button
+                ref={(el) => setIconSlotRef(member.memberId, el)}
+                type="button"
+                className="constella-ss__btn"
+                data-member-id={member.memberId}
+                data-status={member.status}
+                data-supervisor={member.isSupervisor ? "true" : "false"}
+                aria-label={`${member.name}${
+                  member.isSupervisor ? "（主管）" : ""
+                }，${statusBadgeLabel(member.status)}${
+                  member.taskTitle ? `：${member.taskTitle}` : ""
+                }`}
+                draggable={Boolean(onDragMember)}
+                aria-expanded={onAddressMember ? isExpanded : undefined}
+                onDragStart={(event) => {
+                  if (!onDragMember) return;
+                  event.dataTransfer.setData(
+                    RECIPIENT_DRAG_TYPE,
+                    member.memberId,
+                  );
+                  event.dataTransfer.effectAllowed = "copy";
+                  onDragMember(member.memberId);
+                }}
+                onDragEnd={() => onDragMember?.(null)}
+                onClick={() => {
+                  if (onAddressMember) setPinnedId(member.memberId);
+                  onSelectMember?.(member.memberId);
+                }}
+              >
+                {member.status === "idle" ? (
+                  <span className="constella-ss__idle-tag" aria-hidden="true">
+                    闲
+                  </span>
+                ) : null}
+
+                <span className="constella-ss__avatar-frame">
+                  {hasRingOnIcon ? (
+                    <ProgressRing
+                      className="constella-ss__mini-ring"
+                      percent={pct}
+                      status={ringStatus}
+                      size={34}
+                      strokeWidth={2.2}
+                      accentColor={accent}
+                      centerContent={null}
+                    />
+                  ) : null}
+                  <span className="constella-ss__icon-inner">
+                    {renderIcon(member, index)}
+                  </span>
+                </span>
+
+                {/* 完成后喷一小撮彩带（0.8s，不惹眼） */}
+                {confettiTick !== undefined ? (
+                  <span
+                    key={confettiTick}
+                    className="constella-ss__confetti"
+                    aria-hidden="true"
+                  >
+                    {CONFETTI_PIECES.map((p) => (
+                      <span
+                        key={p.id}
+                        className="constella-ss__confetti-bit"
+                        data-shape={p.shape}
+                        style={
+                          {
+                            "--cf-dx": `${p.dx}px`,
+                            "--cf-dy": `${p.dy}px`,
+                            "--cf-rot": `${p.rot}deg`,
+                            "--cf-delay": `${p.delay}ms`,
+                            "--cf-color": p.color,
+                          } as React.CSSProperties
+                        }
+                      />
+                    ))}
+                  </span>
+                ) : null}
+              </button>
+
               {/* 仅在当前图标上方弹出的独立卡片 */}
               <div
                 className="constella-ss__card"
-                role="tooltip"
+                role={onAddressMember ? "group" : "tooltip"}
+                aria-label={
+                  onAddressMember ? `${member.name} 的成员卡片` : undefined
+                }
                 data-visible={isExpanded ? "true" : "false"}
                 data-align={cardAlign}
                 data-status={member.status}
@@ -498,77 +593,18 @@ export const StatusStrip = React.forwardRef<
                   </div>
                 </div>
 
+                {onAddressMember && isExpanded && (
+                  <button
+                    type="button"
+                    className="constella-ss__address"
+                    aria-label={`发给 ${member.name}`}
+                    onClick={() => onAddressMember(member.memberId)}
+                  >
+                    发给 TA
+                  </button>
+                )}
                 <span className="constella-ss__card-caret" aria-hidden="true" />
               </div>
-
-              {/* 图标槽位：暴露 DOM ref 给未来飞行动画 */}
-              <button
-                ref={(el) => setIconSlotRef(member.memberId, el)}
-                type="button"
-                className="constella-ss__btn"
-                data-member-id={member.memberId}
-                data-status={member.status}
-                data-supervisor={member.isSupervisor ? "true" : "false"}
-                aria-label={`${member.name}${
-                  member.isSupervisor ? "（主管）" : ""
-                }，${statusBadgeLabel(member.status)}${
-                  member.taskTitle ? `：${member.taskTitle}` : ""
-                }`}
-                onFocus={() => setFocusedId(member.memberId)}
-                onBlur={() =>
-                  setFocusedId((cur) => (cur === member.memberId ? null : cur))
-                }
-                onClick={() => onSelectMember?.(member.memberId)}
-              >
-                {member.status === "idle" ? (
-                  <span className="constella-ss__idle-tag" aria-hidden="true">
-                    闲
-                  </span>
-                ) : null}
-
-                <span className="constella-ss__avatar-frame">
-                  {hasRingOnIcon ? (
-                    <ProgressRing
-                      className="constella-ss__mini-ring"
-                      percent={pct}
-                      status={ringStatus}
-                      size={34}
-                      strokeWidth={2.2}
-                      accentColor={accent}
-                      centerContent={null}
-                    />
-                  ) : null}
-                  <span className="constella-ss__icon-inner">
-                    {renderIcon(member, index)}
-                  </span>
-                </span>
-
-                {/* 完成后喷一小撮彩带（0.8s，不惹眼） */}
-                {confettiTick !== undefined ? (
-                  <span
-                    key={confettiTick}
-                    className="constella-ss__confetti"
-                    aria-hidden="true"
-                  >
-                    {CONFETTI_PIECES.map((p) => (
-                      <span
-                        key={p.id}
-                        className="constella-ss__confetti-bit"
-                        data-shape={p.shape}
-                        style={
-                          {
-                            "--cf-dx": `${p.dx}px`,
-                            "--cf-dy": `${p.dy}px`,
-                            "--cf-rot": `${p.rot}deg`,
-                            "--cf-delay": `${p.delay}ms`,
-                            "--cf-color": p.color,
-                          } as React.CSSProperties
-                        }
-                      />
-                    ))}
-                  </span>
-                ) : null}
-              </button>
             </div>
           );
         })}

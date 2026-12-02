@@ -152,23 +152,32 @@ fn dedupes_persisted_messages_and_rolls_daily_at_local_midnight() {
 }
 
 #[test]
-fn wakes_only_an_admitted_claude_with_live_enabled() {
+fn wakes_only_live_agents_after_admission() {
     let at: DateTime<Utc> = AT.parse().unwrap();
     for live in [false, true] {
         let mut value = serde_json::to_value(Config::default()).unwrap();
         value["agents"]["claude-code"]["live"] = live.into();
-        value["agents"]["codex"]["live"] = true.into();
+        value["agents"]["codex"]["live"] = live.into();
         for paused in [false, true] {
             value["paused"] = paused.into();
             let config = serde_json::from_value(value.clone()).unwrap();
-            let events = run(
+            let mut events = run(
                 &config,
                 &mut Ledger::default(),
                 at,
                 at.date_naive(),
                 &[("1", "xingyan", "codex"), ("2", "xingyan", "claude-code")],
             );
-            assert!(!events[0].should_wake(&config));
+            let body = "一二三四五六七八九十一二三四五六七八九十额外";
+            events[0].prepare_direct_task(&config, body);
+            assert_eq!(events[0].should_wake(&config), live && !paused);
+            if live && !paused {
+                let task = events[0].task.as_ref().unwrap();
+                assert_eq!(task.title, "一二三四五六七八九十一二三四五六七八九十");
+                assert_eq!(task.steps, ["读消息", "处理", "回复"]);
+            } else {
+                assert!(events[0].task.is_none());
+            }
             assert_eq!(events[1].should_wake(&config), live && !paused);
         }
     }

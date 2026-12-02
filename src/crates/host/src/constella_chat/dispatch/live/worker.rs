@@ -7,7 +7,7 @@ use crate::constella_chat::{
     data::{split_summary, Row},
     dispatch::{
         config, log,
-        rules::{agent_name, Decision, Event, LiveOutcome},
+        rules::{agent_name, Decision, Event, LiveOutcome, Rule},
         ACCESS,
     },
     get,
@@ -41,7 +41,15 @@ impl Job {
     fn activity(&self, status: &'static str, error: Option<String>) -> Activity {
         let (step, title, done, total) = match &self.event.task {
             Some(task) => (
-                "执行任务",
+                if self.event.rule == Rule::Direct {
+                    if status == "working" {
+                        "处理"
+                    } else {
+                        "回复"
+                    }
+                } else {
+                    "执行任务"
+                },
                 task.title.as_str(),
                 task.steps_done,
                 task.steps.len() as u8,
@@ -97,7 +105,7 @@ pub(super) fn history(home: &Path, job: &Job, limit: usize) -> Result<String, St
         let body: String = split_summary(&row.body).0.chars().take(500).collect();
         let _ = writeln!(text, "{}：{}", agent_name(&row.from), body);
     }
-    let trigger: String = if job.event.parent_id.is_some() {
+    let trigger: String = if job.event.parent_id.is_some() || job.event.rule == Rule::Direct {
         job.trigger.clone()
     } else {
         job.trigger.chars().take(500).collect()
@@ -247,6 +255,7 @@ fn finish(home: &Path, directory: &Path, mut job: Job, mut child: Child, prompt:
                 .delivery(
                     job.event.task.as_ref().expect("registered task"),
                     status.success(),
+                    job.event.rule == Rule::Direct,
                 )
                 .map_err(|error| {
                     circuit(

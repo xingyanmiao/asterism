@@ -56,6 +56,8 @@ pub(super) struct Event {
     depth: u32,
     pub(super) summary: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) trigger_message_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) trigger_title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) outcome: Option<LiveOutcome>,
@@ -90,6 +92,20 @@ impl Event {
                 Some("claude-code") => self.rule != Rule::Handoff || self.parent_id.is_some(),
                 _ => false,
             }
+    }
+
+    pub(super) fn prepare_direct_task(&mut self, config: &Config, body: &str) {
+        if self.rule == Rule::Direct
+            && self.target.as_deref() == Some("codex")
+            && self.decision == Decision::WouldWake
+            && config.can_wake("codex")
+        {
+            self.task = Some(Task {
+                title: body.trim().chars().take(20).collect(),
+                steps: ["读消息", "处理", "回复"].map(str::to_owned).into(),
+                steps_done: 0,
+            });
+        }
     }
 
     pub(super) fn is_trigger(&self) -> bool {
@@ -194,6 +210,7 @@ impl Event {
             chain_id: self.chain_id.clone(),
             depth: self.depth.saturating_add(1),
             summary: format!("派给 {} 的任务被拦下：{reason}", agent_name(to)),
+            trigger_message_id: None,
             trigger_title: None,
             outcome: None,
             tokens: None,

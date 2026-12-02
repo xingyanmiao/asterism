@@ -191,15 +191,12 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
         return notice.map_or(Ok(()), Err);
     }
 
-    // Phase 4 represents an @全体 send as multiple unicast database rows.
+    // A broadcast shares one dispatch address. An explicit selection routes each row separately.
     let mut deliveries = BTreeMap::new();
     for (token, batch) in &chat.batches {
-        for delivery in batch.recipients.values() {
+        for (target, delivery) in &batch.recipients {
             if let state::Delivery::Sent(Some(id)) = delivery {
-                deliveries.insert(
-                    (&batch.group, id.as_str()),
-                    (token, batch.recipient.as_deref()),
-                );
+                deliveries.insert((&batch.group, id.as_str()), (token, batch, target));
             }
         }
     }
@@ -223,11 +220,13 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
     let mut job = None;
     let mut pending: BTreeMap<String, Vec<Event>> = BTreeMap::new();
     for (at, group, row) in messages {
-        let (id, to) = match deliveries.get(&(group, row.id.as_str())) {
-            Some((token, recipient)) if row.from == "xingyan" => {
-                (format!("batch-{token}"), recipient.unwrap_or("all"))
+        let (id, to, trigger_message_id) = match deliveries.get(&(group, row.id.as_str())) {
+            Some((token, batch, target)) if row.from == "xingyan" => {
+                let (id, recipient) = batch.dispatch_address(token, target);
+                let trigger = batch.explicit_multiple.then(|| format!("batch-{token}"));
+                (id, recipient, trigger)
             }
-            _ => (row.id, row.to.as_str()),
+            _ => (row.id, row.to.as_str(), None),
         };
         let input = Candidate {
             group,
@@ -237,7 +236,7 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
             recipient: to,
         };
         #[cfg(target_os = "macos")]
-        if round.defer_handoff(&input) {
+        if round.defer_live(&input) {
             // Retain the full timestamp bucket on stores with second resolution.
             if let Some(cursor) = next.get_mut(group) {
                 *cursor = (*cursor).min(at - Duration::nanoseconds(1));
@@ -247,6 +246,8 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
         #[cfg(not(target_os = "macos"))]
         let _ = at;
         if let Some(mut event) = round.evaluate(input) {
+            event.trigger_message_id = trigger_message_id;
+            event.prepare_direct_task(&config.settings, split_summary(&row.body).0);
             if event.parent_id.is_some() {
                 let (body, line) = split_summary(&row.body);
                 event.line = line.map(str::to_owned);

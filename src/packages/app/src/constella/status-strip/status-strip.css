@@ -480,3 +480,25 @@
   color: var(--ss-ink-secondary);
   overflow-wrap: anywhere;
 }
+
+.constella-ss__btn[draggable="true"] {
+  cursor: grab;
+}
+
+.constella-ss__card[role="group"][data-visible="true"] {
+  pointer-events: auto;
+}
+
+.constella-ss__card[role="group"]::after {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 12px;
+  content: "";
+}
+
+.constella-ss__address {
+  position: relative;
+  z-index: 1;
+  margin-top: 8px;
+  color: var(--ss-accent);
+}

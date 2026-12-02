@@ -95,7 +95,7 @@ impl Storage {
         id: String,
         token: uuid::Uuid,
         body: String,
-        recipient: Option<String>,
+        selected: BTreeSet<String>,
         retry: bool,
     ) -> Result<ResultView, String> {
         let name = self.active_name(&id)?;
@@ -131,7 +131,7 @@ impl Storage {
         if let Some(existing) = self.state.batches.get(&token) {
             if existing.group != id
                 || existing.body_hash != body_hash
-                || existing.recipient != recipient
+                || !existing.matches_recipients(&selected)
             {
                 return Err("这批消息与原草稿不一致。".into());
             }
@@ -139,13 +139,15 @@ impl Storage {
                 return Ok(view(id, existing));
             }
         } else {
-            let targets = if let Some(recipient) = &recipient {
-                if !available.contains(recipient) {
-                    return Err("所选收件人已不在本群。".into());
-                }
-                BTreeSet::from([recipient.clone()])
-            } else {
+            if !selected.is_subset(&available) {
+                return Err("所选收件人已不在本群。".into());
+            }
+            let explicit_multiple = selected.len() > 1;
+            let recipient = (selected.len() == 1).then(|| selected.first().unwrap().clone());
+            let targets = if selected.is_empty() {
                 available.clone()
+            } else {
+                selected
             };
             if targets.is_empty() {
                 return Err("本群没有可收件的 Agent。".into());
@@ -156,6 +158,7 @@ impl Storage {
                     group: id.clone(),
                     body_hash,
                     recipient,
+                    explicit_multiple,
                     recipients: targets
                         .into_iter()
                         .map(|target| (target, Delivery::Pending("尚未发送。".into())))
@@ -286,12 +289,22 @@ mod tests {
             group: "g".into(),
             body_hash: "hash".into(),
             recipient: None,
+            explicit_multiple: false,
             recipients: BTreeMap::from([
                 ("codex".into(), Delivery::Pending("blocked".into())),
                 ("claude-code".into(), Delivery::Sent(Some("1".into()))),
                 ("cursor".into(), Delivery::Uncertain),
             ]),
         };
+        assert_eq!(
+            batch.dispatch_address("token", "codex"),
+            ("batch-token".into(), "all")
+        );
+        assert_eq!(
+            batch.dispatch_address("token", "claude-code"),
+            ("batch-token".into(), "all")
+        );
+        assert!(batch.matches_recipients(&BTreeSet::new()));
         assert!(
             batch.targets(false).is_empty(),
             "a duplicate click never retries"

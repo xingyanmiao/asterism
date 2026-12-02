@@ -98,6 +98,15 @@ pub(super) fn command(
 }
 
 pub(super) fn prompt(home: &Path, job: &Job) -> Result<String, String> {
+    if job.event.rule == super::super::rules::Rule::Direct {
+        return Ok(format!(
+            "你是 Codex，星汇群「{}」的成员。星衍直接找你。你可以只聊天，也可以在当前目录干活。\n\
+             最后一条消息只输出 JSON：{{\"reply\":\"对星衍说的话，直接用‘你’称呼星衍\",\"done\":[完成的步骤序号],\"line\":\"可选的一句话摘要\"}}。\n\
+             步骤从 1 开始：1. 读消息，2. 处理，3. 回复。只报告确实完成的步骤。\n{}",
+            job.name,
+            history(home, job, 10)?,
+        ));
+    }
     let mut prompt = format!(
         "你是 Codex，星汇群「{}」的成员。Claude（主管）派给你下面的任务。只在当前目录工作。\n\
          做完以后最后一条消息只输出 JSON：{{\"done\":[完成的步骤序号],\"result\":\"给 Claude 的结果说明（≤300 字）\",\"line\":\"群里一句话，口语化，必须是真实做了的事\"}}。\n\
@@ -122,12 +131,42 @@ impl Delivery {
             return Err(FAILED);
         }
         delivery.result = delivery.result.trim().chars().take(300).collect();
-        delivery
-            .done
-            .retain(|&step| step > 0 && usize::from(step) <= task.steps.len());
-        delivery.done.sort_unstable();
-        delivery.done.dedup();
+        delivery.filter_steps(task);
         Ok(delivery)
+    }
+
+    fn parse_reply(message: &str, task: &Task) -> Result<Self, &'static str> {
+        #[derive(Deserialize)]
+        struct Reply {
+            reply: String,
+            done: Vec<u8>,
+            line: Option<String>,
+        }
+
+        let mut delivery = match serde_json::from_str::<Reply>(message) {
+            Ok(reply) => Self {
+                result: reply.reply,
+                done: reply.done,
+                line: reply.line,
+            },
+            Err(_) => Self {
+                result: message.to_owned(),
+                done: vec![1, 3],
+                line: None,
+            },
+        };
+        if delivery.result.trim().is_empty() || delivery.result.contains('\0') {
+            return Err(FAILED);
+        }
+        delivery.filter_steps(task);
+        Ok(delivery)
+    }
+
+    fn filter_steps(&mut self, task: &Task) {
+        self.done
+            .retain(|&step| step > 0 && usize::from(step) <= task.steps.len());
+        self.done.sort_unstable();
+        self.done.dedup();
     }
 }
 
@@ -211,17 +250,47 @@ impl Output {
         Ok(output)
     }
 
-    pub(super) fn delivery(&self, task: &Task, success: bool) -> Result<Delivery, &'static str> {
+    pub(super) fn delivery(
+        &self,
+        task: &Task,
+        success: bool,
+        direct: bool,
+    ) -> Result<Delivery, &'static str> {
         if self.failed || !success {
             return Err(FAILED);
         }
-        Delivery::parse(&self.message, task)
+        if direct {
+            Delivery::parse_reply(&self.message, task)
+        } else {
+            Delivery::parse(&self.message, task)
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn direct_delivery_parses_reply_and_preserves_plain_text() {
+        let task = Task {
+            title: "你好".into(),
+            steps: ["读消息", "处理", "回复"].map(str::to_owned).into(),
+            steps_done: 0,
+        };
+        let reply = Delivery::parse_reply(
+            r#"{"reply":"你好","done":[3,1,3,9],"line":"聊了几句"}"#,
+            &task,
+        )
+        .unwrap();
+        assert_eq!(reply.result, "你好");
+        assert_eq!(reply.done, [1, 3]);
+        assert_eq!(reply.line.as_deref(), Some("聊了几句"));
+        let plain = "你好！\n我在。";
+        let reply = Delivery::parse_reply(plain, &task).unwrap();
+        assert_eq!(reply.result, plain);
+        assert!(reply.line.is_none());
+    }
 
     #[test]
     fn fake_codex_receives_stdin_in_files_and_returns_a_delivery() {
@@ -262,7 +331,7 @@ printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":4,"output_tokens
             steps: vec!["a".into(), "b".into()],
             steps_done: 0,
         };
-        let delivery = output.delivery(&task, status.success()).unwrap();
+        let delivery = output.delivery(&task, status.success(), false).unwrap();
         assert_eq!(delivery.done, [1, 2]);
         assert_eq!(delivery.result, "finished");
         assert_eq!(output.tokens, 9);
@@ -332,7 +401,7 @@ printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":4,"output_tokens
             steps: vec!["a".into(), "b".into(), "c".into()],
             steps_done: 0,
         };
-        assert!(output.delivery(&task, true).is_err());
+        assert!(output.delivery(&task, true, false).is_err());
         let delivery = Delivery::parse(
             r#"{"done":[1,1,3,0,4],"result":"partial","line":"done"}"#,
             &task,

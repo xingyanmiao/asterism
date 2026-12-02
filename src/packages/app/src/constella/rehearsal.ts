@@ -8,6 +8,7 @@ export interface RehearsalEvent {
   chainId: string;
   target: string | null;
   triggerTitle?: string;
+  triggerMessageId?: string;
   summary: string;
   decision: "wouldWake" | "woke" | "blocked" | "noWake";
   outcome?: "running" | "done" | "error";
@@ -105,7 +106,8 @@ export function rehearsalTasks(
   for (const record of records) {
     let task = tasks.get(record.chainId);
     if (!task) {
-      const trigger = byId.get(record.chainId);
+      const triggerId = record.triggerMessageId ?? record.chainId;
+      const trigger = byId.get(triggerId);
       task = {
         id: record.chainId,
         groupId,
@@ -122,7 +124,9 @@ export function rehearsalTasks(
         stages: [],
         events: liveChains.has(record.chainId)
           ? events.filter(
-              (event) => messageChains.get(event.id) === record.chainId,
+              (event) =>
+                event.id === triggerId ||
+                messageChains.get(event.id) === record.chainId,
             )
           : events,
       };

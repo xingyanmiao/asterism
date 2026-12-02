@@ -46,6 +46,8 @@ pub(crate) enum Request {
         body: String,
         recipient: Option<String>,
         #[serde(default)]
+        recipients: Vec<String>,
+        #[serde(default)]
         retry: bool,
     },
 }
@@ -146,8 +148,17 @@ fn mutate(request: Request) -> Result<ResultView, String> {
             batch,
             body,
             recipient,
+            recipients,
             retry,
-        } => return store.send(id, batch, body, recipient, retry),
+        } => {
+            return store.send(
+                id,
+                batch,
+                body,
+                recipients.into_iter().chain(recipient).collect(),
+                retry,
+            )
+        }
     };
     Ok(ResultView {
         id,

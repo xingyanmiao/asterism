@@ -15,6 +15,12 @@ import {
 } from "./GroupManagement";
 import { SendComposer, type Draft } from "./SendComposer";
 
+import {
+  recipientMembers,
+  recipientRequest,
+  selectRecipient,
+} from "./recipients";
+
 const LAST_GROUP_KEY = "constella.chat.lastGroup";
 
 interface SendResult {
@@ -23,7 +29,7 @@ interface SendResult {
   unsent: Record<string, string>;
   uncertain: string[];
 }
-const EMPTY_DRAFT: Draft = { body: "", recipient: "" };
+const EMPTY_DRAFT: Draft = { body: "", recipients: [] };
 
 interface Snapshot {
   groups: Group[];
@@ -82,6 +88,7 @@ export function ChatWindow({
   const [creating, setCreating] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const sending = useRef(false);
+  const [drag, setDrag] = useState<{ group: string; id: string }>();
   const refreshNow = () => setRevision((value) => value + 1);
   const updateDraft = (id: string, draft: Draft) => {
     setDrafts((current) => ({ ...current, [id]: draft }));
@@ -117,7 +124,7 @@ export function ChatWindow({
           id: group.id,
           batch,
           body: draft.body,
-          recipient: draft.recipient || null,
+          ...recipientRequest(draft.recipients),
           retry,
         },
       });
@@ -209,11 +216,12 @@ export function ChatWindow({
         snapshot.activeGroupId !== selected &&
         snapshot.groups.some((g) => g.id === selected)));
   const notice = error ?? (loading ? "正在读取群聊…" : snapshot?.notice);
+  const groupId = loading ? null : (snapshot?.activeGroupId ?? null);
+  const draft =
+    groupId && Object.hasOwn(drafts, groupId) ? drafts[groupId] : EMPTY_DRAFT;
 
   if (renderSettings) {
-    const current = snapshot?.groups.find(
-      (group) => group.id === snapshot.activeGroupId,
-    );
+    const current = snapshot?.groups.find((group) => group.id === groupId);
     return renderSettings(loading || error ? undefined : current, mutate);
   }
 
@@ -230,7 +238,7 @@ export function ChatWindow({
       <div style={{ flex: 1, minHeight: 0 }}>
         <ChatLayout
           groups={snapshot?.groups ?? []}
-          activeGroupId={loading ? null : (snapshot?.activeGroupId ?? null)}
+          activeGroupId={groupId}
           members={loading ? [] : (snapshot?.participants ?? [])}
           messages={loading ? [] : (snapshot?.messages ?? [])}
           onOpenSettings={onOpenSettings}
@@ -248,43 +256,57 @@ export function ChatWindow({
               )}
             />
           )}
-          renderStatusStrip={(group, overviewOpen) => (
-            <StatusStrip
-              key={group.id}
-              members={memberProgress(
-                group.members.filter(
-                  (member) => !member.isMe && member.id !== "xingyan",
-                ),
-                snapshot?.supervisorId,
-                activities?.filter((activity) => activity.group === group.id),
-              )}
-              renderIcon={(member, index) =>
-                renderBot(member, !overviewOpen && index < 6)
-              }
-            />
-          )}
+          renderStatusStrip={(group, overviewOpen) => {
+            const editable =
+              group.managed && !group.archived && !error && !draft.batch;
+            return (
+              <StatusStrip
+                key={group.id}
+                members={memberProgress(
+                  recipientMembers(group.members),
+                  snapshot?.supervisorId,
+                  activities?.filter((activity) => activity.group === group.id),
+                )}
+                onDragMember={
+                  editable
+                    ? (id) => setDrag(id ? { group: group.id, id } : undefined)
+                    : undefined
+                }
+                onAddressMember={
+                  editable
+                    ? (id) => {
+                        const recipients = selectRecipient(
+                          draft.recipients,
+                          group.members,
+                          id,
+                        );
+                        updateDraft(group.id, { ...draft, recipients });
+                      }
+                    : undefined
+                }
+                renderIcon={(member, index) =>
+                  renderBot(member, !overviewOpen && index < 6)
+                }
+              />
+            );
+          }}
           callbacks={{
             onSelectGroup: setSelected,
             onSend: () => {},
             onOpenMessage: () => {},
           }}
           onCreateGroup={() => setCreating(true)}
-          renderComposer={(group) => {
-            const draft = Object.hasOwn(drafts, group.id)
-              ? drafts[group.id]
-              : EMPTY_DRAFT;
-            return (
-              <SendComposer
-                group={group}
-                draft={draft}
-                update={(next) => updateDraft(group.id, next)}
-                send={(retry) => void send(group, draft, retry)}
-                disabled={Boolean(
-                  error || loading || !group.managed || group.archived,
-                )}
-              />
-            );
-          }}
+          renderComposer={(group) => (
+            <SendComposer
+              key={group.id}
+              draggedId={drag?.group === group.id ? drag.id : undefined}
+              group={group}
+              draft={draft}
+              update={(next) => updateDraft(group.id, next)}
+              send={(retry) => void send(group, draft, retry)}
+              disabled={!!error || !group.managed || group.archived === true}
+            />
+          )}
           readOnly
         />
       </div>
