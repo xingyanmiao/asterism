@@ -1,0 +1,174 @@
+.constella-remote__intro {
+  margin: 0;
+  padding-inline: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+}
+
+.constella-remote__form {
+  padding: 12px var(--settings-inset, 14px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.constella-remote__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.constella-remote__field label {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.constella-remote__input {
+  height: 30px;
+  font-size: 12px;
+}
+
+.constella-remote__form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+
+.constella-remote__status {
+  --remote-dot: var(--muted-foreground);
+  --remote-bg: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 22px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--remote-dot);
+  background: var(--remote-bg);
+}
+
+.constella-remote__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.constella-remote__status[data-tone="gray"] {
+  --remote-dot: #8e8e93;
+  --remote-bg: #8e8e931f;
+}
+
+.constella-remote__status[data-tone="yellow"] {
+  --remote-dot: #facc15;
+  --remote-bg: #facc1524;
+}
+
+.constella-remote__status[data-tone="green"] {
+  --remote-dot: #30d158;
+  --remote-bg: #30d1581f;
+}
+
+.constella-remote__status[data-tone="red"] {
+  --remote-dot: #ff6961;
+  --remote-bg: #ff453a24;
+}
+
+[data-theme="light"] .constella-remote__status[data-tone="gray"] {
+  --remote-dot: #636366;
+  --remote-bg: #6363661a;
+}
+
+[data-theme="light"] .constella-remote__status[data-tone="yellow"] {
+  --remote-dot: #b45309;
+  --remote-bg: #f59e0b26;
+}
+
+[data-theme="light"] .constella-remote__status[data-tone="green"] {
+  --remote-dot: #1f8a3b;
+  --remote-bg: #34c7591f;
+}
+
+[data-theme="light"] .constella-remote__status[data-tone="red"] {
+  --remote-dot: #d70015;
+  --remote-bg: #ff3b301a;
+}
+
+.constella-remote__pairing {
+  padding: 14px var(--settings-inset, 14px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.constella-remote__pairing-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.constella-remote__code {
+  font-family: var(--chat-mono, "SF Mono", ui-monospace, Menlo, monospace);
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+  user-select: all;
+}
+
+.constella-remote__countdown {
+  font-family: var(--chat-mono, "SF Mono", ui-monospace, Menlo, monospace);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+
+.constella-remote__pairing-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--muted-foreground);
+}
+
+.constella-remote__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--foreground);
+}
+
+.constella-remote__confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.constella-remote__note {
+  margin: 0;
+}
+
+.constella-remote__note + .constella-remote__note {
+  margin-top: 4px;
+}

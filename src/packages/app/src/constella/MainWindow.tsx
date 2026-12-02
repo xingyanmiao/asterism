@@ -9,8 +9,7 @@ import {
   type ComponentProps,
 } from "react";
 import { GuideLayer } from "../guide/GuideLayer";
-import { openSettingsSteps } from "../guide/steps";
-import type { SettingsStep } from "../guide/plan";
+import { guideSteps } from "./main-window-guide";
 import { StatisticsWindow } from "../StatisticsWindow";
 import { ChatWindow } from "../chat/ChatWindow";
 import type { Group } from "../chat/types";
@@ -30,30 +29,6 @@ import "./main-window.css";
 type Page = "hud" | "chat" | "extensions" | "settings" | "profile";
 type Destination = Page | "hud-settings";
 
-const guideSteps: SettingsStep[] = [
-  ...openSettingsSteps.filter((step) => step.page === "display"),
-  {
-    id: "agents-page",
-    page: "extensions",
-    anchor: "agents-list",
-    title: ["Members", "成员"],
-    body: [
-      "Open a member’s details to view its accounts and settings.",
-      "打开成员卡片的详情，查看账号和设置。",
-    ],
-  },
-  {
-    id: "valuation-prices",
-    page: "prices",
-    anchor: "valuation-prices",
-    title: ["Valuation prices", "估值单价"],
-    body: [
-      "Expand this section to see the prices used for estimates.",
-      "展开这里查看用量估算所用的单价。",
-    ],
-  },
-];
-
 type MainWindowProps = Omit<
   ComponentProps<typeof StatisticsWindow>,
   "overview" | "footer" | "coveredLiveQuotas"
@@ -62,7 +37,7 @@ type MainWindowProps = Omit<
   memberAccounts: MemberAccountSettings;
   settings: Omit<
     ComponentProps<typeof ConstellaSettings>,
-    "group" | "onGroupChange" | "onOpenMembers" | "dispatch"
+    "group" | "onGroupChange" | "onOpenMembers" | "dispatch" | "groups"
   >;
 };
 
@@ -269,6 +244,7 @@ function MainWindowContent({
               onGroupChange={setSettingsGroup}
               onOpenMembers={() => selectPage("extensions")}
               dispatch={dispatch}
+              groups={chatGroups.groups}
             />
           </section>
         )}

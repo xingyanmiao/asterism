@@ -1,4 +1,4 @@
-import { AlertCircle, Clock } from "lucide-react";
+import { AlertCircle, Clock, Smartphone } from "lucide-react";
 import * as React from "react";
 import { MemberBot } from "../constella/MemberBot";
 import { formatClock, highlightText } from "./format";
@@ -115,6 +115,12 @@ export function MessageRow({
             <span className="constella-chat__status-sending">
               <Clock size={11} aria-hidden="true" />
               发送中…
+            </span>
+          ) : null}
+          {mine && msg.via === "phone" ? (
+            <span className="constella-chat__via-phone">
+              <Smartphone size={11} aria-hidden="true" />
+              <span>来自手机</span>
             </span>
           ) : null}
           <span className="constella-chat__bubble-time">

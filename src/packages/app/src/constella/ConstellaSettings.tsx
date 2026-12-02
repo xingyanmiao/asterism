@@ -5,6 +5,7 @@ import {
   type PanelServices,
 } from "@agent-hud/hud/PanelContext";
 import { Toaster } from "sonner";
+import type { Group } from "../chat/types";
 import type { NativeHUDMonitor } from "../lib/use-hud-geometry";
 import { LoadingState } from "../LoadingState";
 import { DisplayPane } from "../settings/DisplayPane";
@@ -21,22 +22,25 @@ import {
   DispatchSettings,
   type DispatchSettingsState,
 } from "./DispatchSettings";
+import { RemoteSettings } from "./remote/RemoteSettings";
 
-const groups = {
+const settingsGroups = {
   general: "通用",
   display: "HUD 显示",
   dispatch: "派发与安全",
+  remote: "手机遥控（飞书）",
   privacy: "隐私",
 } as const;
 
-export type SettingsGroup = keyof typeof groups;
-const groupIds = Object.keys(groups) as SettingsGroup[];
+export type SettingsGroup = keyof typeof settingsGroups;
+const groupIds = Object.keys(settingsGroups) as SettingsGroup[];
 
 export function ConstellaSettings({
   group,
   onGroupChange,
   onOpenMembers,
   dispatch,
+  groups,
   theme,
   localOnly,
   settingsProps,
@@ -53,6 +57,7 @@ export function ConstellaSettings({
   onGroupChange: (group: SettingsGroup) => void;
   onOpenMembers: () => void;
   dispatch: DispatchSettingsState;
+  groups?: readonly Group[];
   theme: "light" | "dark";
   localOnly: boolean;
   settingsProps: SettingsPaneProps | null;
@@ -99,6 +104,9 @@ export function ConstellaSettings({
     case "dispatch":
       content = <DispatchSettings dispatch={dispatch} />;
       break;
+    case "remote":
+      content = <RemoteSettings groups={groups} />;
+      break;
     case "privacy":
       content = (
         <Page>
@@ -144,7 +152,7 @@ export function ConstellaSettings({
                   aria-current={group === id ? "page" : undefined}
                   onClick={() => onGroupChange(id)}
                 >
-                  {groups[id]}
+                  {settingsGroups[id]}
                 </Button>
               ))}
             </nav>
@@ -152,7 +160,7 @@ export function ConstellaSettings({
           <div className="apple-content">
             <header className="settings-header">
               <div className="settings-column">
-                <h1>{groups[group]}</h1>
+                <h1>{settingsGroups[group]}</h1>
               </div>
             </header>
             <div className="settings-scroll" key={group}>

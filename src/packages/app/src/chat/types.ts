@@ -34,6 +34,7 @@ export interface Message {
   sentAt: string; // ISO 时间
   replyTo?: string; // 明确的回复关系才有；流程图只按它画连线
   status?: "sending" | "sent" | "failed";
+  via?: "phone"; // 来源标记（如手机飞书）
 }
 
 // 流程图节点状态（为第二阶段“自动调度”预留：一次叫醒 = 一个有生命周期的节点）
