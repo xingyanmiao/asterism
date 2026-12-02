@@ -104,6 +104,10 @@ const aliases: Readonly<Record<string, string>> = {
   "codex-cli": "openai",
   "github-copilot": "copilot",
   "grok-cli": "grok",
+  // Constella's display names for its members.
+  "deepseek-harness": "deepseek",
+  "neon（antigravity）": "antigravity",
+  "neon-(antigravity)": "antigravity",
   "opencode-go": "opencode",
   "opencode-dark": "opencode",
   qoderwork: "qoder-work",
