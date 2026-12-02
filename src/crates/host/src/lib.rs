@@ -264,6 +264,7 @@ pub fn run_with_options(
                 api.prevent_exit();
             }
             if matches!(event, tauri::RunEvent::Exit) {
+                constella_chat::dispatch::shutdown();
                 if let Some(window) = app.get_webview_window(constella_main::LABEL) {
                     constella_main::save_geometry(&window);
                 }

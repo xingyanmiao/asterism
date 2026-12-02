@@ -15,6 +15,11 @@ pub(crate) fn installed(id: &str) -> bool {
     discovery::installed(id, locate)
 }
 
+#[cfg(target_os = "macos")]
+pub(crate) fn claude_path() -> Option<std::path::PathBuf> {
+    locate("claude")
+}
+
 #[tauri::command]
 pub(crate) async fn constella_discover_agents(window: WebviewWindow) -> Result<Discovery, String> {
     if window.label() != crate::constella_main::LABEL

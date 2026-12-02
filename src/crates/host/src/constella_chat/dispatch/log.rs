@@ -77,3 +77,37 @@ pub(super) fn flush(home: &Path, ledger_path: &Path, ledger: &mut Ledger) -> Res
     ledger.pending.clear();
     state::write(ledger_path, ledger)
 }
+
+#[cfg(target_os = "macos")]
+pub(super) fn record_reply(
+    home: &Path,
+    directory: &Path,
+    group: &str,
+    wake: &Event,
+    id: &str,
+) -> Result<(), String> {
+    let path = directory.join("dispatch-state.json");
+    let mut ledger: Ledger = state::read(&path)?;
+    ledger.record_claude_reply(group, wake, id);
+    state::write(&path, &ledger)?;
+    flush(home, &path, &mut ledger)
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn replace(home: &Path, group: &str, updated: &Event) -> Result<(), String> {
+    let path = log_path(home, group)?;
+    let reader = open_log(&path)?.ok_or(state::STATE_ERROR)?;
+    state::write_atomic(&path, 0o600, |file| {
+        for line in reader.lines() {
+            let line = line?;
+            let event: Event = serde_json::from_str(&line)?;
+            if event.message_id == updated.message_id {
+                serde_json::to_writer(&mut *file, updated)?;
+                file.write_all(b"\n")?;
+            } else {
+                writeln!(file, "{line}")?;
+            }
+        }
+        Ok(())
+    })
+}

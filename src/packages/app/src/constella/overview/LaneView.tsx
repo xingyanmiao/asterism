@@ -307,6 +307,8 @@ export function LaneView({
                           {hasTokens ? (
                             <span className="constella-ov__lane-tip-tokens">
                               {formatTokens(event.tokens)} tokens
+                              {event.costUsd !== undefined &&
+                                ` · US$${event.costUsd.toFixed(4)}`}
                             </span>
                           ) : null}
                         </div>

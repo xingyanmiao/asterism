@@ -51,3 +51,18 @@
   background: #ffc85c;
   color: #3a2805;
 }
+
+.constella-dispatch-settings input[type="checkbox"] {
+  width: auto;
+}
+
+.constella-dispatch-live {
+  flex-basis: 100%;
+  flex-wrap: wrap;
+}
+
+.constella-dispatch-pause[data-running="true"] {
+  background: #ffd797;
+  color: #352204;
+  font-weight: 700;
+}

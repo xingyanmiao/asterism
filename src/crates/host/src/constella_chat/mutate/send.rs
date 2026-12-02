@@ -14,7 +14,77 @@ struct StoreInfo {
     partition: String,
 }
 
+fn valid_seat(
+    member: &str,
+    kind: &str,
+    registry: &Registry,
+    projects: &crate::constella_chat::projects::Projects,
+    project: &std::path::Path,
+    id: &str,
+) -> bool {
+    registry.agents.get(member).is_some_and(|entry| {
+        entry
+            .legacy_type
+            .as_deref()
+            .is_none_or(|legacy| legacy == kind)
+            && matches!(entry.registrations.as_slice(), [seat]
+                if seat.kind == kind && projects.registration_matches(&seat.project, project, id))
+    })
+}
+
 impl Storage {
+    fn check_store(&self, name: &str) -> Result<(), String> {
+        self.agmsg.check_local_store(name)?;
+        let store = get(&self.home, &[name, "store"])?;
+        let store: StoreInfo = serde_json::from_str(&store).map_err(|_| FAILED)?;
+        if store.driver != "sqlite" || !matches!(store.partition.as_str(), "shared" | "per-team") {
+            return Err("当前 agmsg 存储方式不支持星汇发送。".into());
+        }
+        Ok(())
+    }
+
+    fn check_recipient(
+        &self,
+        name: &str,
+        id: &str,
+        sender: &str,
+        sender_kind: &str,
+        target: &str,
+        target_kind: &str,
+    ) -> Result<(), &'static str> {
+        let projects = self.projects(id).map_err(|_| gate::UNKNOWN)?;
+        let project = self.managed_project(id).map_err(|_| gate::UNKNOWN)?;
+        let current = self.registry(name).map_err(|_| gate::UNKNOWN)?;
+        if !valid_seat(sender, sender_kind, &current, &projects, &project, id)
+            || !valid_seat(target, target_kind, &current, &projects, &project, id)
+        {
+            return Err(gate::UNKNOWN);
+        }
+        let key = match current.team_id.as_deref() {
+            Some(team_id) => {
+                let member_id = current.agents[target]
+                    .member_id
+                    .as_deref()
+                    .ok_or(gate::UNKNOWN)?;
+                if uuid::Uuid::parse_str(team_id).is_err()
+                    || uuid::Uuid::parse_str(member_id).is_err()
+                {
+                    return Err(gate::UNKNOWN);
+                }
+                Some((team_id, member_id))
+            }
+            None => None,
+        };
+        gate::check(
+            &self.agmsg.run,
+            name,
+            target,
+            key,
+            &projects.gate_paths().map_err(|_| gate::UNKNOWN)?,
+            gate::process_cwds,
+        )
+    }
+
     pub(super) fn send(
         &mut self,
         id: String,
@@ -35,25 +105,13 @@ impl Storage {
         {
             return Err("星汇发送已停用。".into());
         }
-        self.agmsg.check_local_store(&name)?;
-        let store = get(&self.home, &[&name, "store"])?;
-        let store: StoreInfo = serde_json::from_str(&store).map_err(|_| FAILED)?;
-        if store.driver != "sqlite" || !matches!(store.partition.as_str(), "shared" | "per-team") {
-            return Err("当前 agmsg 存储方式不支持星汇发送。".into());
-        }
+        self.check_store(&name)?;
         let token = token.to_string();
         let body_hash = format!("{:x}", Sha256::digest(body.as_bytes()));
         let registry = self.registry(&name)?;
         let project = self.managed_project(&id)?;
         let projects = self.projects(&id)?;
-        let valid_seat = |member: &str, kind: &str, registry: &Registry| {
-            registry.agents.get(member).is_some_and(|entry| {
-                entry.legacy_type.as_deref().is_none_or(|legacy| legacy == kind)
-                    && matches!(entry.registrations.as_slice(), [seat]
-                        if seat.kind == kind && projects.registration_matches(&seat.project, &project, &id))
-            })
-        };
-        if !valid_seat(HUMAN, "agmsg-app", &registry) {
+        if !valid_seat(HUMAN, "agmsg-app", &registry, &projects, &project, &id) {
             return Err("无法确认本群的星衍身份。".into());
         }
         let available = self.state.groups[&id]
@@ -120,35 +178,7 @@ impl Storage {
                     self.agmsg
                         .check_builtin_hook(&target, "_message.sh")
                         .map_err(|_| gate::UNKNOWN)?;
-                    let current = self.registry(&name).map_err(|_| gate::UNKNOWN)?;
-                    if !valid_seat(HUMAN, "agmsg-app", &current)
-                        || !valid_seat(&target, &target, &current)
-                    {
-                        return Err(gate::UNKNOWN);
-                    }
-                    let key = match current.team_id.as_deref() {
-                        Some(team_id) => {
-                            let member_id = current.agents[&target]
-                                .member_id
-                                .as_deref()
-                                .ok_or(gate::UNKNOWN)?;
-                            if uuid::Uuid::parse_str(team_id).is_err()
-                                || uuid::Uuid::parse_str(member_id).is_err()
-                            {
-                                return Err(gate::UNKNOWN);
-                            }
-                            Some((team_id, member_id))
-                        }
-                        None => None,
-                    };
-                    gate::check(
-                        &self.agmsg.run,
-                        &name,
-                        &target,
-                        key,
-                        &projects.gate_paths().map_err(|_| gate::UNKNOWN)?,
-                        gate::process_cwds,
-                    )
+                    self.check_recipient(&name, &id, HUMAN, "agmsg-app", &target, &target)
                 })();
                 check.err()
             };
@@ -160,13 +190,17 @@ impl Storage {
                     &[&name, HUMAN, &target, "--body", "-"],
                     Some(&body),
                 ) {
-                    Outcome::Success => Delivery::Sent(self.new_row(&name, &target, &body, before)),
+                    Outcome::Success => {
+                        Delivery::Sent(self.new_row(&name, HUMAN, &target, &body, before))
+                    }
                     Outcome::Failed => Delivery::Pending(FAILED.into()),
                     Outcome::SandboxUnavailable => Delivery::Pending(SANDBOX_ERROR.into()),
-                    Outcome::Uncertain => match self.new_row(&name, &target, &body, before) {
-                        Some(row) => Delivery::Sent(Some(row)),
-                        None => Delivery::Uncertain,
-                    },
+                    Outcome::Uncertain => {
+                        match self.new_row(&name, HUMAN, &target, &body, before) {
+                            Some(row) => Delivery::Sent(Some(row)),
+                            None => Delivery::Uncertain,
+                        }
+                    }
                 }
             };
             self.record(&token, &target, delivery)?;
@@ -200,19 +234,75 @@ impl Storage {
     fn new_row(
         &self,
         team: &str,
+        sender: &str,
         target: &str,
         body: &str,
         before: Option<Vec<Row>>,
     ) -> Option<String> {
         let before: BTreeSet<_> = before?.into_iter().map(|row| row.id).collect();
         let mut found = self.rows(team, target)?.into_iter().filter(|row| {
-            row.from == HUMAN
+            row.from == sender
                 && row.to == target
                 && row.body == body.trim_end_matches('\n')
                 && !before.contains(&row.id)
         });
         let first = found.next()?;
         found.next().is_none().then_some(first.id)
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub(in crate::constella_chat) fn send_claude_reply(
+    home: &std::path::Path,
+    directory: &std::path::Path,
+    id: &str,
+    expected_name: &str,
+    body: &str,
+    allowed: impl FnOnce() -> bool,
+) -> Result<Option<String>, String> {
+    const CLAUDE: &str = "claude-code";
+    let _access = super::ACCESS.lock().map_err(|_| state::STATE_ERROR)?;
+    let store = Storage {
+        home: home.into(),
+        directory: directory.into(),
+        agmsg: super::Agmsg::open(home)?,
+        state: state::read(&directory.join("chat.json"))?,
+    };
+    let name = store.active_name(id)?;
+    if name != expected_name
+        || !store.state.groups[id]
+            .group
+            .members
+            .iter()
+            .any(|member| member == CLAUDE)
+    {
+        return Err("群名称或成员已变更，请重新发送消息。".into());
+    }
+    if directory
+        .join("disable-chat-send")
+        .try_exists()
+        .map_err(|_| state::STATE_ERROR)?
+    {
+        return Err("星汇发送已停用。".into());
+    }
+    store.check_store(&name)?;
+    let before = store.rows(&name, HUMAN);
+    store.agmsg.check_builtin_hook("agmsg-app", "_message.sh")?;
+    store.check_recipient(&name, id, CLAUDE, CLAUDE, HUMAN, "agmsg-app")?;
+    if !allowed() {
+        return Err("已全部暂停，Claude 的本次回复已取消。".into());
+    }
+    let receipt = store.agmsg.run(
+        "send.sh",
+        &[&name, CLAUDE, HUMAN, "--body", "-"],
+        Some(body),
+    );
+    let row = || store.new_row(&name, CLAUDE, HUMAN, body, before);
+    match receipt {
+        Outcome::Success => Ok(row()),
+        Outcome::Failed => Err(FAILED.into()),
+        Outcome::SandboxUnavailable => Err(SANDBOX_ERROR.into()),
+        Outcome::Uncertain => row().map(Some).ok_or_else(|| super::UNCERTAIN.into()),
     }
 }
 

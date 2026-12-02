@@ -57,7 +57,7 @@ export function RehearsalOverview({
       {task && (
         <>
           <select
-            aria-label="切换演练任务"
+            aria-label="切换任务"
             value={task.id}
             onChange={(event) => setSelected(event.target.value)}
           >
@@ -78,7 +78,7 @@ export function RehearsalOverview({
         className="constella-chat__overview-events"
         open={task ? undefined : true}
       >
-        <summary>演练记录</summary>
+        <summary>调度记录</summary>
         {result?.events.length ? (
           <ol>
             {[...result.events].reverse().map((event) => (
@@ -93,10 +93,10 @@ export function RehearsalOverview({
         ) : (
           <p>
             {result
-              ? "暂无演练记录。"
+              ? "暂无调度记录。"
               : error
-                ? "无法读取演练记录。"
-                : "正在读取演练记录…"}
+                ? "无法读取调度记录。"
+                : "正在读取调度记录…"}
           </p>
         )}
       </details>

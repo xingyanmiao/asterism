@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  idleProgress,
+  memberProgress,
   rehearsalTasks,
   type RehearsalEvent,
 } from "../src/constella/rehearsal.ts";
@@ -101,7 +101,7 @@ test("maps group rehearsal chains to tasks, ordered stages and message lanes", (
 
 test("uses the resolved supervisor without making up member progress", () => {
   assert.deepEqual(
-    idleProgress([{ id: "codex", name: "Codex", kind: "codex" }], "codex"),
+    memberProgress([{ id: "codex", name: "Codex", kind: "codex" }], "codex"),
     [
       {
         memberId: "codex",
@@ -112,4 +112,40 @@ test("uses the resolved supervisor without making up member progress", () => {
       },
     ],
   );
+});
+
+test("shows a completed Claude wake as live and attaches usage to the reply dot", () => {
+  const at = "2026-12-02T00:00:00Z";
+  const [task] = rehearsalTasks(
+    "group",
+    [
+      {
+        at,
+        chainId: "trigger",
+        messageId: "trigger",
+        target: "claude-code",
+        decision: "woke",
+        outcome: "done",
+        tokens: 52,
+        replyId: "reply",
+        summary: "Claude 已回复星衍。",
+      },
+    ],
+    [
+      {
+        groupId: "group",
+        id: "reply",
+        from: "claude-code",
+        to: ["xingyan"],
+        sentAt: at,
+        body: "收到",
+      },
+    ],
+  );
+  assert.equal(task?.rehearsal, false);
+  assert.equal(task?.state, "done");
+  assert.equal(task?.percent, 100);
+  assert.equal(task?.events.length, 1);
+  assert.equal(task?.events[0]?.tokens, 52);
+  assert.equal(task?.events[0]?.id, "reply");
 });

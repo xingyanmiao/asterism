@@ -51,3 +51,48 @@ fn writes_one_json_line_per_event_and_recovers_pending_without_duplicates() {
         })
     );
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn writeback_registers_reply_in_the_original_chain_and_dedup_ledger() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path();
+    let group = "group";
+    let path = home.join("dispatch-state.json");
+    let at = Utc::now();
+    let config = config::Config::default();
+    let mut ledger = Ledger::default();
+    let event = Round::new(&config, &mut ledger, "claude-code", at, at.date_naive())
+        .evaluate(Candidate {
+            group,
+            members: &["claude-code".into()],
+            id: "trigger",
+            sender: "xingyan",
+            recipient: "claude-code",
+        })
+        .unwrap();
+    ledger.pending.insert(group.into(), vec![event.clone()]);
+    flush(home, &path, &mut ledger).unwrap();
+    for _ in 0..2 {
+        log::record_reply(home, home, group, &event, "reply").unwrap();
+    }
+    let records = read_log(&log_path(home, group).unwrap()).unwrap();
+    assert_eq!(records.len(), 2);
+    assert_eq!(records[1].decision, rules::Decision::NoWake);
+    assert_eq!(
+        serde_json::to_value(&records[1]).unwrap()["chainId"],
+        "trigger"
+    );
+    let mut restored = state::read(&path).unwrap();
+    assert!(
+        Round::new(&config, &mut restored, "claude-code", at, at.date_naive())
+            .evaluate(Candidate {
+                group,
+                members: &["claude-code".into()],
+                id: "reply",
+                sender: "claude-code",
+                recipient: "xingyan",
+            })
+            .is_none()
+    );
+}

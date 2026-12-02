@@ -35,6 +35,7 @@ export interface LaneEvent {
   actor: string;              // Member.id → 哪条泳道
   at: string;                 // ISO → 横坐标
   oneLine: string;            // 悬停时显示：只写"干了什么"
+  costUsd?: number;            // 官方 CLI 回报的估算费用，仅用于显示
   tokens?: number;            // 这一步消耗的 token（拿得到才有）
   kind?: "message" | "work" | "handoff" | "error";
 }
@@ -49,6 +50,9 @@ export interface AgentProgress {
   status: "idle" | "working" | "done" | "error";
   taskTitle?: string;         // 当前任务的一句话
   percent?: number;           // 0–100，只在 working/done 时有；按步骤跳格，不实时变
+  stepLabel?: string;
+  stepNumber?: number;
+  error?: string;
   stepsDone?: number;
   stepsTotal?: number;
   tokensUsed?: number;        // 本任务累计

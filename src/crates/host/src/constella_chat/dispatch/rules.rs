@@ -48,18 +48,35 @@ pub(super) struct Event {
     pub(super) at: DateTime<Utc>,
     pub(super) message_id: String,
     sender: String,
-    target: Option<String>,
+    pub(super) target: Option<String>,
     rule: Rule,
-    decision: Decision,
+    pub(super) decision: Decision,
     reason: Option<String>,
     chain_id: String,
     depth: u32,
     pub(super) summary: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) trigger_title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) outcome: Option<LiveOutcome>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) tokens: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) cost_usd: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) reply_id: Option<String>,
 }
 
 impl Event {
+    #[cfg(any(target_os = "macos", test))]
+    pub(super) fn should_wake(&self, config: &Config) -> bool {
+        self.decision == Decision::WouldWake
+            && self
+                .target
+                .as_deref()
+                .is_some_and(|agent| config.can_wake(agent))
+    }
+
     pub(super) fn is_trigger(&self) -> bool {
         self.chain_id == self.message_id
     }
@@ -67,8 +84,17 @@ impl Event {
 
 #[derive(Clone, Copy, Serialize, Deserialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
-enum Decision {
+pub(super) enum LiveOutcome {
+    Running,
+    Done,
+    Error,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum Decision {
     WouldWake,
+    Woke,
     Blocked,
     NoWake,
 }
@@ -95,6 +121,33 @@ pub(super) struct Ledger {
     pub(super) pending: BTreeMap<String, Vec<Event>>,
 }
 
+#[cfg(target_os = "macos")]
+impl Ledger {
+    pub(super) fn record_claude_reply(&mut self, group: &str, wake: &Event, id: &str) {
+        let seen = &mut self.groups.entry(group.into()).or_default().seen;
+        if !seen.insert(id.into()) {
+            return;
+        }
+        self.pending.entry(group.into()).or_default().push(Event {
+            at: Utc::now(),
+            message_id: id.into(),
+            sender: "claude-code".into(),
+            target: None,
+            rule: Rule::ToXingyan,
+            decision: Decision::NoWake,
+            reason: None,
+            chain_id: wake.chain_id.clone(),
+            depth: wake.depth.saturating_add(1),
+            summary: "Claude 发给星衍 → 无需叫醒成员".into(),
+            trigger_title: None,
+            outcome: None,
+            tokens: None,
+            cost_usd: None,
+            reply_id: None,
+        });
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct Wake {
     at: DateTime<Utc>,
@@ -115,6 +168,7 @@ pub(super) struct Round<'a> {
     supervisor: &'a str,
     at: DateTime<Utc>,
     admitted: u32,
+    pub(super) claude_busy: bool,
 }
 
 impl<'a> Round<'a> {
@@ -138,6 +192,7 @@ impl<'a> Round<'a> {
             supervisor,
             at,
             admitted: 0,
+            claude_busy: false,
         }
     }
 
@@ -197,6 +252,8 @@ impl<'a> Round<'a> {
                 ))
             } else if self.admitted >= self.config.concurrent {
                 Some(format!("本轮演练并发已到 {} 个", self.config.concurrent))
+            } else if self.config.can_wake(agent) && self.claude_busy {
+                Some("Claude 正在回复另一条消息".into())
             } else if chain_wakes >= self.config.chain_wakes {
                 Some(format!("本任务链已到 {} 次叫醒", self.config.chain_wakes))
             } else if link.depth > self.config.chain_depth {
@@ -264,6 +321,10 @@ impl<'a> Round<'a> {
             depth: link.depth,
             summary,
             trigger_title: None,
+            outcome: None,
+            tokens: None,
+            cost_usd: None,
+            reply_id: None,
         })
     }
 }

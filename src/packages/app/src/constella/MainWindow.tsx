@@ -153,6 +153,7 @@ export default function MainWindow({
             agents={agentSettings.agents?.filter(
               (agent) => agent.status === "installed",
             )}
+            claudeActivity={dispatch.view?.activity}
             headerAction={<PauseDispatch dispatch={dispatch} compact />}
             onOpenSettings={() => setSettingsOpen(true)}
             renderSettings={

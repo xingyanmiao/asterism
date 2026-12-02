@@ -1,22 +1,29 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Group } from "../chat/types";
 import type { LocalToolKind } from "./extensions/types";
+import type { ClaudeActivity } from "./rehearsal";
 import "./dispatch-settings.css";
 
 type Limits = { daily: number; hourly: number };
 type Overrides = Partial<Record<LocalToolKind, Partial<Limits>>>;
 type DispatchConfig = {
-  version: 1;
+  version: 2;
   paused: boolean;
   globalHourly: number;
   concurrent: number;
   chainWakes: number;
   chainDepth: number;
-  agents: Record<LocalToolKind, Limits>;
+  agents: Record<LocalToolKind, Limits & { live: boolean }>;
   groups: Record<string, Overrides>;
 };
-type ConfigView = { settings: DispatchConfig; notice: string | null };
+
+type ConfigView = {
+  settings: DispatchConfig;
+  notice: string | null;
+  activity: ClaudeActivity | null;
+  circuitNotice: string | null;
+};
 
 const agents = [
   ["claude-code", "Claude"],
@@ -35,28 +42,64 @@ const totals = [
 export function useDispatchSettings() {
   const [view, setView] = useState<ConfigView>();
   const [error, setError] = useState<string>();
+  const [readError, setReadError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
 
-  async function update(args: { settings?: DispatchConfig; paused?: boolean }) {
+  const request = useRef(0);
+  const saving = useRef(false);
+
+  async function update(args: {
+    settings?: DispatchConfig;
+    paused?: boolean;
+    claudeLive?: boolean;
+  }) {
     if (!isTauri()) return;
+    if (saving.current) return;
+    saving.current = true;
+    const id = ++request.current;
     setBusy(true);
     try {
-      setView(await invoke<ConfigView>("constella_dispatch_config", args));
+      const next = await invoke<ConfigView>("constella_dispatch_config", args);
+      if (request.current === id) setView(next);
       setError(undefined);
+      setReadError(undefined);
       if (args.settings) setRevision((value) => value + 1);
     } catch (failure) {
       setError(String(failure));
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
 
   useEffect(() => {
-    void update({});
+    if (!isTauri()) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      const id = request.current;
+      try {
+        if (saving.current) return;
+        const next = await invoke<ConfigView>("constella_dispatch_config");
+        if (!stopped && !saving.current && id === request.current) {
+          setView(next);
+          setReadError(undefined);
+        }
+      } catch (failure) {
+        if (!stopped && id === request.current) setReadError(String(failure));
+      } finally {
+        if (!stopped) timer = setTimeout(refresh, 1000);
+      }
+    }
+    void refresh();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, []);
 
-  return { view, error, busy, revision, update };
+  return { view, error: error ?? readError, busy, revision, update };
 }
 
 export type DispatchSettingsState = ReturnType<typeof useDispatchSettings>;
@@ -74,6 +117,7 @@ export function PauseDispatch({
       type="button"
       className={compact ? "constella-dispatch-pause" : "constella-ext__select"}
       data-paused={paused}
+      data-running={dispatch.view?.activity?.status === "working"}
       aria-pressed={paused}
       disabled={dispatch.busy || !dispatch.view}
       onClick={() => void dispatch.update({ paused: !paused })}
@@ -118,6 +162,7 @@ export function DispatchSettings({
       for (const [id] of totals) next[id] = value(id) ?? settings[id];
       for (const [id] of agents) {
         next.agents[id] = {
+          live: settings.agents[id].live,
           daily: value(`${id}-daily`) ?? settings.agents[id].daily,
           hourly: value(`${id}-hourly`) ?? settings.agents[id].hourly,
         };
@@ -154,6 +199,9 @@ export function DispatchSettings({
       ) : (
         <>
           {!group && <PauseDispatch dispatch={dispatch} />}
+          {!group && dispatch.view?.circuitNotice && (
+            <p role="alert">{dispatch.view.circuitNotice}</p>
+          )}
           {group && <p>留空时使用全局上限。</p>}
           <form key={dispatch.revision} onSubmit={save}>
             <fieldset disabled={dispatch.busy}>
@@ -184,6 +232,30 @@ export function DispatchSettings({
                         )}
                       </label>
                     ))}
+                    {!group && (
+                      <label className="constella-dispatch-live">
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          checked={
+                            id === "claude-code" && settings.agents[id].live
+                          }
+                          disabled={id !== "claude-code"}
+                          onChange={(event) =>
+                            void dispatch.update({
+                              claudeLive: event.target.checked,
+                            })
+                          }
+                          aria-label={`${name} 真实叫醒`}
+                          aria-describedby={`dispatch-live-${id}`}
+                        />
+                        <span>真实叫醒</span>
+                        <small id={`dispatch-live-${id}`}>
+                          打开后会真的启动这个 Agent，消耗它的额度
+                          {id !== "claude-code" && "。下一阶段开放"}
+                        </small>
+                      </label>
+                    )}
                   </div>
                 ))}
               <button type="submit" className="constella-ext__select">

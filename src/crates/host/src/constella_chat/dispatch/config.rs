@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, io, path::Path};
 use tauri::WebviewWindow;
 
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 const CORRUPT: &str = "dispatch.json 已损坏或版本不受支持，当前使用默认刹车设置。";
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
@@ -11,6 +11,8 @@ const CORRUPT: &str = "dispatch.json 已损坏或版本不受支持，当前使�
 pub(super) struct Limits {
     pub(super) daily: u32,
     pub(super) hourly: u32,
+    #[serde(default)]
+    pub(super) live: bool,
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -43,7 +45,16 @@ impl Default for Config {
             ("antigravity", 8, 3),
         ]
         .into_iter()
-        .map(|(id, daily, hourly)| (id.into(), Limits { daily, hourly }))
+        .map(|(id, daily, hourly)| {
+            (
+                id.into(),
+                Limits {
+                    daily,
+                    hourly,
+                    live: false,
+                },
+            )
+        })
         .collect();
         Self {
             version: VERSION,
@@ -59,6 +70,17 @@ impl Default for Config {
 }
 
 impl Config {
+    pub(super) fn can_wake(&self, agent: &str) -> bool {
+        agent == "claude-code" && self.agents[agent].live
+    }
+
+    pub(super) fn set_claude_live(&mut self, live: bool) {
+        self.agents
+            .get_mut("claude-code")
+            .expect("validated config")
+            .live = live;
+    }
+
     fn valid(&self) -> bool {
         let ids = super::mutate::AVAILABLE_AGENTS;
         self.version == VERSION
@@ -89,6 +111,23 @@ pub(crate) struct ConfigView {
 pub(super) fn read(path: &Path) -> Result<ConfigView, String> {
     match fs::read(path) {
         Ok(bytes) => match serde_json::from_slice::<Config>(&bytes) {
+            Ok(mut settings) if settings.version == 1 => {
+                settings.version = VERSION;
+                for limits in settings.agents.values_mut() {
+                    limits.live = false;
+                }
+                if !settings.valid() {
+                    return Ok(ConfigView {
+                        settings: Config::default(),
+                        notice: Some(CORRUPT),
+                    });
+                }
+                state::write(path, &settings)?;
+                Ok(ConfigView {
+                    settings,
+                    notice: None,
+                })
+            }
             Ok(settings) if settings.valid() => Ok(ConfigView {
                 settings,
                 notice: None,
@@ -110,36 +149,93 @@ pub(super) fn read(path: &Path) -> Result<ConfigView, String> {
     }
 }
 
+#[cfg(target_os = "macos")]
+pub(super) fn disable_claude(path: &Path) -> Result<(), String> {
+    let mut settings = read(path)?.settings;
+    settings.set_claude_live(false);
+    state::write(path, &settings)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DispatchView {
+    #[serde(flatten)]
+    config: ConfigView,
+    activity: Option<super::live::Activity>,
+    circuit_notice: Option<&'static str>,
+}
+
 #[tauri::command]
 pub(crate) fn constella_dispatch_config(
     window: WebviewWindow,
     settings: Option<Config>,
     paused: Option<bool>,
-) -> Result<ConfigView, String> {
+    claude_live: Option<bool>,
+) -> Result<DispatchView, String> {
     super::check_window(&window)?;
     let path = agent_hud_runtime::local_tools_directory()?.join("dispatch.json");
     let _access = ACCESS.lock().map_err(|_| state::STATE_ERROR)?;
     let mut view = read(&path)?;
+    let settings_changed = settings.is_some();
     if let Some(mut settings) = settings {
         if !settings.valid() {
             return Err("刹车配置无效。".into());
         }
         // A settings form can have been opened before the header pause changed.
         settings.paused = view.settings.paused;
+        for (id, limits) in &mut settings.agents {
+            limits.live = view.settings.agents[id].live;
+        }
         view.settings = settings;
     } else if let Some(paused) = paused {
         view.settings.paused = paused;
-    } else {
-        return Ok(view);
+        if paused {
+            super::live::cancel();
+        }
+    } else if let Some(live) = claude_live {
+        view.settings.set_claude_live(live);
     }
-    state::write(&path, &view.settings)?;
-    view.notice = None;
-    Ok(view)
+    if paused.is_some() || claude_live.is_some() || settings_changed {
+        state::write(&path, &view.settings)?;
+        view.notice = None;
+        if claude_live == Some(true) {
+            super::live::clear_circuit();
+        }
+    }
+    let (activity, circuit_notice) = super::live::view();
+    Ok(DispatchView {
+        config: view,
+        activity,
+        circuit_notice,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn migrates_v1_and_keeps_all_live_switches_off() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("dispatch.json");
+        let mut old = serde_json::to_value(Config::default()).unwrap();
+        old["version"] = 1.into();
+        old["paused"] = true.into();
+        old["agents"]["codex"]["daily"] = 9.into();
+        old["groups"]["group"]["claude-code"]["hourly"] = 1.into();
+        for agent in old["agents"].as_object_mut().unwrap().values_mut() {
+            agent.as_object_mut().unwrap().remove("live");
+        }
+        fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
+        let settings = read(&path).unwrap().settings;
+        assert_eq!(settings.version, 2);
+        assert!(settings.paused);
+        assert_eq!(settings.limits("group", "claude-code").hourly, 1);
+        assert_eq!(settings.agents["codex"].daily, 9);
+        assert!(settings.agents.values().all(|limits| !limits.live));
+        let saved: serde_json::Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        assert_eq!(saved, serde_json::to_value(settings).unwrap());
+    }
 
     #[test]
     fn persists_atomically_and_recovers_from_corruption() {

@@ -149,3 +149,47 @@ fn dedupes_persisted_messages_and_rolls_daily_at_local_midnight() {
     );
     assert_eq!(allowed[0].decision, Decision::WouldWake);
 }
+
+#[test]
+fn wakes_only_an_admitted_claude_with_live_enabled() {
+    let at: DateTime<Utc> = AT.parse().unwrap();
+    for live in [false, true] {
+        let mut value = serde_json::to_value(Config::default()).unwrap();
+        value["agents"]["claude-code"]["live"] = live.into();
+        value["agents"]["codex"]["live"] = true.into();
+        for paused in [false, true] {
+            value["paused"] = paused.into();
+            let config = serde_json::from_value(value.clone()).unwrap();
+            let events = run(
+                &config,
+                &mut Ledger::default(),
+                at,
+                at.date_naive(),
+                &[("1", "xingyan", "codex"), ("2", "xingyan", "claude-code")],
+            );
+            assert!(!events[0].should_wake(&config));
+            assert_eq!(events[1].should_wake(&config), live && !paused);
+        }
+    }
+}
+
+#[test]
+fn reply_to_xingyan_stays_in_the_chain_and_is_deduplicated_without_waking() {
+    let at: DateTime<Utc> = AT.parse().unwrap();
+    let mut config = Config::default();
+    config.set_claude_live(true);
+    let messages = [
+        ("trigger", "xingyan", "claude-code"),
+        ("reply", "claude-code", "xingyan"),
+        ("reply", "claude-code", "xingyan"),
+    ];
+    let mut ledger = Ledger::default();
+    let events = run(&config, &mut ledger, at, at.date_naive(), &messages);
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[1].chain_id, "trigger");
+    assert_eq!(events[1].decision, Decision::NoWake);
+    assert!(!events[1].should_wake(&config));
+    assert_eq!(ledger.hourly.len(), 1);
+    let mut restored = serde_json::from_value(serde_json::to_value(ledger).unwrap()).unwrap();
+    assert!(run(&config, &mut restored, at, at.date_naive(), &messages[1..]).is_empty());
+}

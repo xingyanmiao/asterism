@@ -475,13 +475,20 @@ export const StatusStrip = React.forwardRef<
                                 ·
                               </span>
                               <span>
-                                步骤 {member.stepsDone}/{member.stepsTotal}
+                                步骤 {member.stepNumber ?? member.stepsDone}/
+                                {member.stepsTotal}
+                                {member.stepLabel
+                                  ? `「${member.stepLabel}」`
+                                  : ""}
                               </span>
                             </>
                           ) : null}
                         </>
                       )}
                     </div>
+                    {member.error && (
+                      <p className="constella-ss__card-error">{member.error}</p>
+                    )}
                   </div>
                 </div>
 

@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { ChatLayout } from "./ChatLayout";
 import { RehearsalOverview } from "./RehearsalOverview";
 import { MemberBot, useBotAnimation } from "../constella/MemberBot";
-import { idleProgress } from "../constella/rehearsal";
+import { memberProgress, type ClaudeActivity } from "../constella/rehearsal";
 import { StatusStrip } from "../constella/status-strip";
 import type { AgentProgress } from "../constella/overview/types";
 import type { Group, Member, Message } from "./types";
@@ -40,11 +40,13 @@ export function ChatWindow({
   renderSettings,
   onOpenSettings,
   headerAction,
+  claudeActivity,
   agents,
 }: {
   active?: boolean;
   light?: boolean;
   headerAction?: ReactNode;
+  claudeActivity?: ClaudeActivity | null;
   onOpenSettings?: () => void;
   renderSettings?: (
     group: Group | undefined,
@@ -234,20 +236,22 @@ export function ChatWindow({
               group={group.id}
               renderAgentIcon={renderBot}
               messages={snapshot?.messages ?? []}
-              agents={idleProgress(
+              agents={memberProgress(
                 snapshot?.participants ?? [],
                 snapshot?.supervisorId,
+                claudeActivity?.group === group.id ? claudeActivity : undefined,
               )}
             />
           )}
           renderStatusStrip={(group, overviewOpen) => (
             <StatusStrip
               key={group.id}
-              members={idleProgress(
+              members={memberProgress(
                 group.members.filter(
                   (member) => !member.isMe && member.id !== "xingyan",
                 ),
                 snapshot?.supervisorId,
+                claudeActivity?.group === group.id ? claudeActivity : undefined,
               )}
               renderIcon={(member, index) =>
                 renderBot(member, !overviewOpen && index < 6)

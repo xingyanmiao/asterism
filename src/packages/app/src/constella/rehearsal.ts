@@ -8,12 +8,27 @@ export interface RehearsalEvent {
   target: string | null;
   triggerTitle?: string;
   summary: string;
-  decision: "wouldWake" | "blocked" | "noWake";
+  decision: "wouldWake" | "woke" | "blocked" | "noWake";
+  outcome?: "running" | "done" | "error";
+  tokens?: number;
+  costUsd?: number;
+  replyId?: string;
 }
 
-export function idleProgress(
+export interface ClaudeActivity {
+  group: string;
+  taskTitle: string;
+  status: "working" | "done" | "error";
+  step: "读消息" | "回复";
+  stepsDone: number;
+  percent: number;
+  error: string | null;
+}
+
+export function memberProgress(
   members: readonly Member[],
   supervisorId: string | null | undefined,
+  claude?: ClaudeActivity,
 ): AgentProgress[] {
   return members.map((member) => ({
     memberId: member.id,
@@ -21,6 +36,17 @@ export function idleProgress(
     kind: member.kind === "human" ? "other" : member.kind,
     isSupervisor: member.id === supervisorId,
     status: "idle",
+    ...(claude &&
+      member.id === "claude-code" && {
+        status: claude.status,
+        taskTitle: claude.taskTitle,
+        stepLabel: claude.step,
+        stepNumber: claude.step === "读消息" ? 1 : 2,
+        stepsDone: claude.stepsDone,
+        stepsTotal: 2,
+        percent: claude.percent,
+        error: claude.error ?? undefined,
+      }),
   }));
 }
 
@@ -69,14 +95,40 @@ export function rehearsalTasks(
     if (record.target !== null && record.decision !== "noWake") {
       const previous = task.stages.at(-1);
       const blocked = record.decision === "blocked";
+      const live = record.decision === "woke";
+      const stageState =
+        blocked || record.outcome === "error"
+          ? "failed"
+          : record.outcome === "done"
+            ? "done"
+            : live
+              ? "running"
+              : "waiting";
       task.stages.push({
         id: record.messageId,
         actor: record.target,
         summary: record.summary,
         after: previous ? [previous.id] : [],
-        state: blocked ? "failed" : "waiting",
+        state: stageState,
       });
-      if (blocked) task.state = "failed";
+      if (live) {
+        task.rehearsal = false;
+        task.percent = stageState === "done" ? 100 : 50;
+        task.state = stageState === "waiting" ? "running" : stageState;
+        const reply = record.replyId ? byId.get(record.replyId) : undefined;
+        task.events = [
+          ...task.events.filter((event) => event.id !== reply?.id),
+          {
+            id: reply?.id ?? `wake-${record.messageId}`,
+            actor: record.target,
+            at: reply?.sentAt ?? record.at,
+            oneLine: record.summary,
+            kind: stageState === "failed" ? "error" : "work",
+            tokens: record.tokens,
+            costUsd: record.costUsd,
+          },
+        ];
+      } else if (blocked) task.state = "failed";
     }
   }
   return [...tasks.values()].reverse();

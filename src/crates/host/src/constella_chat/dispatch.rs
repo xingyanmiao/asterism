@@ -7,11 +7,12 @@ use serde::Serialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
-    sync::Mutex,
+    sync::{Mutex, OnceLock},
 };
 use tauri::{Manager, WebviewWindow};
 
 pub(crate) mod config;
+mod live;
 mod log;
 mod rules;
 
@@ -20,6 +21,7 @@ use log::{flush, log_path, read_log};
 use rules::{Candidate, Event, Ledger, Round};
 
 static ACCESS: Mutex<()> = Mutex::new(());
+static SESSION_START: OnceLock<DateTime<Utc>> = OnceLock::new();
 static POLL_ERROR: Mutex<Option<String>> = Mutex::new(None);
 const POLL_SECONDS: u64 = 3;
 const LIMIT: usize = 200;
@@ -48,11 +50,19 @@ pub(crate) async fn constella_rehearsal(
     tauri::async_runtime::spawn_blocking(move || {
         let home = agent_hud_runtime::home_directory()?;
         let chat: state::State = state::read(&mutate::state_path()?)?;
-        let events = if chat.groups.contains_key(&group) {
+        let mut events = if chat.groups.contains_key(&group) {
             read_log(&log_path(&home, &group)?)?
         } else {
             Vec::new()
         };
+        if let Some(started) = SESSION_START.get() {
+            for event in &mut events {
+                if event.at < *started && event.outcome == Some(rules::LiveOutcome::Running) {
+                    event.outcome = Some(rules::LiveOutcome::Error);
+                    event.summary = "App 已退出，本次 Claude 回复已中断。".into();
+                }
+            }
+        }
         let notice = POLL_ERROR.lock().map_err(|_| state::STATE_ERROR)?.clone();
         Ok(Overview { events, notice })
     })
@@ -88,8 +98,14 @@ impl PollClock {
     }
 }
 
+pub(crate) fn shutdown() {
+    live::shutdown();
+}
+
 pub(crate) fn start() {
-    let mut clock = PollClock::new(Utc::now(), sleep_offset());
+    let started = Utc::now();
+    let _ = SESSION_START.set(started);
+    let mut clock = PollClock::new(started, sleep_offset());
     std::thread::spawn(move || loop {
         clock.resumed(Utc::now(), sleep_offset());
         let result = poll(&mut clock);
@@ -132,8 +148,11 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
         config::read(&config_path)?;
     }
     let ledger_path = directory.join("dispatch-state.json");
-    let mut ledger: Ledger = state::read(&ledger_path)?;
-    flush(&home, &ledger_path, &mut ledger)?;
+    {
+        let _access = ACCESS.lock().map_err(|_| state::STATE_ERROR)?;
+        let mut ledger: Ledger = state::read(&ledger_path)?;
+        flush(&home, &ledger_path, &mut ledger)?;
+    }
     let supervisor = crate::constella_settings::supervisor_id(&directory)?;
 
     // Wait for any UI send to finish recording its batch/row mapping.
@@ -184,6 +203,7 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
     }
     messages.sort_by_key(|(at, _, _)| *at);
     let access = ACCESS.lock().map_err(|_| state::STATE_ERROR)?;
+    let mut ledger: Ledger = state::read(&ledger_path)?;
     let config = config::read(&config_path)?;
     let now = Local::now();
     let mut round = Round::new(
@@ -193,6 +213,12 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
         now.to_utc(),
         now.date_naive(),
     );
+    #[cfg(target_os = "macos")]
+    {
+        round.claude_busy = live::busy();
+    }
+    #[cfg(target_os = "macos")]
+    let mut job = None;
     let mut pending: BTreeMap<String, Vec<Event>> = BTreeMap::new();
     for (_, group, row) in messages {
         let (id, to) = match deliveries.get(&(group, row.id.as_str())) {
@@ -221,6 +247,17 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
                     event.trigger_title = Some(title.to_owned());
                 }
             }
+            #[cfg(target_os = "macos")]
+            if event.should_wake(&config.settings) {
+                round.claude_busy = true;
+                job = Some(live::Job {
+                    group: group.clone(),
+                    name: chat.groups[group].group.name.clone(),
+                    trigger: split_summary(&row.body).0.to_owned(),
+                    sender: row.from,
+                    event: event.clone(),
+                });
+            }
             pending.entry(group.clone()).or_default().push(event);
         }
     }
@@ -231,8 +268,12 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
         ledger.pending = pending;
         state::write(&ledger_path, &ledger)?;
     }
-    drop(access);
     flush(&home, &ledger_path, &mut ledger)?;
+    #[cfg(target_os = "macos")]
+    if let Some(job) = job {
+        live::launch(&home, &directory, job)?;
+    }
+    drop(access);
     clock.cursors = next;
     notice.map_or(Ok(()), Err)
 }

@@ -473,3 +473,10 @@
     display: none;
   }
 }
+
+.constella-ss__card-error {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: var(--ss-ink-secondary);
+  overflow-wrap: anywhere;
+}
