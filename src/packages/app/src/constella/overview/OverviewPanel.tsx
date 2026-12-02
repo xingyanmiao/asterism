@@ -49,6 +49,8 @@ export function OverviewPanel({
 }: OverviewPanelProps) {
   const [modeInternal, setModeInternal] =
     React.useState<OverviewViewMode>(defaultMode);
+  const [laneFitVersion, setLaneFitVersion] = React.useState(0);
+  const [laneZoomed, setLaneZoomed] = React.useState(false);
 
   const mode = modeProp ?? modeInternal;
   const setMode = (next: OverviewViewMode) => {
@@ -114,6 +116,34 @@ export function OverviewPanel({
         </div>
 
         <div className="constella-ov__header-actions">
+          {mode === "lane" ? (
+            <button
+              type="button"
+              className="constella-ov__fit-btn"
+              data-zoomed={laneZoomed ? "true" : "false"}
+              disabled={task.events.length === 0}
+              title="适应全部记录（也可双击时间区域空白处）"
+              onClick={() => setLaneFitVersion((v) => v + 1)}
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M2.5 5.5V3.5C2.5 2.95 2.95 2.5 3.5 2.5H5.5M10.5 2.5H12.5C13.05 2.5 13.5 2.95 13.5 3.5V5.5M13.5 10.5V12.5C13.5 13.05 13.05 13.5 12.5 13.5H10.5M5.5 13.5H3.5C2.95 13.5 2.5 13.05 2.5 12.5V10.5"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span>适应全部</span>
+            </button>
+          ) : null}
+
           <div
             className="constella-ov__seg"
             role="tablist"
@@ -181,6 +211,10 @@ export function OverviewPanel({
             agents={agents}
             onOpenEvent={callbacks?.onOpenEvent}
             renderAgentIcon={renderAgentIcon}
+            resetKey={task.id}
+            fitRequestKey={laneFitVersion}
+            showFitButton={false}
+            onZoomStateChange={setLaneZoomed}
           />
         )}
       </div>

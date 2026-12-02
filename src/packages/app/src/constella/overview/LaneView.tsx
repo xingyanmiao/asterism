@@ -1,11 +1,20 @@
 import * as React from "react";
 import { displayNameForId } from "../../chat/members";
+import { agentAccentVar, agentInitials, formatTokens } from "./helpers";
 import {
-  agentAccentVar,
-  agentInitials,
-  formatClock,
-  formatTokens,
-} from "./helpers";
+  computeFitViewport,
+  extractTimelineBounds,
+  formatEventTime,
+  generateTimelineTicks,
+  isSameLocalDay,
+  panViewportByPx,
+  spreadVisibleDots,
+  zoomViewportAt,
+  type RawPositionedEvent,
+  type SpreadPositionedEvent,
+  type TimeViewport,
+  type TimelineBounds,
+} from "./timeline";
 import type { AgentProgress, LaneEvent } from "./types";
 
 export interface LaneViewProps {
@@ -14,18 +23,28 @@ export interface LaneViewProps {
   onOpenEvent?: (eventId: string) => void;
   renderAgentIcon?: (agent: AgentProgress, animate: boolean) => React.ReactNode;
   className?: string;
-}
-
-interface PositionedEvent {
-  event: LaneEvent;
-  pct: number;
-  timeMs: number;
+  /** 切换任务时传入新值，自动恢复适应全部 */
+  resetKey?: string;
+  /** 外部递增此计数以触发「适应全部」 */
+  fitRequestKey?: number;
+  /** 是否在泳道组件右上角自带「适应全部」按钮（默认 true；OverviewPanel 顶栏已放按钮时传 false） */
+  showFitButton?: boolean;
+  /** 通知父级当前是否处于手动缩放/平移状态 */
+  onZoomStateChange?: (isZoomed: boolean) => void;
 }
 
 interface LaneRowData {
   agent: AgentProgress;
-  events: PositionedEvent[];
+  events: SpreadPositionedEvent<LaneEvent>[];
   tokensTotal: number;
+}
+
+interface DragState {
+  pointerId: number;
+  startX: number;
+  trackWidth: number;
+  startViewport: TimeViewport;
+  moved: boolean;
 }
 
 const KIND_LABELS: Record<NonNullable<LaneEvent["kind"]>, string> = {
@@ -34,6 +53,9 @@ const KIND_LABELS: Record<NonNullable<LaneEvent["kind"]>, string> = {
   handoff: "交接",
   error: "异常",
 };
+
+const DEFAULT_TRACK_WIDTH_PX = 520;
+const DRAG_THRESHOLD_PX = 3;
 
 function DefaultAgentAvatar({ agent }: { agent: AgentProgress }) {
   const accent = agentAccentVar(agent.kind);
@@ -48,119 +70,383 @@ function DefaultAgentAvatar({ agent }: { agent: AgentProgress }) {
   );
 }
 
-/** 将同一泳道上时间极近的小点轻轻拉开，避免重叠难悬停 */
-function spreadLaneDots(items: PositionedEvent[]): PositionedEvent[] {
-  if (items.length <= 1) return items;
-  const sorted = [...items].sort((a, b) => a.pct - b.pct);
-  const minGap = 4.6;
-  const result = sorted.map((it) => ({ ...it }));
-
-  for (let i = 1; i < result.length; i += 1) {
-    const prev = result[i - 1];
-    const curr = result[i];
-    if (prev && curr && curr.pct - prev.pct < minGap) {
-      curr.pct = Math.min(96, prev.pct + minGap);
-    }
-  }
-  // 如果末项贴右界，反向回推一次
-  for (let i = result.length - 2; i >= 0; i -= 1) {
-    const curr = result[i];
-    const next = result[i + 1];
-    if (curr && next && next.pct - curr.pct < minGap) {
-      curr.pct = Math.max(4, next.pct - minGap);
-    }
-  }
-  return result;
-}
-
 export function LaneView({
   events,
   agents,
   onOpenEvent,
   renderAgentIcon,
   className,
+  resetKey,
+  fitRequestKey,
+  showFitButton = true,
+  onZoomStateChange,
 }: LaneViewProps) {
   const [activeEventId, setActiveEventId] = React.useState<string | null>(null);
+  const [customViewport, setCustomViewport] =
+    React.useState<TimeViewport | null>(null);
+  const [trackWidthPx, setTrackWidthPx] = React.useState<number>(
+    DEFAULT_TRACK_WIDTH_PX,
+  );
+  const [isDragging, setIsDragging] = React.useState(false);
 
-  const { rows, ticks, totalTokens } = React.useMemo(() => {
-    const parsedTimes = events
-      .map((ev) => new Date(ev.at).getTime())
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const axisRef = React.useRef<HTMLDivElement | null>(null);
+  const bodyRef = React.useRef<HTMLDivElement | null>(null);
+  const dragRef = React.useRef<DragState | null>(null);
+
+  // 解析所有事件时间戳与边界
+  const { parsedEvents, timelineBounds, fitViewport } = React.useMemo(() => {
+    const parsed = events.map((ev) => ({
+      event: ev,
+      timeMs: new Date(ev.at).getTime(),
+    }));
+    const validTimes = parsed
+      .map((p) => p.timeMs)
       .filter((t) => Number.isFinite(t));
+    const bounds = extractTimelineBounds(validTimes);
+    const fit = bounds ? computeFitViewport(bounds) : null;
+    return { parsedEvents: parsed, timelineBounds: bounds, fitViewport: fit };
+  }, [events]);
 
-    const minT = parsedTimes.length > 0 ? Math.min(...parsedTimes) : 0;
-    const maxT = parsedTimes.length > 0 ? Math.max(...parsedTimes) : 0;
-    const span = maxT - minT;
+  const effectiveViewport = customViewport ?? fitViewport;
+  const isZoomed = customViewport !== null;
+  const hasTimeline = timelineBounds !== null && effectiveViewport !== null;
 
-    const toPct = (iso: string): { pct: number; timeMs: number } => {
-      const t = new Date(iso).getTime();
-      if (!Number.isFinite(t) || span <= 0) {
-        return { pct: 50, timeMs: Number.isFinite(t) ? t : 0 };
-      }
-      return { pct: 6 + ((t - minT) / span) * 88, timeMs: t };
-    };
+  // 同步最新数据到 ref，供原生 wheel/gesture 监听安全读取，无需频繁解绑重绑
+  const boundsRef = React.useRef<TimelineBounds | null>(timelineBounds);
+  const fitViewportRef = React.useRef<TimeViewport | null>(fitViewport);
+  const viewportRef = React.useRef<TimeViewport | null>(effectiveViewport);
+  boundsRef.current = timelineBounds;
+  fitViewportRef.current = fitViewport;
+  viewportRef.current = effectiveViewport;
 
-    const tickList: Array<{ pct: number; label: string }> = [];
-    if (parsedTimes.length > 0) {
-      if (span <= 0) {
-        tickList.push({
-          pct: 50,
-          label: formatClock(new Date(minT).toISOString()),
-        });
-      } else {
-        const steps = 3;
-        for (let i = 0; i <= steps; i += 1) {
-          const ratio = i / steps;
-          const t = minT + span * ratio;
-          tickList.push({
-            pct: 6 + ratio * 88,
-            label: formatClock(new Date(t).toISOString()),
+  // 切换任务时重置缩放
+  const prevResetKeyRef = React.useRef(resetKey);
+  React.useEffect(() => {
+    if (prevResetKeyRef.current !== resetKey) {
+      prevResetKeyRef.current = resetKey;
+      setCustomViewport(null);
+      setActiveEventId(null);
+    }
+  }, [resetKey]);
+
+  // 当时间记录被清空时退出自定义视野
+  React.useEffect(() => {
+    if (!timelineBounds) {
+      setCustomViewport(null);
+    }
+  }, [timelineBounds]);
+
+  // 响应父级「适应全部」按钮点击
+  const prevFitRequestRef = React.useRef(fitRequestKey);
+  React.useEffect(() => {
+    if (
+      fitRequestKey !== undefined &&
+      prevFitRequestRef.current !== fitRequestKey
+    ) {
+      prevFitRequestRef.current = fitRequestKey;
+      setCustomViewport(null);
+    }
+  }, [fitRequestKey]);
+
+  // 通知父级当前是否处于自定义缩放/平移态
+  React.useEffect(() => {
+    onZoomStateChange?.(isZoomed);
+  }, [isZoomed, onZoomStateChange]);
+
+  const handleFitAll = React.useCallback(() => {
+    setCustomViewport(null);
+  }, []);
+
+  const getTimeRegionHit = React.useCallback(
+    (clientX: number, clientY: number): { ratio: number; width: number } | null => {
+      const axisEl = axisRef.current;
+      const bodyEl = bodyRef.current;
+      if (!axisEl || !bodyEl) return null;
+      const axisRect = axisEl.getBoundingClientRect();
+      const bodyRect = bodyEl.getBoundingClientRect();
+      if (axisRect.width <= 0) return null;
+      const inX = clientX >= axisRect.left && clientX <= axisRect.right;
+      const inY = clientY >= axisRect.top && clientY <= bodyRect.bottom;
+      if (!inX || !inY) return null;
+      const ratio = Math.max(
+        0,
+        Math.min(1, (clientX - axisRect.left) / axisRect.width),
+      );
+      return { ratio, width: axisRect.width };
+    },
+    [],
+  );
+
+  // 汇总泳道行、刻度与可见点位置
+  const { rows, ticks, gridTicks, totalTokens, showDateInTooltip } =
+    React.useMemo(() => {
+      const agentList: AgentProgress[] = [...agents];
+      const knownIds = new Set(agentList.map((a) => a.memberId));
+      for (const { event } of parsedEvents) {
+        if (!knownIds.has(event.actor)) {
+          knownIds.add(event.actor);
+          agentList.push({
+            memberId: event.actor,
+            name: displayNameForId(event.actor),
+            kind: "other",
+            status: "idle",
           });
         }
       }
-    }
 
-    // 保留 agents 顺序，同时兜底 events 中出现但不在 agents 里的 actor
-    const agentList: AgentProgress[] = [...agents];
-    const knownIds = new Set(agentList.map((a) => a.memberId));
-    for (const ev of events) {
-      if (!knownIds.has(ev.actor)) {
-        knownIds.add(ev.actor);
-        agentList.push({
-          memberId: ev.actor,
-          name: displayNameForId(ev.actor),
-          kind: "other",
-          status: "idle",
+      const startMs = effectiveViewport?.startMs ?? 0;
+      const spanMs = effectiveViewport
+        ? effectiveViewport.endMs - effectiveViewport.startMs
+        : 0;
+
+      const allByActor = new Map<string, RawPositionedEvent<LaneEvent>[]>();
+      for (const { event, timeMs } of parsedEvents) {
+        const rawPct =
+          Number.isFinite(timeMs) && spanMs > 0
+            ? ((timeMs - startMs) / spanMs) * 100
+            : 50;
+        const list = allByActor.get(event.actor) ?? [];
+        list.push({
+          item: event,
+          timeMs: Number.isFinite(timeMs) ? timeMs : 0,
+          rawPct,
         });
+        allByActor.set(event.actor, list);
+      }
+
+      let grandTotal = 0;
+      const laneRows: LaneRowData[] = agentList.map((agent) => {
+        const raw = allByActor.get(agent.memberId) ?? [];
+        const positioned = spreadVisibleDots(raw, trackWidthPx);
+        const eventTokenSum = raw.reduce(
+          (acc, it) =>
+            acc + (typeof it.item.tokens === "number" ? it.item.tokens : 0),
+          0,
+        );
+        const tokensTotal =
+          agent.tokensUsed !== undefined ? agent.tokensUsed : eventTokenSum;
+        grandTotal += tokensTotal;
+        return { agent, events: positioned, tokensTotal };
+      });
+
+      const allTicks = effectiveViewport
+        ? generateTimelineTicks(effectiveViewport, trackWidthPx)
+        : [];
+      const visibleGridTicks = allTicks.filter(
+        (t) => t.pct >= 0 && t.pct <= 100,
+      );
+
+      const multiDay =
+        (timelineBounds !== null &&
+          !isSameLocalDay(timelineBounds.minMs, timelineBounds.maxMs)) ||
+        (effectiveViewport !== null &&
+          !isSameLocalDay(effectiveViewport.startMs, effectiveViewport.endMs));
+
+      return {
+        rows: laneRows,
+        ticks: allTicks,
+        gridTicks: visibleGridTicks,
+        totalTokens: grandTotal,
+        showDateInTooltip: multiDay,
+      };
+    }, [agents, parsedEvents, effectiveViewport, timelineBounds, trackWidthPx]);
+
+  const hasRows = rows.length > 0;
+
+  // 监测时间轴实际像素宽度，确保刻度与点距自适应不重叠
+  React.useEffect(() => {
+    if (!hasRows) return;
+    const axisEl = axisRef.current;
+    if (!axisEl) return;
+
+    const updateWidth = () => {
+      const next = Math.round(axisEl.getBoundingClientRect().width);
+      if (next > 0) {
+        setTrackWidthPx((prev) => (prev === next ? prev : next));
+      }
+    };
+    updateWidth();
+
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(axisEl);
+    return () => observer.disconnect();
+  }, [hasRows]);
+
+  // 原生非 passive 滚轮与 macOS 捏合手势监听：仅在时间区域内阻止页面缩放与滚动
+  React.useEffect(() => {
+    if (!hasRows) return;
+    const rootEl = rootRef.current;
+    if (!rootEl) return;
+
+    const onWheel = (e: WheelEvent) => {
+      const bounds = boundsRef.current;
+      if (!bounds) return;
+
+      const hit = getTimeRegionHit(e.clientX, e.clientY);
+      if (!hit) return;
+
+      e.preventDefault();
+
+      const modeScale =
+        e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+      const dx = e.deltaX * modeScale;
+      const dy = e.deltaY * modeScale;
+
+      if (e.ctrlKey || e.metaKey) {
+        // 触控板双指捏合（wheel 带 ctrlKey）或 Ctrl/Cmd + 滚轮
+        if (dy === 0) return;
+        const clampedDy = Math.max(-120, Math.min(120, dy));
+        const factor = Math.exp(clampedDy * 0.0085);
+        setCustomViewport((prev) => {
+          const cur = prev ?? fitViewportRef.current;
+          if (!cur) return prev;
+          return zoomViewportAt(cur, bounds, hit.ratio, factor);
+        });
+        return;
+      }
+
+      if (e.shiftKey) {
+        // Shift + 滚轮：横向平移
+        const panPx = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
+        if (panPx === 0) return;
+        setCustomViewport((prev) => {
+          const cur = prev ?? fitViewportRef.current;
+          if (!cur) return prev;
+          return panViewportByPx(cur, bounds, panPx, hit.width);
+        });
+        return;
+      }
+
+      // 横向滚动（触控板左右滑 / 倾斜滚轮）：横向平移
+      if (Math.abs(dx) > Math.abs(dy)) {
+        setCustomViewport((prev) => {
+          const cur = prev ?? fitViewportRef.current;
+          if (!cur) return prev;
+          return panViewportByPx(cur, bounds, dx, hit.width);
+        });
+        return;
+      }
+
+      // 普通纵向滚轮：以鼠标所指时刻为中心缩放
+      if (dy !== 0) {
+        const clampedDy = Math.max(-240, Math.min(240, dy));
+        const factor = Math.exp(clampedDy * 0.0022);
+        setCustomViewport((prev) => {
+          const cur = prev ?? fitViewportRef.current;
+          if (!cur) return prev;
+          return zoomViewportAt(cur, bounds, hit.ratio, factor);
+        });
+      }
+    };
+
+    // macOS WebKit 触控板双指捏合会同时派发 gesturestart/gesturechange，需在时间区域内阻止页面缩放
+    const onGesture = (e: Event) => {
+      if (!boundsRef.current) return;
+      const gesture = e as Event & { clientX?: number; clientY?: number };
+      if (
+        typeof gesture.clientX === "number" &&
+        typeof gesture.clientY === "number"
+      ) {
+        if (!getTimeRegionHit(gesture.clientX, gesture.clientY)) return;
+        e.preventDefault();
+        return;
+      }
+      const target = e.target;
+      if (
+        target instanceof Element &&
+        target.closest('[data-time-region="true"]')
+      ) {
+        e.preventDefault();
+      }
+    };
+
+    rootEl.addEventListener("wheel", onWheel, { passive: false });
+    rootEl.addEventListener("gesturestart", onGesture, { passive: false });
+    rootEl.addEventListener("gesturechange", onGesture, { passive: false });
+    return () => {
+      rootEl.removeEventListener("wheel", onWheel);
+      rootEl.removeEventListener("gesturestart", onGesture);
+      rootEl.removeEventListener("gesturechange", onGesture);
+    };
+  }, [hasRows, getTimeRegionHit]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    if (!boundsRef.current) return;
+    if (
+      e.target instanceof Element &&
+      e.target.closest(".constella-ov__lane-dot-btn")
+    ) {
+      return;
+    }
+    const hit = getTimeRegionHit(e.clientX, e.clientY);
+    const startViewport = viewportRef.current;
+    if (!hit || !startViewport) return;
+
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      trackWidth: hit.width,
+      startViewport,
+      moved: false,
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const deltaX = e.clientX - drag.startX;
+
+    if (!drag.moved) {
+      if (Math.abs(deltaX) < DRAG_THRESHOLD_PX) return;
+      drag.moved = true;
+      setIsDragging(true);
+      setActiveEventId(null);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // 忽略不支持指针捕获的环境
       }
     }
 
-    const eventsByActor = new Map<string, PositionedEvent[]>();
-    for (const ev of events) {
-      const { pct, timeMs } = toPct(ev.at);
-      const list = eventsByActor.get(ev.actor) ?? [];
-      list.push({ event: ev, pct, timeMs });
-      eventsByActor.set(ev.actor, list);
+    const bounds = boundsRef.current;
+    if (!bounds) return;
+    setCustomViewport(
+      panViewportByPx(drag.startViewport, bounds, -deltaX, drag.trackWidth),
+    );
+  };
+
+  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    if (drag.moved) {
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // 忽略释放失败
+      }
+      setIsDragging(false);
     }
+    dragRef.current = null;
+  };
 
-    let grandTotal = 0;
-    const laneRows: LaneRowData[] = agentList.map((agent) => {
-      const raw = eventsByActor.get(agent.memberId) ?? [];
-      const positioned = spreadLaneDots(raw);
-      const eventTokenSum = raw.reduce(
-        (acc, it) =>
-          acc + (typeof it.event.tokens === "number" ? it.event.tokens : 0),
-        0,
-      );
-      const tokensTotal =
-        agent.tokensUsed !== undefined ? agent.tokensUsed : eventTokenSum;
-      grandTotal += tokensTotal;
-      return { agent, events: positioned, tokensTotal };
-    });
+  const handleDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!boundsRef.current) return;
+    if (
+      e.target instanceof Element &&
+      e.target.closest(".constella-ov__lane-dot-btn")
+    ) {
+      return;
+    }
+    if (!getTimeRegionHit(e.clientX, e.clientY)) return;
+    handleFitAll();
+  };
 
-    return { rows: laneRows, ticks: tickList, totalTokens: grandTotal };
-  }, [events, agents]);
-
-  if (rows.length === 0) {
+  if (!hasRows) {
     return (
       <div
         className={["constella-ov__empty", className ?? ""]
@@ -177,19 +463,64 @@ export function LaneView({
 
   return (
     <div
+      ref={rootRef}
       className={["constella-ov__lane-root", className ?? ""]
         .filter(Boolean)
         .join(" ")}
       data-slot="lane-view"
+      data-dragging={isDragging ? "true" : "false"}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={finishDrag}
+      onPointerCancel={finishDrag}
+      onLostPointerCapture={finishDrag}
+      onDoubleClick={handleDoubleClick}
     >
+      {/* 独立挂载 LaneView 时在右上角提供「适应全部」按钮 */}
+      {showFitButton ? (
+        <div className="constella-ov__lane-toolbar">
+          <button
+            type="button"
+            className="constella-ov__fit-btn"
+            data-zoomed={isZoomed ? "true" : "false"}
+            disabled={!hasTimeline}
+            title="适应全部记录（也可双击时间区域空白处）"
+            onClick={handleFitAll}
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 16 16"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M2.5 5.5V3.5C2.5 2.95 2.95 2.5 3.5 2.5H5.5M10.5 2.5H12.5C13.05 2.5 13.5 2.95 13.5 3.5V5.5M13.5 10.5V12.5C13.5 13.05 13.05 13.5 12.5 13.5H10.5M5.5 13.5H3.5C2.95 13.5 2.5 13.05 2.5 12.5V10.5"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span>适应全部</span>
+          </button>
+        </div>
+      ) : null}
+
       {/* 顶部时间刻度 */}
       <div className="constella-ov__lane-axis-row" aria-hidden="true">
         <div className="constella-ov__lane-col-head">成员</div>
-        <div className="constella-ov__lane-axis">
-          {ticks.map((tick, idx) => (
+        <div
+          ref={axisRef}
+          className="constella-ov__lane-axis"
+          data-time-region="true"
+          data-interactive={hasTimeline ? "true" : "false"}
+        >
+          {ticks.map((tick) => (
             <span
-              key={`${tick.label}-${idx}`}
+              key={tick.timeMs}
               className="constella-ov__lane-tick"
+              data-day-boundary={tick.isDayBoundary ? "true" : "false"}
               style={{ left: `${tick.pct}%` }}
             >
               {tick.label}
@@ -202,7 +533,7 @@ export function LaneView({
       </div>
 
       {/* 各 Agent 泳道 */}
-      <div className="constella-ov__lane-body">
+      <div ref={bodyRef} className="constella-ov__lane-body">
         {rows.map((row, rowIndex) => {
           const agentName = displayNameForId(
             row.agent.memberId,
@@ -210,10 +541,16 @@ export function LaneView({
           );
           const accent = agentAccentVar(row.agent.kind);
           const isFirstRow = rowIndex === 0;
+          const rowHasActive =
+            !isDragging &&
+            activeEventId !== null &&
+            row.events.some((it) => it.item.id === activeEventId);
+
           return (
             <div
               key={row.agent.memberId}
               className="constella-ov__lane-row"
+              data-has-active={rowHasActive ? "true" : "false"}
               style={{ "--lane-accent": accent } as React.CSSProperties}
             >
               <div className="constella-ov__lane-agent">
@@ -234,26 +571,35 @@ export function LaneView({
                 </span>
               </div>
 
-              <div className="constella-ov__lane-track">
+              <div
+                className="constella-ov__lane-track"
+                data-time-region="true"
+                data-interactive={hasTimeline ? "true" : "false"}
+              >
                 {/* 纵向参考刻度线 */}
-                {ticks.map((tick, idx) => (
+                {gridTicks.map((tick) => (
                   <span
-                    key={`g-${idx}`}
+                    key={tick.timeMs}
                     className="constella-ov__lane-gridline"
+                    data-day-boundary={tick.isDayBoundary ? "true" : "false"}
                     style={{ left: `${tick.pct}%` }}
                     aria-hidden="true"
                   />
                 ))}
                 <span className="constella-ov__lane-rail" aria-hidden="true" />
 
-                {row.events.map(({ event, pct }) => {
+                {row.events.map(({ item: event, pct }) => {
                   const kind = event.kind ?? "work";
-                  const isActive = activeEventId === event.id;
+                  const isActive = !isDragging && activeEventId === event.id;
                   const align =
                     pct < 22 ? "left" : pct > 78 ? "right" : "center";
                   const placement = isFirstRow ? "bottom" : "top";
                   const hasTokens =
                     typeof event.tokens === "number" && event.tokens > 0;
+                  const eventTimeText = formatEventTime(
+                    event.at,
+                    showDateInTooltip,
+                  );
 
                   return (
                     <div
@@ -266,12 +612,14 @@ export function LaneView({
                         type="button"
                         className="constella-ov__lane-dot-btn"
                         data-kind={kind}
-                        aria-label={`${agentName} ${formatClock(event.at)}：${event.oneLine}${
+                        aria-label={`${agentName} ${eventTimeText}：${event.oneLine}${
                           hasTokens
                             ? `（${formatTokens(event.tokens)} tokens）`
                             : ""
                         }`}
-                        onMouseEnter={() => setActiveEventId(event.id)}
+                        onMouseEnter={() => {
+                          if (!isDragging) setActiveEventId(event.id);
+                        }}
                         onMouseLeave={() =>
                           setActiveEventId((cur) =>
                             cur === event.id ? null : cur,
@@ -302,7 +650,7 @@ export function LaneView({
                           {event.oneLine}
                         </div>
                         <div className="constella-ov__lane-tip-meta">
-                          <span>{formatClock(event.at)}</span>
+                          <span>{eventTimeText}</span>
                           <span
                             className="constella-ov__lane-tip-kind"
                             data-kind={kind}

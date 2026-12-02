@@ -18,6 +18,25 @@ export {
   formatTokens,
   type AgentKind,
 } from "./helpers";
+export {
+  MAX_TIMELINE_SPAN_MS,
+  MIN_TIMELINE_SPAN_MS,
+  SINGLE_EVENT_SPAN_MS,
+  clampViewport,
+  computeFitViewport,
+  extractTimelineBounds,
+  formatEventTime,
+  generateTimelineTicks,
+  isSameLocalDay,
+  panViewportByPx,
+  spreadVisibleDots,
+  zoomViewportAt,
+  type RawPositionedEvent,
+  type SpreadPositionedEvent,
+  type TimeViewport,
+  type TimelineBounds,
+  type TimelineTick,
+} from "./timeline";
 export { sampleOverviewAgents, sampleOverviewTask } from "./sample-data";
 export type {
   AgentProgress,

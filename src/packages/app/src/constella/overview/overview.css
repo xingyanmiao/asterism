@@ -355,6 +355,45 @@
   flex-shrink: 0;
 }
 
+.constella-ov__fit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 31px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ov-line);
+  background: var(--ov-card);
+  color: var(--ov-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.constella-ov__fit-btn:hover:not(:disabled) {
+  background: var(--ov-hover);
+  border-color: var(--ov-line-strong);
+  color: var(--ov-ink);
+}
+
+.constella-ov__fit-btn[data-zoomed="true"]:not(:disabled) {
+  background: var(--ov-brand-soft);
+  border-color: color-mix(in srgb, var(--ov-brand) 32%, transparent);
+  color: var(--ov-brand);
+}
+
+.constella-ov__fit-btn[data-zoomed="true"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ov-brand) 20%, transparent);
+  border-color: color-mix(in srgb, var(--ov-brand) 44%, transparent);
+  color: var(--ov-brand-strong);
+}
+
+.constella-ov__fit-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .constella-ov__seg {
   display: inline-flex;
   padding: 2px;
@@ -674,6 +713,25 @@
   scrollbar-color: color-mix(in srgb, var(--ov-muted) 32%, transparent) transparent;
 }
 
+.constella-ov__lane-root[data-dragging="true"] {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grabbing;
+}
+
+.constella-ov__lane-root[data-dragging="true"] * {
+  cursor: grabbing !important;
+}
+
+.constella-ov__lane-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 1040px;
+  width: 100%;
+  margin: 0 auto 10px;
+}
+
 .constella-ov__lane-axis-row,
 .constella-ov__lane-row {
   display: grid;
@@ -686,7 +744,7 @@
 }
 
 .constella-ov__lane-axis-row {
-  padding: 0 14px 8px;
+  padding: 0 15px 8px;
   border-bottom: 1px solid var(--ov-line);
   margin-bottom: 8px;
 }
@@ -704,17 +762,45 @@
 
 .constella-ov__lane-axis {
   position: relative;
-  height: 18px;
+  height: 20px;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 10px,
+    #000 calc(100% - 10px),
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 10px,
+    #000 calc(100% - 10px),
+    transparent 100%
+  );
+}
+
+.constella-ov__lane-axis[data-interactive="true"] {
+  cursor: grab;
 }
 
 .constella-ov__lane-tick {
   position: absolute;
-  top: 0;
+  top: 1px;
   transform: translateX(-50%);
   font-size: 11px;
   font-family: var(--ov-mono);
   color: var(--ov-muted);
   white-space: nowrap;
+  pointer-events: none;
+}
+
+.constella-ov__lane-tick[data-day-boundary="true"] {
+  font-family: var(--ov-font);
+  font-weight: 600;
+  color: var(--ov-brand);
 }
 
 .constella-ov__lane-body {
@@ -733,6 +819,11 @@
   background: var(--ov-card);
   border: 1px solid var(--ov-line);
   box-shadow: var(--ov-shadow-card);
+}
+
+.constella-ov__lane-row[data-has-active="true"] {
+  position: relative;
+  z-index: 20;
 }
 
 .constella-ov__lane-agent {
@@ -793,6 +884,13 @@
   height: 36px;
   display: flex;
   align-items: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.constella-ov__lane-track[data-interactive="true"] {
+  cursor: grab;
+  touch-action: pan-y;
 }
 
 .constella-ov__lane-gridline {
@@ -805,10 +903,15 @@
   pointer-events: none;
 }
 
+.constella-ov__lane-gridline[data-day-boundary="true"] {
+  background: color-mix(in srgb, var(--ov-brand) 38%, var(--ov-line-strong));
+  opacity: 0.9;
+}
+
 .constella-ov__lane-rail {
   position: absolute;
-  left: 2%;
-  right: 2%;
+  left: 0;
+  right: 0;
   top: 50%;
   height: 1.5px;
   border-radius: 999px;
@@ -837,6 +940,7 @@
   background: transparent;
   display: grid;
   place-items: center;
+  cursor: pointer;
 }
 
 .constella-ov__lane-dot {
@@ -1078,6 +1182,9 @@
   .constella-ring__arc,
   .constella-ring__mask-arc,
   .constella-ring__tip-group,
+  .constella-ov__fit-btn,
+  .constella-ov__seg-btn,
+  .constella-ov__close-btn,
   .constella-ov__stage-card,
   .constella-ov__bus-edge,
   .constella-ov__bus-anchor,
