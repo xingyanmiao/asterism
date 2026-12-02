@@ -195,6 +195,7 @@ export function ChatLayout({
           {activeGroupId ? (
             <>
               <MessageList
+                compactHandoffs
                 messages={messages}
                 members={members}
                 searchQuery={searchQuery}
@@ -253,7 +254,7 @@ export function ChatLayout({
               aria-label="总览"
             >
               <header>
-                <strong>总览 · 派活演练</strong>
+                <strong>任务总览</strong>
                 <button
                   type="button"
                   onClick={() => setOverviewGroup(undefined)}

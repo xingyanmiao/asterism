@@ -1,8 +1,9 @@
-use super::{CANCELLED, FAILED, OUTPUT_LIMIT, RUNTIME, TIMED_OUT};
+use super::OUTPUT_LIMIT;
 use std::{
     io::Read,
     os::unix::process::CommandExt,
     process::{Child, Command, ExitStatus, Stdio},
+    sync::Mutex,
     thread,
     time::{Duration, Instant},
 };
@@ -12,7 +13,6 @@ pub(in crate::constella_chat::dispatch::live) struct Run {
     pub(super) busy: bool,
     pub(super) cancelled: bool,
     pub(super) pid: Option<u32>,
-    pub(super) completion: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 impl Run {
@@ -22,7 +22,6 @@ impl Run {
             busy: false,
             cancelled: false,
             pid: None,
-            completion: None,
         }
     }
 
@@ -74,30 +73,41 @@ fn exited(pid: u32) -> std::io::Result<bool> {
     }
 }
 
-pub(super) fn wait(child: &mut Child, timeout: Duration) -> Result<ExitStatus, &'static str> {
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Interrupted {
+    Cancelled,
+    TimedOut,
+    Failed,
+}
+
+pub(super) fn wait(
+    child: &mut Child,
+    timeout: Duration,
+    run: &Mutex<Run>,
+) -> Result<ExitStatus, Interrupted> {
     let started = Instant::now();
     let outcome = loop {
         {
-            let mut runtime = RUNTIME.lock().unwrap();
-            let status = if runtime.run.cancelled {
-                Some(Err(CANCELLED))
+            let mut run = run.lock().unwrap();
+            let status = if run.cancelled {
+                Some(Err(Interrupted::Cancelled))
             } else {
                 match exited(child.id()) {
                     Ok(true) => Some(Ok(())),
                     Ok(false) if started.elapsed() < timeout => None,
-                    Ok(false) => Some(Err(TIMED_OUT)),
-                    Err(_) => Some(Err(FAILED)),
+                    Ok(false) => Some(Err(Interrupted::TimedOut)),
+                    Err(_) => Some(Err(Interrupted::Failed)),
                 }
             };
             if let Some(outcome) = status {
                 kill_group(child.id());
-                runtime.run.pid = None;
+                run.pid = None;
                 break outcome;
             }
         }
         thread::sleep(Duration::from_millis(25));
     };
-    let status = child.wait().map_err(|_| FAILED);
+    let status = child.wait().map_err(|_| Interrupted::Failed);
     outcome.and(status)
 }
 
@@ -117,6 +127,7 @@ mod tests {
 
     #[test]
     fn manages_normal_exit_timeout_of_the_whole_group_and_cancellation() {
+        let run = Mutex::new(Run::new());
         let mut child =
             spawn(Command::new("/bin/sh").args(["-c", "/bin/sleep 60 & echo ready; wait"]))
                 .unwrap();
@@ -136,7 +147,10 @@ mod tests {
             "ready\n"
         );
         let pid = child.id();
-        assert_eq!(wait(&mut child, Duration::from_millis(50)), Err(TIMED_OUT));
+        assert_eq!(
+            wait(&mut child, Duration::from_millis(50), &run),
+            Err(Interrupted::TimedOut)
+        );
         assert!(child.try_wait().unwrap().is_some());
         // The sleeping descendant inherited stdout. EOF confirms it was killed too.
         let eof = done.recv_timeout(Duration::from_secs(2));
@@ -147,16 +161,19 @@ mod tests {
 
         let mut sleeper = spawn(Command::new("/bin/sleep").arg("60")).unwrap();
         {
-            let mut runtime = RUNTIME.lock().unwrap();
-            runtime.run.pid = Some(sleeper.id());
-            runtime.run.cancel();
+            let mut run = run.lock().unwrap();
+            run.pid = Some(sleeper.id());
+            run.cancel();
         }
-        assert_eq!(wait(&mut sleeper, Duration::from_secs(2)), Err(CANCELLED));
-        RUNTIME.lock().unwrap().run.cancelled = false;
+        assert_eq!(
+            wait(&mut sleeper, Duration::from_secs(2), &run),
+            Err(Interrupted::Cancelled)
+        );
+        run.lock().unwrap().cancelled = false;
         assert!(sleeper.try_wait().unwrap().is_some());
 
         let mut immediate = spawn(&mut Command::new("/usr/bin/true")).unwrap();
-        assert!(wait(&mut immediate, Duration::from_secs(2))
+        assert!(wait(&mut immediate, Duration::from_secs(2), &run)
             .unwrap()
             .success());
     }

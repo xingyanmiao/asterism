@@ -4,53 +4,78 @@ use std::sync::Mutex;
 #[cfg(target_os = "macos")]
 mod claude;
 #[cfg(target_os = "macos")]
-pub(super) use claude::{busy, launch, Job};
+mod codex;
+#[cfg(target_os = "macos")]
+mod handoff;
+#[cfg(target_os = "macos")]
+mod process;
+#[cfg(target_os = "macos")]
+mod worker;
+#[cfg(target_os = "macos")]
+use super::rules::Task;
+#[cfg(all(target_os = "macos", test))]
+use worker::percent;
+#[cfg(target_os = "macos")]
+pub(super) use worker::{busy, launch, Job};
+#[cfg(target_os = "macos")]
+use worker::{history, minimal_environment};
+
+#[cfg(target_os = "macos")]
+const OUTPUT_LIMIT: u64 = 1024 * 1024;
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Activity {
+    pub(super) agent: String,
     pub(super) group: String,
     pub(super) task_title: String,
     pub(super) status: &'static str,
     pub(super) step: &'static str,
     pub(super) steps_done: u8,
+    pub(super) steps_total: u8,
     pub(super) percent: u8,
     pub(super) error: Option<String>,
 }
 
 struct Runtime {
-    activity: Option<Activity>,
-    circuit: Option<&'static str>,
-    #[cfg(target_os = "macos")]
-    run: claude::Run,
+    activities: std::collections::BTreeMap<String, (chrono::DateTime<chrono::Utc>, Activity)>,
+    circuit: std::collections::BTreeMap<String, String>,
 }
 
 static RUNTIME: Mutex<Runtime> = Mutex::new(Runtime {
-    activity: None,
-    circuit: None,
-    #[cfg(target_os = "macos")]
-    run: claude::Run::new(),
+    activities: std::collections::BTreeMap::new(),
+    circuit: std::collections::BTreeMap::new(),
 });
 
-pub(super) fn view() -> (Option<Activity>, Option<&'static str>) {
+#[cfg(target_os = "macos")]
+static RUN: Mutex<process::Run> = Mutex::new(process::Run::new());
+
+pub(super) fn view() -> (Vec<Activity>, Option<String>) {
     let runtime = RUNTIME.lock().unwrap();
-    (runtime.activity.clone(), runtime.circuit)
+    (
+        runtime
+            .activities
+            .values()
+            .map(|(_, activity)| activity.clone())
+            .collect(),
+        runtime.circuit.values().next().cloned(),
+    )
 }
 
-pub(super) fn clear_circuit() {
-    RUNTIME.lock().unwrap().circuit = None;
+pub(super) fn clear_circuit(agent: &str) {
+    RUNTIME.lock().unwrap().circuit.remove(agent);
 }
 
 pub(super) fn cancel() {
     #[cfg(target_os = "macos")]
-    RUNTIME.lock().unwrap().run.cancel();
+    RUN.lock().unwrap().cancel();
 }
 
 pub(in crate::constella_chat) fn shutdown() {
     #[cfg(target_os = "macos")]
     {
-        let mut runtime = RUNTIME.lock().unwrap();
-        runtime.run.closing = true;
-        runtime.run.cancel();
+        let mut run = RUN.lock().unwrap();
+        run.closing = true;
+        run.cancel();
     }
 }

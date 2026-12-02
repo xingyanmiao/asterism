@@ -9,7 +9,7 @@ use tauri::{Manager, WebviewWindow};
 mod groups;
 mod send;
 #[cfg(target_os = "macos")]
-pub(super) use send::send_claude_reply;
+pub(super) use send::send_agent_message;
 
 const HUMAN: &str = "xingyan";
 const GROUP_ERROR: &str = "只能操作星汇创建的群。";

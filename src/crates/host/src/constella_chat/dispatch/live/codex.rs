@@ -1,0 +1,344 @@
+use super::{history, minimal_environment, Job, Task};
+use crate::constella_chat::projects::Projects;
+use serde::Deserialize;
+use std::{
+    fs,
+    io::{BufReader, Read},
+    os::unix::fs::PermissionsExt,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+// Pin the workspace policy for this invocation even when user defaults differ.
+const WORKSPACE_POLICY: &str = "sandbox_workspace_write={network_access=false,writable_roots=[],exclude_tmpdir_env_var=true,exclude_slash_tmp=true}";
+
+pub(super) const FAILED: &str = "Codex 未返回可用的交付。";
+
+fn executable(home: &Path, discovered: &Path) -> Option<PathBuf> {
+    let path = discovered.canonicalize().ok()?;
+    let official_bundle = [
+        PathBuf::from("/Applications"),
+        home.canonicalize().ok()?.join("Applications"),
+    ]
+    .iter()
+    .any(|root| {
+        ["ChatGPT.app", "Codex.app"].iter().any(|name| {
+            let resources = root.join(name).join("Contents/Resources");
+            path == resources.join("codex-cli/bin/codex")
+                || (*name == "Codex.app" && path == resources.join("codex"))
+        })
+    });
+    let homebrew = [
+        "/opt/homebrew/Cellar/codex",
+        "/usr/local/Cellar/codex",
+        "/opt/homebrew/Caskroom/codex",
+        "/usr/local/Caskroom/codex",
+    ]
+    .iter()
+    .any(|root| path.starts_with(root));
+    let npm = [
+        "/opt/homebrew/lib/node_modules/@openai/codex",
+        "/usr/local/lib/node_modules/@openai/codex",
+    ]
+    .iter()
+    .any(|root| path.starts_with(root));
+    let metadata = path.metadata().ok()?;
+    ((official_bundle || homebrew || npm)
+        && metadata.is_file()
+        && metadata.permissions().mode() & 0o111 != 0)
+        .then_some(path)
+}
+
+fn cli(
+    binary: &Path,
+    home: &Path,
+    files: &Path,
+    model: Option<&str>,
+    effort: Option<&str>,
+) -> Command {
+    let mut command = Command::new(binary);
+    command.arg("exec").arg("-C").arg(files).args([
+        "-s",
+        "workspace-write",
+        "--skip-git-repo-check",
+        "--ephemeral",
+        "--json",
+        "-c",
+        WORKSPACE_POLICY,
+    ]);
+    if let Some(model) = model {
+        command.args(["-m", model]);
+    }
+    if let Some(effort) = effort {
+        command
+            .arg("-c")
+            .arg(format!("model_reasoning_effort={effort}"));
+    }
+    command.arg("-").current_dir(files);
+    minimal_environment(&mut command, home);
+    command
+}
+
+pub(super) fn command(
+    home: &Path,
+    job: &Job,
+    model: Option<&str>,
+    effort: Option<&str>,
+) -> Result<Command, String> {
+    let binary = crate::constella_agents::codex_path()
+        .and_then(|path| executable(home, &path))
+        .ok_or("未找到位于官方安装目录的 Codex CLI。")?;
+    let files = Projects::for_group(home, &job.group)
+        .and_then(|projects| Ok(projects.root()?.canonicalize()?.join("files")))
+        .map_err(|_| "无法读取本群 files 目录。")?;
+    if !fs::symlink_metadata(&files).is_ok_and(|info| info.is_dir()) {
+        return Err("本群 files 须为普通目录。".into());
+    }
+    Ok(cli(&binary, home, &files, model, effort))
+}
+
+pub(super) fn prompt(home: &Path, job: &Job) -> Result<String, String> {
+    let mut prompt = format!(
+        "你是 Codex，星汇群「{}」的成员。Claude（主管）派给你下面的任务。只在当前目录工作。\n\
+         做完以后最后一条消息只输出 JSON：{{\"done\":[完成的步骤序号],\"result\":\"给 Claude 的结果说明（≤300 字）\",\"line\":\"群里一句话，口语化，必须是真实做了的事\"}}。\n\
+         步骤序号从 1 开始，只报告确实完成的步骤。\n",
+        job.name,
+    );
+    prompt.push_str(&history(home, job, 10)?);
+    Ok(prompt)
+}
+
+#[derive(Deserialize)]
+pub(super) struct Delivery {
+    pub(super) done: Vec<u8>,
+    pub(super) result: String,
+    pub(super) line: Option<String>,
+}
+
+impl Delivery {
+    pub(super) fn parse(message: &str, task: &Task) -> Result<Self, &'static str> {
+        let mut delivery: Self = serde_json::from_str(message).map_err(|_| FAILED)?;
+        if delivery.result.trim().is_empty() || delivery.result.contains('\0') {
+            return Err(FAILED);
+        }
+        delivery.result = delivery.result.trim().chars().take(300).collect();
+        delivery
+            .done
+            .retain(|&step| step > 0 && usize::from(step) <= task.steps.len());
+        delivery.done.sort_unstable();
+        delivery.done.dedup();
+        Ok(delivery)
+    }
+}
+
+#[derive(Deserialize)]
+struct Event {
+    #[serde(rename = "type")]
+    kind: String,
+    item: Option<Item>,
+    #[serde(default)]
+    usage: Usage,
+    message: Option<String>,
+    error: Option<Error>,
+}
+
+#[derive(Deserialize)]
+struct Item {
+    #[serde(rename = "type")]
+    kind: String,
+    text: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Error {
+    message: String,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Usage {
+    input_tokens: u64,
+    output_tokens: u64,
+}
+
+#[derive(Default)]
+pub(super) struct Output {
+    pub(super) message: String,
+    pub(super) tokens: u64,
+    pub(super) command_events: u64,
+    pub(super) errors: String,
+    failed: bool,
+}
+
+impl Output {
+    pub(super) fn read(stdout: impl Read) -> Result<Self, &'static str> {
+        let mut output = Self::default();
+        let events =
+            serde_json::Deserializer::from_reader(BufReader::new(stdout)).into_iter::<Event>();
+        for event in events {
+            let event = event.map_err(|_| FAILED)?;
+            match (event.kind.as_str(), event.item) {
+                ("item.completed", Some(item)) if item.kind == "agent_message" => {
+                    output.message = item.text.unwrap_or_default();
+                }
+                (kind, Some(item))
+                    if kind.starts_with("item.") && item.kind == "command_execution" =>
+                {
+                    output.command_events = output.command_events.saturating_add(1);
+                }
+                ("turn.completed", _) => {
+                    // cached_input_tokens is a subset of input_tokens.
+                    output.tokens = output
+                        .tokens
+                        .saturating_add(event.usage.input_tokens)
+                        .saturating_add(event.usage.output_tokens);
+                }
+                ("turn.failed" | "error", _) => {
+                    output.failed |= event.kind == "turn.failed";
+                    if let Some(message) = event
+                        .message
+                        .or_else(|| event.error.map(|error| error.message))
+                    {
+                        if output.errors.len() < 8192 {
+                            output.errors.extend(message.chars().take(2048));
+                            output.errors.push('\n');
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(output)
+    }
+
+    pub(super) fn delivery(&self, task: &Task, success: bool) -> Result<Delivery, &'static str> {
+        if self.failed || !success {
+            return Err(FAILED);
+        }
+        Delivery::parse(&self.message, task)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fake_codex_receives_stdin_in_files_and_returns_a_delivery() {
+        use super::super::process::{self, Run};
+        use std::{io::Write as _, sync::Mutex, time::Duration};
+
+        let temp = tempfile::tempdir().unwrap();
+        let files = temp.path().canonicalize().unwrap().join("files");
+        fs::create_dir(&files).unwrap();
+        let binary = temp.path().join("fake-codex");
+        fs::write(&binary, br#"#!/bin/sh
+set -eu
+test "$PWD" = "$3"
+test "$1" = exec
+test "$2" = -C
+test "$4" = -s
+test "$5" = workspace-write
+IFS= read -r line
+test "$line" = "test prompt"
+printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"{\"done\":[1,2],\"result\":\"finished\"}"}}'
+printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":4,"output_tokens":5}}'
+"#).unwrap();
+        fs::set_permissions(&binary, fs::Permissions::from_mode(0o700)).unwrap();
+        let mut child = process::spawn(&mut cli(&binary, temp.path(), &files, None, None)).unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(b"test prompt\n")
+            .unwrap();
+        let stdout = process::capture(child.stdout.take().unwrap());
+        let status =
+            process::wait(&mut child, Duration::from_secs(2), &Mutex::new(Run::new())).unwrap();
+        assert!(status.success());
+        let output = Output::read(stdout.join().unwrap().as_slice()).unwrap();
+        let task = Task {
+            title: "test".into(),
+            steps: vec!["a".into(), "b".into()],
+            steps_done: 0,
+        };
+        let delivery = output.delivery(&task, status.success()).unwrap();
+        assert_eq!(delivery.done, [1, 2]);
+        assert_eq!(delivery.result, "finished");
+        assert_eq!(output.tokens, 9);
+    }
+
+    #[test]
+    fn command_uses_only_expected_arguments_and_environment() {
+        let files = Path::new("/group/files");
+        let command = cli(
+            Path::new("/fake/codex"),
+            Path::new("/fake/home"),
+            files,
+            Some("model"),
+            Some("high"),
+        );
+        assert_eq!(command.get_program(), "/fake/codex");
+        assert_eq!(command.get_current_dir(), Some(files));
+        assert_eq!(
+            command.get_args().collect::<Vec<_>>(),
+            [
+                "exec",
+                "-C",
+                "/group/files",
+                "-s",
+                "workspace-write",
+                "--skip-git-repo-check",
+                "--ephemeral",
+                "--json",
+                "-c",
+                WORKSPACE_POLICY,
+                "-m",
+                "model",
+                "-c",
+                "model_reasoning_effort=high",
+                "-",
+            ]
+        );
+        assert_eq!(command.get_envs().count(), 4);
+    }
+
+    #[test]
+    fn jsonl_keeps_last_message_sums_usage_and_discards_command_content() {
+        let output = Output::read(
+            br#"
+{"type":"item.completed","item":{"type":"agent_message","text":"first"}}
+{"type":"item.started","item":{"type":"command_execution","command":"secret"}}
+{"type":"item.completed","item":{"type":"command_execution","aggregated_output":"secret"}}
+{"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":8,"output_tokens":2}}
+{"type":"item.completed","item":{"type":"agent_message","text":"last"}}
+{"type":"turn.completed","usage":{"input_tokens":5,"output_tokens":2}}
+"#
+            .as_slice(),
+        )
+        .unwrap();
+        assert_eq!(
+            (
+                output.message.as_str(),
+                output.tokens,
+                output.command_events
+            ),
+            ("last", 19, 2)
+        );
+        assert!(output.errors.is_empty());
+        assert!(Output::read(b"{invalid jsonl}".as_slice()).is_err());
+        let task = Task {
+            title: "test".into(),
+            steps: vec!["a".into(), "b".into(), "c".into()],
+            steps_done: 0,
+        };
+        assert!(output.delivery(&task, true).is_err());
+        let delivery = Delivery::parse(
+            r#"{"done":[1,1,3,0,4],"result":"partial","line":"done"}"#,
+            &task,
+        )
+        .unwrap();
+        assert_eq!(delivery.done, [1, 3]);
+        assert_eq!(super::super::percent(delivery.done.len() as u8, 3), 67);
+    }
+}

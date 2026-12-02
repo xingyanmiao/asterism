@@ -1,11 +1,14 @@
 import { AlertCircle, Clock, MessageSquare, Search, X } from "lucide-react";
 import * as React from "react";
+import { HandoffBubble } from "./HandoffBubble";
+import { handoffLine } from "./handoff";
 import { formatClock, formatDayLabel, highlightText, sameDay } from "./format";
 import { isOwnMember, kindColorClass, memberById } from "./members";
 import type { Member, Message } from "./types";
 
 export interface MessageListProps {
   messages: readonly Message[];
+  compactHandoffs?: boolean;
   members: readonly Member[];
   /** Controlled search query for ⌘F highlight. */
   searchQuery?: string;
@@ -36,6 +39,7 @@ function isSameCluster(
 
 export function MessageList({
   messages,
+  compactHandoffs = false,
   members,
   searchQuery = "",
   onSearchQueryChange,
@@ -82,11 +86,23 @@ export function MessageList({
     [messages],
   );
 
+  const lines = React.useMemo(
+    () =>
+      new Map(
+        compactHandoffs
+          ? sorted.map((message) => [message.id, handoffLine(message, members)])
+          : [],
+      ),
+    [compactHandoffs, sorted, members],
+  );
+
   const matchCount = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return 0;
-    return sorted.filter((m) => m.body.toLowerCase().includes(q)).length;
-  }, [sorted, searchQuery]);
+    return sorted.filter((m) =>
+      (lines.get(m.id) ?? m.body).toLowerCase().includes(q),
+    ).length;
+  }, [sorted, searchQuery, lines]);
 
   return (
     <div className="constella-chat__msg-wrap" data-slot="message-list">
@@ -148,8 +164,12 @@ export function MessageList({
               const showDay = !prev || !sameDay(prev.sentAt, msg.sentAt);
               const mine = isOwnMember(members, msg.from);
               const member = memberById(members, msg.from);
-              const hasPrevInCluster = !showDay && isSameCluster(prev, msg);
-              const hasNextInCluster = isSameCluster(msg, next);
+              const hasPrevInCluster =
+                !showDay &&
+                !lines.get(prev?.id ?? "") &&
+                isSameCluster(prev, msg);
+              const hasNextInCluster =
+                !lines.get(next?.id ?? "") && isSameCluster(msg, next);
               const clusterPos: ClusterPosition =
                 hasPrevInCluster && hasNextInCluster
                   ? "middle"
@@ -159,6 +179,25 @@ export function MessageList({
                       ? "start"
                       : "single";
 
+              const line = lines.get(msg.id);
+              const day = showDay && (
+                <div className="constella-chat__day">
+                  {formatDayLabel(msg.sentAt)}
+                </div>
+              );
+              if (line) {
+                return (
+                  <React.Fragment key={msg.id}>
+                    {day}
+                    <HandoffBubble
+                      message={msg}
+                      member={member}
+                      line={line}
+                      searchQuery={searchQuery}
+                    />
+                  </React.Fragment>
+                );
+              }
               const body = msg.body;
               const parts = highlightText(body, searchQuery);
               const showSender = !mine && !hasPrevInCluster;
@@ -173,11 +212,7 @@ export function MessageList({
 
               return (
                 <React.Fragment key={msg.id}>
-                  {showDay ? (
-                    <div className="constella-chat__day">
-                      {formatDayLabel(msg.sentAt)}
-                    </div>
-                  ) : null}
+                  {day}
                   <div
                     className="constella-chat__row"
                     data-mine={mine ? "true" : "false"}

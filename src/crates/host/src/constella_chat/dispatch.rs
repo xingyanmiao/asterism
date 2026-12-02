@@ -5,7 +5,7 @@ use super::{
 use chrono::{DateTime, Duration, Local, Utc};
 use serde::Serialize;
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     path::Path,
     sync::{Mutex, OnceLock},
 };
@@ -14,7 +14,9 @@ use tauri::{Manager, WebviewWindow};
 pub(crate) mod config;
 mod live;
 mod log;
+mod rows;
 mod rules;
+use rows::rows_since;
 
 use log::{flush, log_path, read_log};
 
@@ -59,7 +61,7 @@ pub(crate) async fn constella_rehearsal(
             for event in &mut events {
                 if event.at < *started && event.outcome == Some(rules::LiveOutcome::Running) {
                     event.outcome = Some(rules::LiveOutcome::Error);
-                    event.summary = "App 已退出，本次 Claude 回复已中断。".into();
+                    event.summary = "App 已退出，本次叫醒已中断。".into();
                 }
             }
         }
@@ -215,12 +217,12 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
     );
     #[cfg(target_os = "macos")]
     {
-        round.claude_busy = live::busy();
+        round.live_busy = live::busy();
     }
     #[cfg(target_os = "macos")]
     let mut job = None;
     let mut pending: BTreeMap<String, Vec<Event>> = BTreeMap::new();
-    for (_, group, row) in messages {
+    for (at, group, row) in messages {
         let (id, to) = match deliveries.get(&(group, row.id.as_str())) {
             Some((token, recipient)) if row.from == "xingyan" => {
                 (format!("batch-{token}"), recipient.unwrap_or("all"))
@@ -234,7 +236,22 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
             sender: &row.from,
             recipient: to,
         };
+        #[cfg(target_os = "macos")]
+        if round.defer_handoff(&input) {
+            // Retain the full timestamp bucket on stores with second resolution.
+            if let Some(cursor) = next.get_mut(group) {
+                *cursor = (*cursor).min(at - Duration::nanoseconds(1));
+            }
+            continue;
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = at;
         if let Some(mut event) = round.evaluate(input) {
+            if event.parent_id.is_some() {
+                let (body, line) = split_summary(&row.body);
+                event.line = line.map(str::to_owned);
+                event.detail = Some(body.to_owned());
+            }
             if event.is_trigger() {
                 let (body, summary) = split_summary(&row.body);
                 let title = summary.unwrap_or_else(|| {
@@ -249,10 +266,11 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
             }
             #[cfg(target_os = "macos")]
             if event.should_wake(&config.settings) {
-                round.claude_busy = true;
+                round.live_busy = true;
                 job = Some(live::Job {
                     group: group.clone(),
                     name: chat.groups[group].group.name.clone(),
+                    members: chat.groups[group].group.members.clone(),
                     trigger: split_summary(&row.body).0.to_owned(),
                     sender: row.from,
                     event: event.clone(),
@@ -276,46 +294,6 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
     drop(access);
     clock.cursors = next;
     notice.map_or(Ok(()), Err)
-}
-
-fn rows_since(
-    home: &Path,
-    group: &str,
-    since: DateTime<Utc>,
-) -> Result<Vec<(DateTime<Utc>, Row)>, String> {
-    let mut before = None::<String>;
-    let mut pages = Vec::new();
-    let mut anchors = BTreeSet::new();
-    loop {
-        let mut args = vec![group, "messages", "--limit", "200"];
-        if let Some(id) = &before {
-            args.extend(["--before-id", id]);
-        }
-        let output = get(home, &args)?;
-        let mut count = 0;
-        let mut page = Vec::new();
-        for line in output.lines().filter(|line| !line.trim().is_empty()) {
-            let row: Row = serde_json::from_str(line).map_err(|_| super::READ_ERROR)?;
-            let at = DateTime::parse_from_rfc3339(&row.at)
-                .map_err(|_| super::READ_ERROR)?
-                .to_utc();
-            if count == 0 {
-                before = Some(row.id.clone());
-            }
-            count += 1;
-            if at > since {
-                page.push((at, row));
-            }
-        }
-        let empty = page.is_empty();
-        pages.push(page);
-        if empty || count < LIMIT {
-            return Ok(pages.into_iter().rev().flatten().collect());
-        }
-        if !anchors.insert(before.clone()) {
-            return Err(super::READ_ERROR.into());
-        }
-    }
 }
 
 #[cfg(test)]

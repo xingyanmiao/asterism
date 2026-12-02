@@ -22,6 +22,7 @@ export function RehearsalOverview({
   agents: readonly AgentProgress[];
   renderAgentIcon: (agent: AgentProgress, animate: boolean) => ReactNode;
 }) {
+  const [detailId, setDetailId] = useState<string>();
   const [selected, setSelected] = useState<string>();
   const [result, setResult] = useState<Overview>();
   const [error, setError] = useState<string>();
@@ -50,6 +51,14 @@ export function RehearsalOverview({
 
   const tasks = rehearsalTasks(group, result?.events ?? [], messages);
   const task = tasks.find((item) => item.id === selected) ?? tasks[0];
+  const visibleDetail = task?.events.some((event) => event.id === detailId);
+  const detailedRecord =
+    result?.events.find((event) => event.messageId === detailId) ??
+    result?.events.find((event) => `wake-${event.messageId}` === detailId);
+  const detail = visibleDetail
+    ? (messages.find((message) => message.id === detailId)?.body ??
+      detailedRecord?.detail)
+    : undefined;
   const notice = error ?? result?.notice;
   return (
     <div className="constella-chat__overview-content">
@@ -71,7 +80,22 @@ export function RehearsalOverview({
             task={task}
             agents={agents}
             renderAgentIcon={renderAgentIcon}
+            callbacks={{
+              onOpenEvent: (id) =>
+                setDetailId((current) => (current === id ? undefined : id)),
+            }}
           />
+          {detail && (
+            <section
+              className="constella-chat__overview-detail"
+              aria-label="消息详情"
+            >
+              <button type="button" onClick={() => setDetailId(undefined)}>
+                关闭详情
+              </button>
+              <p>{detail}</p>
+            </section>
+          )}
         </>
       )}
       <details

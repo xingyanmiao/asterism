@@ -1,4 +1,5 @@
 use super::*;
+use chrono::Duration;
 
 const AT: &str = "2026-12-02T23:59:00Z";
 
@@ -192,4 +193,63 @@ fn reply_to_xingyan_stays_in_the_chain_and_is_deduplicated_without_waking() {
     assert_eq!(ledger.hourly.len(), 1);
     let mut restored = serde_json::from_value(serde_json::to_value(ledger).unwrap()).unwrap();
     assert!(run(&config, &mut restored, at, at.date_naive(), &messages[1..]).is_empty());
+}
+
+#[test]
+fn registered_handoffs_keep_exact_lineage_and_count_only_agent_wakes() {
+    let at: DateTime<Utc> = AT.parse().unwrap();
+    let members = ["claude-code".into(), "codex".into()];
+    for (limit, outcome) in [
+        ("chainWakes", "本任务链已到 2 次叫醒"),
+        ("chainDepth", "超出任务链深度 2 层"),
+        ("none", ""),
+    ] {
+        let mut settings = serde_json::to_value(Config::default()).unwrap();
+        settings["agents"]["claude-code"]["live"] = true.into();
+        settings["agents"]["codex"]["live"] = true.into();
+        if limit != "none" {
+            settings[limit] = 2.into();
+        }
+        let config: Config = serde_json::from_value(settings).unwrap();
+        let mut ledger = Ledger::default();
+        let evaluate = |ledger: &mut Ledger, id, from, to| {
+            Round::new(&config, ledger, "claude-code", at, at.date_naive())
+                .evaluate(candidate(&members, id, from, to))
+        };
+        let root = evaluate(&mut ledger, "root", "xingyan", "all").unwrap();
+        assert!(root.should_wake(&config));
+        ledger.register_handoff(
+            "team",
+            &root,
+            "assign",
+            Some(Task {
+                title: "任务".into(),
+                steps: vec!["一步".into(), "二步".into()],
+                steps_done: 0,
+            }),
+        );
+        // A newer direct message supersedes the legacy sender-based link.
+        evaluate(&mut ledger, "unrelated", "xingyan", "claude-code").unwrap();
+        let assignment = evaluate(&mut ledger, "assign", "claude-code", "codex").unwrap();
+        assert!(assignment.should_wake(&config));
+        assert_eq!((&*assignment.chain_id, assignment.depth), ("root", 2));
+        assert_eq!(assignment.parent_id.as_deref(), Some("root"));
+        assert!(evaluate(&mut ledger, "assign", "claude-code", "codex").is_none());
+
+        ledger.register_handoff("team", &assignment, "delivery", None);
+        let delivery = evaluate(&mut ledger, "delivery", "codex", "claude-code").unwrap();
+        assert_eq!((&*delivery.chain_id, delivery.depth), ("root", 3));
+        if limit != "none" {
+            assert_eq!(delivery.decision, Decision::Blocked);
+            assert_eq!(delivery.reason.as_deref(), Some(outcome));
+            assert_eq!(ledger.groups["team"].chain_wakes["root"], 2);
+            continue;
+        }
+        assert!(delivery.should_wake(&config));
+        ledger.register_handoff("team", &delivery, "summary", None);
+        let summary = evaluate(&mut ledger, "summary", "claude-code", "xingyan").unwrap();
+        assert_eq!((&*summary.chain_id, summary.depth), ("root", 4));
+        assert_eq!(summary.decision, Decision::NoWake);
+        assert_eq!(ledger.groups["team"].chain_wakes["root"], 3);
+    }
 }

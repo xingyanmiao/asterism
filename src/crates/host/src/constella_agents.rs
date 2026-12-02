@@ -20,6 +20,11 @@ pub(crate) fn claude_path() -> Option<std::path::PathBuf> {
     locate("claude")
 }
 
+#[cfg(target_os = "macos")]
+pub(crate) fn codex_path() -> Option<std::path::PathBuf> {
+    locate("codex")
+}
+
 #[tauri::command]
 pub(crate) async fn constella_discover_agents(window: WebviewWindow) -> Result<Discovery, String> {
     if window.label() != crate::constella_main::LABEL

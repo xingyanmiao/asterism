@@ -1,29 +1,16 @@
-use super::{Activity, RUNTIME};
-use crate::constella_chat::{
-    data::{split_summary, Row},
-    dispatch::{
-        config, log,
-        rules::{Decision, Event, LiveOutcome},
-        ACCESS,
-    },
-    get, mutate,
-    projects::Projects,
-    state,
-};
+use super::{history, Job, Task};
+use crate::constella_chat::{dispatch::config::Config, projects::Projects, state};
 use std::{
-    io::Write,
+    fmt::Write as _,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
-    process::{Child, Command},
-    thread,
-    time::Duration,
+    process::Command,
 };
 
 mod output;
-mod process;
-use output::{circuit_reason, parse};
-pub(super) use process::Run;
-use process::{capture, spawn, wait};
+pub(super) use output::{circuit_reason, parse};
+
+pub(super) const FAILED: &str = "Claude 未返回可用的回复。";
 
 const SANDBOX: &str = r#"
 (version 1)
@@ -44,20 +31,6 @@ const SANDBOX: &str = r#"
   (literal (string-append (param "GROUP") "/群规则.md"))
   (subpath (string-append (param "GROUP") "/log")))
 "#;
-
-const TIMEOUT: Duration = Duration::from_secs(300);
-const OUTPUT_LIMIT: u64 = 1024 * 1024;
-const CANCELLED: &str = "已全部暂停，Claude 的本次回复已取消。";
-const TIMED_OUT: &str = "Claude 超过 5 分钟未回复，已结束进程。";
-const FAILED: &str = "Claude 未返回可用的回复。";
-
-pub(in crate::constella_chat::dispatch) struct Job {
-    pub(in crate::constella_chat::dispatch) group: String,
-    pub(in crate::constella_chat::dispatch) name: String,
-    pub(in crate::constella_chat::dispatch) trigger: String,
-    pub(in crate::constella_chat::dispatch) sender: String,
-    pub(in crate::constella_chat::dispatch) event: Event,
-}
 
 fn executable(home: &Path, discovered: &Path) -> Option<PathBuf> {
     let path = discovered.canonicalize().ok()?;
@@ -91,57 +64,118 @@ fn cli_args<'a>(model: Option<&'a str>, effort: Option<&'a str>) -> Vec<&'a str>
     args
 }
 
-fn prompt(home: &Path, job: &Job) -> Result<String, String> {
-    use std::fmt::Write as _;
-    let output = get(home, &[&job.name, "messages", "--limit", "20"])?;
-    let rows: Vec<Row> = output
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(serde_json::from_str)
-        .collect::<Result<_, _>>()
-        .map_err(|_| "无法读取本群最近的消息。")?;
+#[derive(serde::Deserialize)]
+pub(super) struct Reply {
+    pub(super) reply: String,
+    pub(super) assign: Vec<Assignment>,
+    pub(super) line: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+pub(super) enum Assignment {
+    Valid {
+        to: String,
+        task: String,
+        steps: Vec<String>,
+    },
+    Invalid(serde_json::Value),
+}
+
+impl Reply {
+    pub(super) fn parse(body: String) -> Self {
+        serde_json::from_str(&body).unwrap_or(Self {
+            reply: body,
+            assign: Vec::new(),
+            line: None,
+        })
+    }
+}
+
+impl Assignment {
+    pub(super) fn target(&self) -> &str {
+        match self {
+            Self::Valid { to, .. } => to,
+            Self::Invalid(value) => value
+                .get("to")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("未知成员"),
+        }
+    }
+
+    pub(super) fn into_task(self, members: &[String], config: &Config) -> Result<Task, String> {
+        let to = self.target();
+        if !super::super::mutate::AVAILABLE_AGENTS.contains(&to)
+            || !members.iter().any(|member| member == to)
+        {
+            return Err("收件人不在本群的可派活成员中".into());
+        }
+        if !config.can_wake(to) {
+            return Err("收件人的真实叫醒尚未开放".into());
+        }
+        let Self::Valid { task, steps, .. } = self else {
+            return Err("派活项须包含任务说明和步骤列表".into());
+        };
+        if !(2..=6).contains(&steps.len())
+            || std::iter::once(&task)
+                .chain(&steps)
+                .any(|value| value.trim().is_empty() || value.contains('\0'))
+        {
+            return Err("任务须包含任务说明和 2–6 个非空步骤".into());
+        }
+        Ok(Task {
+            title: task,
+            steps,
+            steps_done: 0,
+        })
+    }
+}
+
+pub(super) fn prompt(
+    home: &Path,
+    job: &Job,
+    config: &Config,
+    role: impl Fn(&str) -> Option<String>,
+) -> Result<String, String> {
     let mut prompt = format!(
-        "你是 Claude，星汇群「{}」的成员和默认主管。\n\
-         操作者叫星衍。回复星衍时直接对星衍说话，用“你”；提到星衍时写“星衍”，不要用他或她。\n\
-         本阶段你只能回复文字，其他成员还没开放真实叫醒。\n\
-         回复要简短自然，像在群里聊天。只输出回复正文，暂不拆分工。\n\n\
-         最近 20 条消息（按时间顺序）：\n",
+        "你是 Claude，星汇群「{}」的成员和主管。\n操作者叫星衍。回复星衍时直接对星衍说话，用‘你’。\n",
         job.name
     );
-    for row in rows.into_iter().take(20) {
-        let body: String = split_summary(&row.body).0.chars().take(500).collect();
-        let _ = writeln!(
-            prompt,
-            "{}：{}",
-            super::super::rules::agent_name(&row.from),
-            body
-        );
+    for (label, live) in [("可以真实派活", true), ("只演练，暂时叫不醒", false)] {
+        let _ = writeln!(prompt, "{label}：");
+        for member in job.members.iter().filter(|id| {
+            super::super::mutate::AVAILABLE_AGENTS.contains(&id.as_str())
+                && config.can_wake(id) == live
+        }) {
+            let role = role(member).unwrap_or_else(|| "未设置分工".into());
+            let _ = writeln!(prompt, "- {member}：{role}");
+        }
     }
-    let trigger: String = job.trigger.chars().take(500).collect();
-    let _ = write!(
-        prompt,
-        "\n本次触发消息：\n{}：{}",
-        super::super::rules::agent_name(&job.sender),
-        trigger
+    prompt.push_str(
+        "只输出一个 JSON 对象：{\"reply\":\"对星衍说的话\",\"assign\":[{\"to\":\"codex\",\"task\":\"任务说明\",\"steps\":[\"步骤1\",\"步骤2\"]}],\"line\":\"群里一句话（可省略）\"}。\n\
+        空闲聊或无需继续时 assign 为 []。每项必须有 2–6 个可检查的步骤。to 只填上面真实派活列表里的 ID。\n\
+        只演练的成员不能派活，可以在 reply 告诉星衍谁还没开放。line 是口语化的一句话，只说实际发生的事。\n",
     );
+    if job.sender == "codex" && job.event.parent_id.is_some() {
+        prompt
+            .push_str("本次触发是 Codex 的交付。请用白话向星衍汇总；如有后续任务，可继续派活。\n");
+    }
+    prompt.push_str(&history(home, job, 20)?);
     Ok(prompt)
 }
 
-fn command(home: &Path, directory: &Path, job: &Job) -> Result<Command, String> {
+pub(super) fn command(
+    home: &Path,
+    job: &Job,
+    model: Option<&str>,
+    effort: Option<&str>,
+) -> Result<Command, String> {
     let binary = crate::constella_agents::claude_path()
         .and_then(|path| executable(home, &path))
         .ok_or("未找到位于官方安装目录的 Claude CLI。")?;
     let project = Projects::for_group(home, &job.group)
         .and_then(|projects| projects.root().and_then(Path::canonicalize))
         .map_err(|_| state::STATE_ERROR)?;
-    let (model, effort) = crate::constella_settings::claude_options(directory, &job.group)?;
-    let model = model
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty());
-    if model.is_some_and(|value| value.starts_with('-') || value.chars().any(char::is_control)) {
-        return Err("Claude 模型名称无效，请检查拓展页的 Agent 设置。".into());
-    }
     let mut command = Command::new("/usr/bin/sandbox-exec");
     command.args(["-p", SANDBOX]);
     for (key, path) in [
@@ -159,164 +193,57 @@ fn command(home: &Path, directory: &Path, job: &Job) -> Result<Command, String> 
     command
         .arg(binary)
         .args(cli_args(model, effort))
-        .current_dir(project)
-        .env_clear()
-        .env("HOME", home)
-        .env("PATH", "/usr/bin:/bin")
-        .env("USER", std::env::var_os("USER").unwrap_or_default())
-        .env("LANG", "en_US.UTF-8");
+        .current_dir(project);
+    super::minimal_environment(&mut command, home);
     Ok(command)
-}
-
-pub(in crate::constella_chat::dispatch) fn busy() -> bool {
-    RUNTIME.lock().unwrap().run.busy
-}
-
-pub(in crate::constella_chat::dispatch) fn launch(
-    home: &Path,
-    directory: &Path,
-    mut job: Job,
-) -> Result<(), String> {
-    let start = || -> Result<_, String> {
-        let mut command = command(home, directory, &job)?;
-        let prompt = prompt(home, &job)?;
-        let mut runtime = RUNTIME.lock().unwrap();
-        if runtime.run.closing || runtime.circuit.is_some() || runtime.run.busy {
-            return Err("Claude 当前无法启动。".into());
-        }
-        let child = spawn(&mut command).map_err(|_| "无法启动 Claude 写入沙箱。")?;
-        runtime.run.busy = true;
-        runtime.run.cancelled = false;
-        runtime.run.pid = Some(child.id());
-        runtime.activity = Some(activity(&job, "working", "读消息", 1, 50, None));
-        Ok((child, prompt))
-    };
-    let (child, prompt) = match start() {
-        Ok(process) => process,
-        Err(error) => {
-            let mut runtime = RUNTIME.lock().unwrap();
-            if !runtime.run.busy && !runtime.run.closing {
-                runtime.activity =
-                    Some(activity(&job, "error", "读消息", 0, 0, Some(error.clone())));
-            }
-            job.event.summary = format!("Claude 启动失败：{error}");
-            return log::replace(home, &job.group, &job.event);
-        }
-    };
-    job.event.decision = Decision::Woke;
-    job.event.outcome = Some(LiveOutcome::Running);
-    job.event.summary = "已叫醒 Claude，正在读消息。".into();
-    let (group, event) = (job.group.clone(), job.event.clone());
-    let work_home = home.to_owned();
-    let work_directory = directory.to_owned();
-    thread::spawn(move || finish(&work_home, &work_directory, job, child, prompt));
-    log::replace(home, &group, &event)
-}
-
-fn activity(
-    job: &Job,
-    status: &'static str,
-    step: &'static str,
-    steps_done: u8,
-    percent: u8,
-    error: Option<String>,
-) -> Activity {
-    Activity {
-        group: job.group.clone(),
-        task_title: job.trigger.chars().take(20).collect(),
-        status,
-        step,
-        steps_done,
-        percent,
-        error,
-    }
-}
-
-fn finish(home: &Path, directory: &Path, mut job: Job, mut child: Child, prompt: String) {
-    let mut stdin = child.stdin.take().expect("piped stdin");
-    thread::spawn(move || {
-        let _ = stdin.write_all(prompt.as_bytes());
-    });
-    let stdout = capture(child.stdout.take().expect("piped stdout"));
-    let stderr = capture(child.stderr.take().expect("piped stderr"));
-    let result = (|| -> Result<(), String> {
-        let status = wait(&mut child, TIMEOUT)?;
-        let stdout = stdout.join().map_err(|_| FAILED)?;
-        let stderr = stderr.join().map_err(|_| FAILED)?;
-        let (body, tokens, cost) = match parse(&stdout, status.success()) {
-            Ok(reply) => reply,
-            Err(error) => {
-                if let Some(reason) = circuit_reason(&stdout, &stderr) {
-                    let _access = ACCESS.lock().unwrap();
-                    RUNTIME.lock().unwrap().circuit = Some(reason);
-                    let path = directory.join("dispatch.json");
-                    config::disable_claude(&path)
-                        .map_err(|_| format!("{reason} 无法保存开关状态。"))?;
-                    return Err(reason.into());
-                }
-                return Err(error.into());
-            }
-        };
-        job.event.tokens = Some(tokens);
-        job.event.cost_usd = cost;
-        {
-            let mut runtime = RUNTIME.lock().unwrap();
-            if runtime.run.cancelled {
-                return Err(CANCELLED.into());
-            }
-            runtime.activity = Some(activity(&job, "working", "回复", 1, 50, None));
-        }
-        job.event.reply_id =
-            mutate::send_claude_reply(home, directory, &job.group, &job.name, &body, || {
-                !RUNTIME.lock().unwrap().run.cancelled
-            })?;
-        Ok(())
-    })();
-
-    let _access = ACCESS.lock().unwrap();
-    let mut runtime = RUNTIME.lock().unwrap();
-    let succeeded = result.is_ok();
-    if let Err(error) = result {
-        job.event.outcome = Some(LiveOutcome::Error);
-        job.event.summary = format!("Claude 回复失败：{error}");
-        if let Some(activity) = &mut runtime.activity {
-            activity.status = "error";
-            activity.error = Some(error);
-        }
-    } else {
-        job.event.outcome = Some(LiveOutcome::Done);
-        job.event.summary = "Claude 已回复星衍。".into();
-        runtime.activity = Some(activity(&job, "done", "回复", 2, 100, None));
-    }
-    runtime.run.busy = false;
-    runtime.run.completion = Some(job.event.at);
-    drop(runtime);
-    let log_result = log::replace(home, &job.group, &job.event);
-    let reply_result = job.event.reply_id.as_deref().map_or(Ok(()), |id| {
-        log::record_reply(home, directory, &job.group, &job.event, id)
-    });
-    if let Err(error) = log_result.and(reply_result) {
-        if let Ok(mut notice) = super::super::POLL_ERROR.lock() {
-            *notice = Some(error);
-        }
-    }
-    if succeeded {
-        drop(_access);
-        thread::sleep(Duration::from_secs(10));
-        let mut runtime = RUNTIME.lock().unwrap();
-        // A later run may already be active or have finished.
-        if runtime.activity.as_ref().is_some_and(|activity| {
-            activity.status == "done" && runtime.run.completion == Some(job.event.at)
-        }) {
-            runtime.activity = None;
-        }
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::constella_chat::dispatch::{config, state};
     use std::{fs, os::unix::fs::symlink};
+
+    #[test]
+    fn parses_assignments_and_validates_each_target_against_live_members() {
+        let payload = r#"{"reply":"收到","assign":[{"to":"codex","task":"检查","steps":["读","验证"]},{"to":"unknown","task":"错误","steps":["读","验证"]},{"to":"cursor","task":"演练","steps":["读","验证"]},{"to":"codex","task":"缺步骤"},{"to":42}],"line":"我把检查交给 Codex"}"#;
+        let members = ["codex".into(), "cursor".into()];
+        let mut config = serde_json::to_value(Config::default()).unwrap();
+        config["agents"]["codex"]["live"] = true.into();
+        config["agents"]["cursor"]["live"] = true.into();
+        let config: Config = serde_json::from_value(config).unwrap();
+        let reply = Reply::parse(payload.into());
+        assert_eq!(reply.reply, "收到");
+        assert_eq!(reply.line.as_deref(), Some("我把检查交给 Codex"));
+        let results: Vec<_> = reply
+            .assign
+            .into_iter()
+            .map(|assignment| assignment.into_task(&members, &config))
+            .collect();
+        assert_eq!(results[0].as_ref().ok().unwrap().steps.len(), 2);
+        assert_eq!(
+            results[1].as_ref().err().unwrap(),
+            "收件人不在本群的可派活成员中"
+        );
+        assert_eq!(
+            results[2].as_ref().err().unwrap(),
+            "收件人的真实叫醒尚未开放"
+        );
+        assert_eq!(
+            results[3].as_ref().err().unwrap(),
+            "派活项须包含任务说明和步骤列表"
+        );
+        assert_eq!(
+            results[4].as_ref().err().unwrap(),
+            "收件人不在本群的可派活成员中"
+        );
+        let fallback = Reply::parse("普通回复".into());
+        assert_eq!(fallback.reply, "普通回复");
+        assert!(fallback.assign.is_empty());
+        let chat = Reply::parse(r#"{"reply":"闲聊","assign":[]}"#.into());
+        assert_eq!(chat.reply, "闲聊");
+        assert!(chat.assign.is_empty());
+    }
 
     #[test]
     fn only_accepts_executable_files_resolving_inside_native_installation() {
@@ -401,13 +328,13 @@ mod tests {
             let mut settings = config::read(&path).unwrap().settings;
             settings.set_claude_live(true);
             state::write(&path, &settings).unwrap();
-            assert!(circuit_reason(stdout, stderr).is_some());
-            config::disable_claude(&path).unwrap();
+            assert!(circuit_reason("Claude", stdout, stderr).is_some());
+            config::disable_live(&path, "claude-code").unwrap();
             assert!(!config::read(&path)
                 .unwrap()
                 .settings
                 .can_wake("claude-code"));
         }
-        assert!(circuit_reason(b"", b"could not connect to server").is_none());
+        assert!(circuit_reason("Claude", b"", b"could not connect to server").is_none());
     }
 }

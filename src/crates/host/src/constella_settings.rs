@@ -46,11 +46,6 @@ pub(crate) fn supervisor_id(directory: &std::path::Path) -> Result<&'static str,
 }
 
 #[cfg(target_os = "macos")]
-pub(crate) fn claude_options(
-    directory: &std::path::Path,
-    group: &str,
-) -> Result<(Option<String>, Option<&'static str>), String> {
-    let settings =
-        read(&directory.join("agents.json")).map_err(|_| "无法读取 Claude 模型设置。")?;
-    Ok(settings.claude_options(group))
+pub(crate) fn dispatch_options(directory: &std::path::Path) -> Result<AgentSettings, String> {
+    read(&directory.join("agents.json")).map_err(|_| "无法读取 Agent 设置。".into())
 }

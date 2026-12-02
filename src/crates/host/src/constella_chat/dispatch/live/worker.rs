@@ -1,0 +1,313 @@
+use super::{
+    claude, codex,
+    handoff::{allowed, deliver, reply},
+    process, Activity, RUN, RUNTIME,
+};
+use crate::constella_chat::{
+    data::{split_summary, Row},
+    dispatch::{
+        config, log,
+        rules::{agent_name, Decision, Event, LiveOutcome},
+        ACCESS,
+    },
+    get,
+};
+use std::{
+    fmt::Write as _,
+    io::Write as _,
+    path::Path,
+    process::{Child, Command},
+    thread,
+    time::Duration,
+};
+
+pub(in crate::constella_chat::dispatch) struct Job {
+    pub(in crate::constella_chat::dispatch) group: String,
+    pub(in crate::constella_chat::dispatch) name: String,
+    pub(in crate::constella_chat::dispatch) members: Vec<String>,
+    pub(in crate::constella_chat::dispatch) trigger: String,
+    pub(in crate::constella_chat::dispatch) sender: String,
+    pub(in crate::constella_chat::dispatch) event: Event,
+}
+
+impl Job {
+    pub(super) fn agent(&self) -> &str {
+        self.event
+            .target
+            .as_deref()
+            .expect("admitted wake has a target")
+    }
+
+    fn activity(&self, status: &'static str, error: Option<String>) -> Activity {
+        let (step, title, done, total) = match &self.event.task {
+            Some(task) => (
+                "执行任务",
+                task.title.as_str(),
+                task.steps_done,
+                task.steps.len() as u8,
+            ),
+            None if status == "done" => ("回复", self.trigger.as_str(), 2, 2),
+            None => (
+                "读消息",
+                self.trigger.as_str(),
+                u8::from(status == "working"),
+                2,
+            ),
+        };
+        Activity {
+            agent: self.agent().into(),
+            group: self.group.clone(),
+            task_title: title.chars().take(20).collect(),
+            status,
+            step,
+            steps_done: done,
+            steps_total: total,
+            percent: percent(done, total),
+            error,
+        }
+    }
+}
+
+pub(super) fn percent(done: u8, total: u8) -> u8 {
+    ((u16::from(done) * 100 + u16::from(total) / 2) / u16::from(total.max(1))) as u8
+}
+
+pub(super) fn minimal_environment(command: &mut Command, home: &Path) {
+    command
+        .env_clear()
+        .env("HOME", home)
+        .env("PATH", "/usr/bin:/bin")
+        .env("USER", std::env::var_os("USER").unwrap_or_default())
+        .env("LANG", "en_US.UTF-8");
+}
+
+pub(super) fn history(home: &Path, job: &Job, limit: usize) -> Result<String, String> {
+    let output = get(
+        home,
+        &[&job.name, "messages", "--limit", &limit.to_string()],
+    )?;
+    let rows: Vec<Row> = output
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(serde_json::from_str)
+        .collect::<Result<_, _>>()
+        .map_err(|_| "无法读取本群最近的消息。")?;
+    let mut text = format!("\n最近 {limit} 条消息（按时间顺序）：\n");
+    for row in rows.into_iter().take(limit) {
+        let body: String = split_summary(&row.body).0.chars().take(500).collect();
+        let _ = writeln!(text, "{}：{}", agent_name(&row.from), body);
+    }
+    let trigger: String = if job.event.parent_id.is_some() {
+        job.trigger.clone()
+    } else {
+        job.trigger.chars().take(500).collect()
+    };
+    let _ = write!(
+        text,
+        "\n本次触发消息：\n{}：{}",
+        agent_name(&job.sender),
+        trigger
+    );
+    Ok(text)
+}
+
+pub(in crate::constella_chat::dispatch) fn busy() -> bool {
+    RUN.lock().unwrap().busy
+}
+
+pub(in crate::constella_chat::dispatch) fn launch(
+    home: &Path,
+    directory: &Path,
+    mut job: Job,
+) -> Result<(), String> {
+    let start = || -> Result<_, String> {
+        let settings = config::read(&directory.join("dispatch.json"))?.settings;
+        let agents = crate::constella_settings::dispatch_options(directory)?;
+        let (model, effort, _) = agents.fields(&job.group, job.agent());
+        let model = model
+            .as_deref()
+            .map(str::trim)
+            .filter(|model| !model.is_empty());
+        if model.is_some_and(|value| value.starts_with('-') || value.chars().any(char::is_control))
+        {
+            return Err("模型名称无效，请检查拓展页的 Agent 设置。".into());
+        }
+        let (mut command, prompt) = if job.agent() == "codex" {
+            (
+                codex::command(home, &job, model, effort)?,
+                codex::prompt(home, &job)?,
+            )
+        } else {
+            (
+                claude::command(home, &job, model, effort)?,
+                claude::prompt(home, &job, &settings, |id| agents.fields(&job.group, id).2)?,
+            )
+        };
+        let mut run = RUN.lock().unwrap();
+        let mut runtime = RUNTIME.lock().unwrap();
+        if run.closing
+            || run.busy
+            || runtime.circuit.contains_key(job.agent())
+            || settings.paused
+            || !settings.can_wake(job.agent())
+        {
+            return Err("真实叫醒当前无法启动。".into());
+        }
+        let child = process::spawn(&mut command).map_err(|_| "无法启动 Agent 写入沙箱。")?;
+        run.busy = true;
+        run.cancelled = false;
+        run.pid = Some(child.id());
+        runtime.activities.insert(
+            job.agent().into(),
+            (job.event.at, job.activity("working", None)),
+        );
+        Ok((child, prompt))
+    };
+    let agent = agent_name(job.agent()).to_owned();
+    let (child, prompt) = match start() {
+        Ok(process) => process,
+        Err(error) => {
+            let run = RUN.lock().unwrap();
+            let mut runtime = RUNTIME.lock().unwrap();
+            if !run.busy && !run.closing {
+                runtime.activities.insert(
+                    job.agent().into(),
+                    (job.event.at, job.activity("error", Some(error.clone()))),
+                );
+            }
+            job.event.outcome = Some(LiveOutcome::Error);
+            job.event.summary = format!("{agent} 启动失败：{error}");
+            return log::replace(home, &job.group, &job.event);
+        }
+    };
+    job.event.decision = Decision::Woke;
+    job.event.outcome = Some(LiveOutcome::Running);
+    job.event.summary = format!("已叫醒 {agent}。");
+    let (group, event) = (job.group.clone(), job.event.clone());
+    let home = home.to_owned();
+    let directory = directory.to_owned();
+    let saved = log::replace(&home, &group, &event);
+    thread::spawn(move || finish(&home, &directory, job, child, prompt));
+    saved
+}
+
+fn circuit(directory: &Path, agent: &str, stdout: &[u8], stderr: &[u8], error: &str) -> String {
+    if let Some(reason) = claude::circuit_reason(agent_name(agent), stdout, stderr) {
+        let _access = ACCESS.lock().unwrap();
+        RUNTIME
+            .lock()
+            .unwrap()
+            .circuit
+            .insert(agent.into(), reason.clone());
+        if config::disable_live(&directory.join("dispatch.json"), agent).is_err() {
+            return format!("{reason} 无法保存开关状态。");
+        }
+        return reason;
+    }
+    error.into()
+}
+
+fn finish(home: &Path, directory: &Path, mut job: Job, mut child: Child, prompt: String) {
+    let mut stdin = child.stdin.take().expect("piped stdin");
+    thread::spawn(move || {
+        let _ = stdin.write_all(prompt.as_bytes());
+    });
+    let stdout = child.stdout.take().expect("piped stdout");
+    let is_codex = job.agent() == "codex";
+    let (claude_stdout, codex_stdout) = if is_codex {
+        (
+            None,
+            Some(thread::spawn(move || codex::Output::read(stdout))),
+        )
+    } else {
+        (Some(process::capture(stdout)), None)
+    };
+    let stderr = process::capture(child.stderr.take().expect("piped stderr"));
+    let minutes = if is_codex { 15 } else { 5 };
+    let result = (|| -> Result<(), String> {
+        let status = process::wait(&mut child, Duration::from_secs(minutes * 60), &RUN).map_err(
+            |failure| match failure {
+                process::Interrupted::Cancelled => "本次叫醒已取消。".into(),
+                process::Interrupted::TimedOut => format!("超过 {minutes} 分钟，已结束进程。"),
+                process::Interrupted::Failed => "无法取得 Agent 退出状态。".into(),
+            },
+        )?;
+        let stderr = stderr.join().map_err(|_| "无法读取 Agent 错误输出。")?;
+        if !allowed() {
+            return Err("本次叫醒已取消。".into());
+        }
+        if let Some(stdout) = codex_stdout {
+            let output = stdout
+                .join()
+                .map_err(|_| "无法读取 Codex 输出。")?
+                .map_err(|error| circuit(directory, job.agent(), b"", &stderr, error))?;
+            job.event.tokens = Some(output.tokens);
+            job.event.command_event_count = Some(output.command_events);
+            let delivery = output
+                .delivery(
+                    job.event.task.as_ref().expect("registered task"),
+                    status.success(),
+                )
+                .map_err(|error| {
+                    circuit(
+                        directory,
+                        job.agent(),
+                        output.errors.as_bytes(),
+                        &stderr,
+                        error,
+                    )
+                })?;
+            deliver(home, directory, &mut job, delivery)
+        } else if let Some(stdout) = claude_stdout {
+            let stdout = stdout.join().map_err(|_| "无法读取 Claude 输出。")?;
+            let (body, tokens, cost) = claude::parse(&stdout, status.success())
+                .map_err(|error| circuit(directory, job.agent(), &stdout, &stderr, error))?;
+            job.event.tokens = Some(tokens);
+            job.event.cost_usd = cost;
+            reply(home, directory, &mut job, body)
+        } else {
+            Err("无法读取 Agent 输出。".into())
+        }
+    })();
+
+    let _access = ACCESS.lock().unwrap();
+    let mut run = RUN.lock().unwrap();
+    let mut runtime = RUNTIME.lock().unwrap();
+    let succeeded = result.is_ok();
+    let activity = if let Err(error) = result {
+        job.event.outcome = Some(LiveOutcome::Error);
+        job.event.summary = format!("{} 处理失败：{error}", agent_name(job.agent()));
+        job.activity("error", Some(error))
+    } else {
+        job.event.outcome = Some(LiveOutcome::Done);
+        let complete = job
+            .event
+            .task
+            .as_ref()
+            .is_none_or(|task| usize::from(task.steps_done) == task.steps.len());
+        job.activity(if complete { "done" } else { "partial" }, None)
+    };
+    runtime
+        .activities
+        .insert(job.agent().into(), (job.event.at, activity));
+    run.busy = false;
+    drop(runtime);
+    drop(run);
+    if let Err(error) = log::replace(home, &job.group, &job.event) {
+        if let Ok(mut notice) = super::super::POLL_ERROR.lock() {
+            *notice = Some(error);
+        }
+    }
+    if succeeded {
+        drop(_access);
+        thread::sleep(Duration::from_secs(10));
+        let mut runtime = RUNTIME.lock().unwrap();
+        if runtime
+            .activities
+            .get(job.agent())
+            .is_some_and(|(at, _)| *at == job.event.at)
+        {
+            runtime.activities.remove(job.agent());
+        }
+    }
+}

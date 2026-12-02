@@ -79,21 +79,6 @@ pub(super) fn flush(home: &Path, ledger_path: &Path, ledger: &mut Ledger) -> Res
 }
 
 #[cfg(target_os = "macos")]
-pub(super) fn record_reply(
-    home: &Path,
-    directory: &Path,
-    group: &str,
-    wake: &Event,
-    id: &str,
-) -> Result<(), String> {
-    let path = directory.join("dispatch-state.json");
-    let mut ledger: Ledger = state::read(&path)?;
-    ledger.record_claude_reply(group, wake, id);
-    state::write(&path, &ledger)?;
-    flush(home, &path, &mut ledger)
-}
-
-#[cfg(target_os = "macos")]
 pub(super) fn replace(home: &Path, group: &str, updated: &Event) -> Result<(), String> {
     let path = log_path(home, group)?;
     let reader = open_log(&path)?.ok_or(state::STATE_ERROR)?;
@@ -110,4 +95,41 @@ pub(super) fn replace(home: &Path, group: &str, updated: &Event) -> Result<(), S
         }
         Ok(())
     })
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn record_reply(
+    home: &Path,
+    directory: &Path,
+    group: &str,
+    wake: &Event,
+    id: &str,
+) -> Result<(), String> {
+    use super::rules::{Candidate, Round};
+    let path = directory.join("dispatch-state.json");
+    let mut ledger: Ledger = state::read(&path)?;
+    let settings = super::config::read(&directory.join("dispatch.json"))?.settings;
+    let now = chrono::Local::now();
+    let sender = wake.target.as_deref().ok_or(state::STATE_ERROR)?;
+    let members = [sender.to_owned()];
+    ledger.register_handoff(group, wake, id, None);
+    let mut round = Round::new(
+        &settings,
+        &mut ledger,
+        "claude-code",
+        now.to_utc(),
+        now.date_naive(),
+    );
+    if let Some(event) = round.evaluate(Candidate {
+        group,
+        members: &members,
+        id,
+        sender,
+        recipient: "xingyan",
+    }) {
+        ledger.pending.entry(group.into()).or_default().push(event);
+        state::write(&path, &ledger)?;
+        flush(home, &path, &mut ledger)?;
+    }
+    Ok(())
 }

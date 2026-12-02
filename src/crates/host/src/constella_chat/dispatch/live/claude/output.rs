@@ -1,4 +1,5 @@
-use super::{FAILED, OUTPUT_LIMIT};
+use super::super::OUTPUT_LIMIT;
+use super::FAILED;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -29,7 +30,7 @@ impl Usage {
     }
 }
 
-pub(super) fn parse(
+pub(in crate::constella_chat::dispatch::live) fn parse(
     stdout: &[u8],
     success: bool,
 ) -> Result<(String, u64, Option<f64>), &'static str> {
@@ -47,7 +48,11 @@ pub(super) fn parse(
     Ok((body, output.usage.total(), output.total_cost_usd))
 }
 
-pub(super) fn circuit_reason(stdout: &[u8], stderr: &[u8]) -> Option<&'static str> {
+pub(in crate::constella_chat::dispatch::live) fn circuit_reason(
+    agent: &str,
+    stdout: &[u8],
+    stderr: &[u8],
+) -> Option<String> {
     let stdout = String::from_utf8_lossy(stdout).to_lowercase();
     let stderr = String::from_utf8_lossy(stderr).to_lowercase();
     let contains = |needles: &[&str]| {
@@ -62,15 +67,22 @@ pub(super) fn circuit_reason(stdout: &[u8], stderr: &[u8]) -> Option<&'static st
         "oauth token has expired",
         "login expired",
         "unauthorized",
+        "status: 401",
+        "status 401",
         "invalid authentication",
         "未登录",
         "登录过期",
         "登录已过期",
     ]) {
-        Some("Claude 未登录或登录已过期，已关闭真实叫醒。请在 Claude 官方 CLI 中重新登录后再打开。")
+        Some(format!(
+            "{agent} 未登录或登录已过期，已关闭真实叫醒。请在官方 CLI 中重新登录后再打开。"
+        ))
     } else if contains(&[
         "usage limit",
         "rate_limit_error",
+        "too many requests",
+        "status: 429",
+        "status 429",
         "rate limit",
         "credit balance is too low",
         "out of credits",
@@ -80,7 +92,9 @@ pub(super) fn circuit_reason(stdout: &[u8], stderr: &[u8]) -> Option<&'static st
         "额度用尽",
         "额度已用完",
     ]) {
-        Some("Claude 的额度已到上限，已关闭真实叫醒。额度恢复后可手动打开。")
+        Some(format!(
+            "{agent} 的额度已到上限，已关闭真实叫醒。额度恢复后可手动打开。"
+        ))
     } else {
         None
     }

@@ -42,7 +42,11 @@ export function MemberBot({
     <BotMark
       source={sources[member.kind]}
       size={28}
-      state={member.status === "error" ? "idle" : member.status}
+      state={
+        member.status === "error" || member.status === "partial"
+          ? "idle"
+          : member.status
+      }
       enabled={enabled}
       light={light}
       staysBot

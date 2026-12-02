@@ -67,3 +67,8 @@
   color: var(--chat-muted);
   font-size: 12px;
 }
+
+.constella-chat__overview-detail p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

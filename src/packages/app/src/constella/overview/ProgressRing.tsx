@@ -189,6 +189,17 @@ export function ProgressRing({
           strokeWidth={strokeWidth}
         />
 
+        {resolvedStatus === "working" && effectivePercent === 0 && (
+          <circle
+            className="constella-ring__tip"
+            cx={center}
+            cy={center - radius}
+            r={strokeWidth / 2}
+            fill="currentColor"
+            strokeWidth={0.5}
+          />
+        )}
+
         {/* 主进度弧段 */}
         {effectivePercent > 0 ? (
           <g transform={`rotate(-90 ${center} ${center})`}>

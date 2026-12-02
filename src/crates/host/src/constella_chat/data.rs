@@ -144,8 +144,19 @@ impl Message {
     }
 
     pub(super) fn preview(&self) -> (&str, String) {
-        let text = self.summary.as_deref().unwrap_or(&self.body);
+        let text = self.preview_body();
         (&self.sent_at, text.chars().take(100).collect())
+    }
+
+    fn preview_body(&self) -> &str {
+        let human = |id: &str| matches!(id, "xingyan" | "human" | "星衍");
+        self.summary.as_deref().unwrap_or_else(|| {
+            if human(&self.from) || self.to.iter().any(|id| human(id)) {
+                &self.body
+            } else {
+                "成员在群里交流"
+            }
+        })
     }
 
     pub(super) fn flow_node(&self) -> FlowNode {

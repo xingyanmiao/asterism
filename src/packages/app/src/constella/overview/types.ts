@@ -47,7 +47,7 @@ export interface AgentProgress {
   kind: "claude" | "codex" | "gemini" | "cursor" | "opencode" | "other";
   isSupervisor?: boolean;
   /** idle = 显示"闲"；working = 有圆环；done = 刚完成（触发绿色闭合 + 一点彩带）；error = 橙/红 */
-  status: "idle" | "working" | "done" | "error";
+  status: "idle" | "working" | "done" | "partial" | "error";
   taskTitle?: string;         // 当前任务的一句话
   percent?: number;           // 0–100，只在 working/done 时有；按步骤跳格，不实时变
   stepLabel?: string;

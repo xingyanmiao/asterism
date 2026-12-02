@@ -1,3 +1,8 @@
+#[cfg(target_os = "macos")]
+mod agent;
+#[cfg(target_os = "macos")]
+pub(in crate::constella_chat) use agent::send_agent_message;
+
 use super::{Registry, ResultView, Storage, AVAILABLE_AGENTS, FAILED, HUMAN};
 use crate::constella_chat::{
     data::Row,
@@ -248,61 +253,6 @@ impl Storage {
         });
         let first = found.next()?;
         found.next().is_none().then_some(first.id)
-    }
-}
-
-#[cfg(target_os = "macos")]
-pub(in crate::constella_chat) fn send_claude_reply(
-    home: &std::path::Path,
-    directory: &std::path::Path,
-    id: &str,
-    expected_name: &str,
-    body: &str,
-    allowed: impl FnOnce() -> bool,
-) -> Result<Option<String>, String> {
-    const CLAUDE: &str = "claude-code";
-    let _access = super::ACCESS.lock().map_err(|_| state::STATE_ERROR)?;
-    let store = Storage {
-        home: home.into(),
-        directory: directory.into(),
-        agmsg: super::Agmsg::open(home)?,
-        state: state::read(&directory.join("chat.json"))?,
-    };
-    let name = store.active_name(id)?;
-    if name != expected_name
-        || !store.state.groups[id]
-            .group
-            .members
-            .iter()
-            .any(|member| member == CLAUDE)
-    {
-        return Err("群名称或成员已变更，请重新发送消息。".into());
-    }
-    if directory
-        .join("disable-chat-send")
-        .try_exists()
-        .map_err(|_| state::STATE_ERROR)?
-    {
-        return Err("星汇发送已停用。".into());
-    }
-    store.check_store(&name)?;
-    let before = store.rows(&name, HUMAN);
-    store.agmsg.check_builtin_hook("agmsg-app", "_message.sh")?;
-    store.check_recipient(&name, id, CLAUDE, CLAUDE, HUMAN, "agmsg-app")?;
-    if !allowed() {
-        return Err("已全部暂停，Claude 的本次回复已取消。".into());
-    }
-    let receipt = store.agmsg.run(
-        "send.sh",
-        &[&name, CLAUDE, HUMAN, "--body", "-"],
-        Some(body),
-    );
-    let row = || store.new_row(&name, CLAUDE, HUMAN, body, before);
-    match receipt {
-        Outcome::Success => Ok(row()),
-        Outcome::Failed => Err(FAILED.into()),
-        Outcome::SandboxUnavailable => Err(SANDBOX_ERROR.into()),
-        Outcome::Uncertain => row().map(Some).ok_or_else(|| super::UNCERTAIN.into()),
     }
 }
 

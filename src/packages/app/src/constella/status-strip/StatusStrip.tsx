@@ -162,6 +162,8 @@ function statusBadgeLabel(status: AgentProgress["status"]): string {
       return "进行中";
     case "done":
       return "已完成";
+    case "partial":
+      return "部分完成";
     case "error":
       return "出错";
     default:
@@ -327,12 +329,14 @@ export const StatusStrip = React.forwardRef<
     let working = 0;
     let done = 0;
     let error = 0;
+    let partial = 0;
     for (const m of members) {
       if (m.status === "working") working += 1;
       else if (m.status === "done") done += 1;
       else if (m.status === "error") error += 1;
+      else if (m.status === "partial") partial += 1;
     }
-    return { working, done, error };
+    return { working, done, error, partial };
   }, [members]);
 
   const rootClass = [
@@ -347,6 +351,8 @@ export const StatusStrip = React.forwardRef<
   if (activeStats.working > 0)
     summaryParts.push(`${activeStats.working} 位进行中`);
   if (activeStats.done > 0) summaryParts.push(`${activeStats.done} 位已完成`);
+  if (activeStats.partial > 0)
+    summaryParts.push(`${activeStats.partial} 位部分完成`);
   if (activeStats.error > 0) summaryParts.push(`${activeStats.error} 位出错`);
   const summaryText =
     summaryParts.length > 0 ? summaryParts.join(" · ") : "全员空闲";

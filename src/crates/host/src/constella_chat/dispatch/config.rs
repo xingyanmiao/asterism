@@ -71,14 +71,16 @@ impl Default for Config {
 
 impl Config {
     pub(super) fn can_wake(&self, agent: &str) -> bool {
-        agent == "claude-code" && self.agents[agent].live
+        matches!(agent, "claude-code" | "codex") && self.agents[agent].live
     }
 
+    #[cfg(test)]
     pub(super) fn set_claude_live(&mut self, live: bool) {
-        self.agents
-            .get_mut("claude-code")
-            .expect("validated config")
-            .live = live;
+        self.set_live("claude-code", live);
+    }
+
+    fn set_live(&mut self, agent: &str, live: bool) {
+        self.agents.get_mut(agent).expect("validated config").live = live;
     }
 
     fn valid(&self) -> bool {
@@ -150,9 +152,9 @@ pub(super) fn read(path: &Path) -> Result<ConfigView, String> {
 }
 
 #[cfg(target_os = "macos")]
-pub(super) fn disable_claude(path: &Path) -> Result<(), String> {
+pub(super) fn disable_live(path: &Path, agent: &str) -> Result<(), String> {
     let mut settings = read(path)?.settings;
-    settings.set_claude_live(false);
+    settings.set_live(agent, false);
     state::write(path, &settings)
 }
 
@@ -161,8 +163,8 @@ pub(super) fn disable_claude(path: &Path) -> Result<(), String> {
 pub(crate) struct DispatchView {
     #[serde(flatten)]
     config: ConfigView,
-    activity: Option<super::live::Activity>,
-    circuit_notice: Option<&'static str>,
+    activities: Vec<super::live::Activity>,
+    circuit_notice: Option<String>,
 }
 
 #[tauri::command]
@@ -171,6 +173,7 @@ pub(crate) fn constella_dispatch_config(
     settings: Option<Config>,
     paused: Option<bool>,
     claude_live: Option<bool>,
+    codex_live: Option<bool>,
 ) -> Result<DispatchView, String> {
     super::check_window(&window)?;
     let path = agent_hud_runtime::local_tools_directory()?.join("dispatch.json");
@@ -193,19 +196,24 @@ pub(crate) fn constella_dispatch_config(
             super::live::cancel();
         }
     } else if let Some(live) = claude_live {
-        view.settings.set_claude_live(live);
+        view.settings.set_live("claude-code", live);
+    } else if let Some(live) = codex_live {
+        view.settings.set_live("codex", live);
     }
-    if paused.is_some() || claude_live.is_some() || settings_changed {
+    if paused.is_some() || claude_live.is_some() || codex_live.is_some() || settings_changed {
         state::write(&path, &view.settings)?;
         view.notice = None;
         if claude_live == Some(true) {
-            super::live::clear_circuit();
+            super::live::clear_circuit("claude-code");
+        }
+        if codex_live == Some(true) {
+            super::live::clear_circuit("codex");
         }
     }
-    let (activity, circuit_notice) = super::live::view();
+    let (activities, circuit_notice) = super::live::view();
     Ok(DispatchView {
         config: view,
-        activity,
+        activities,
         circuit_notice,
     })
 }

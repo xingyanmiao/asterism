@@ -86,7 +86,7 @@ test("maps group rehearsal chains to tasks, ordered stages and message lanes", (
       id: "msg-2",
       actor: "codex",
       at,
-      oneLine: "😀".repeat(40),
+      oneLine: "成员在群里交流",
       kind: "message",
     },
     {
@@ -148,4 +148,72 @@ test("shows a completed Claude wake as live and attaches usage to the reply dot"
   assert.equal(task?.events.length, 1);
   assert.equal(task?.events[0]?.tokens, 52);
   assert.equal(task?.events[0]?.id, "reply");
+});
+
+test("uses reported step counts across the chain and keeps each wake on its lane", () => {
+  const at = "2026-12-02T00:00:00Z";
+  const record = {
+    at,
+    chainId: "root",
+    target: "claude-code",
+    decision: "woke",
+    outcome: "done",
+    summary: "已处理",
+  } as const;
+  const [task] = rehearsalTasks(
+    "group",
+    [
+      { ...record, messageId: "root" },
+      {
+        ...record,
+        messageId: "assign",
+        parentId: "root",
+        target: "codex",
+        task: { title: "检查", steps: ["读", "验证"], stepsDone: 1 },
+        replyId: "delivery",
+        tokens: 11,
+      },
+      { ...record, messageId: "delivery", parentId: "assign", tokens: 7 },
+      {
+        ...record,
+        messageId: "second",
+        parentId: "delivery",
+        target: "codex",
+        task: { title: "复查", steps: ["读", "改", "验证"], stepsDone: 3 },
+        tokens: 9,
+      },
+    ],
+    [],
+  );
+  assert.equal(task?.percent, 80);
+  assert.equal(task?.stages.length, 5);
+  assert.deepEqual(
+    task?.stages.map((stage) => stage.after),
+    [[], ["trigger-root"], ["root"], ["assign"], ["delivery"]],
+  );
+  assert.deepEqual(
+    task?.events.filter((event) => event.tokens).map((event) => event.tokens),
+    [11, 7, 9],
+  );
+
+  const [codex] = memberProgress(
+    [{ id: "codex", name: "Codex", kind: "codex" }],
+    "claude-code",
+    [
+      {
+        group: "group",
+        agent: "codex",
+        taskTitle: "复查",
+        status: "working",
+        step: "执行任务",
+        stepsDone: 1,
+        stepsTotal: 3,
+        percent: 33,
+        error: null,
+      },
+    ],
+  );
+  assert.equal(codex?.stepsDone, 1);
+  assert.equal(codex?.stepNumber, 2);
+  assert.equal(codex?.percent, 33);
 });

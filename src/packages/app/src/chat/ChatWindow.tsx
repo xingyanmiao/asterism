@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { ChatLayout } from "./ChatLayout";
 import { RehearsalOverview } from "./RehearsalOverview";
 import { MemberBot, useBotAnimation } from "../constella/MemberBot";
-import { memberProgress, type ClaudeActivity } from "../constella/rehearsal";
+import { memberProgress, type DispatchActivity } from "../constella/rehearsal";
 import { StatusStrip } from "../constella/status-strip";
 import type { AgentProgress } from "../constella/overview/types";
 import type { Group, Member, Message } from "./types";
@@ -40,13 +40,13 @@ export function ChatWindow({
   renderSettings,
   onOpenSettings,
   headerAction,
-  claudeActivity,
+  activities,
   agents,
 }: {
   active?: boolean;
   light?: boolean;
   headerAction?: ReactNode;
-  claudeActivity?: ClaudeActivity | null;
+  activities?: readonly DispatchActivity[];
   onOpenSettings?: () => void;
   renderSettings?: (
     group: Group | undefined,
@@ -168,12 +168,17 @@ export function ChatWindow({
         });
         if (!stopped) {
           setSnapshot(data);
-          const known = data.groups.some((g) => g.id === selected && !g.archived);
+          const known = data.groups.some(
+            (g) => g.id === selected && !g.archived,
+          );
           if (!known) {
             const newest = data.groups
               .filter((g) => !g.archived && g.lastMessageAt)
-              .sort((a, b) => (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? ""))[0];
-            if (newest && newest.id !== data.activeGroupId) setSelected(newest.id);
+              .sort((a, b) =>
+                (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? ""),
+              )[0];
+            if (newest && newest.id !== data.activeGroupId)
+              setSelected(newest.id);
           }
           setError(undefined);
         }
@@ -239,7 +244,7 @@ export function ChatWindow({
               agents={memberProgress(
                 snapshot?.participants ?? [],
                 snapshot?.supervisorId,
-                claudeActivity?.group === group.id ? claudeActivity : undefined,
+                activities?.filter((activity) => activity.group === group.id),
               )}
             />
           )}
@@ -251,7 +256,7 @@ export function ChatWindow({
                   (member) => !member.isMe && member.id !== "xingyan",
                 ),
                 snapshot?.supervisorId,
-                claudeActivity?.group === group.id ? claudeActivity : undefined,
+                activities?.filter((activity) => activity.group === group.id),
               )}
               renderIcon={(member, index) =>
                 renderBot(member, !overviewOpen && index < 6)

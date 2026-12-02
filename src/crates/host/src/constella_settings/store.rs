@@ -73,12 +73,21 @@ impl Default for AgentSettings {
 
 impl AgentSettings {
     #[cfg(target_os = "macos")]
-    pub(super) fn claude_options(&self, group: &str) -> (Option<String>, Option<&'static str>) {
-        let local = self
-            .groups
-            .get(group)
-            .and_then(|agents| agents.get(&AgentId::ClaudeCode));
-        let global = self.global.get(&AgentId::ClaudeCode);
+    pub(crate) fn fields(
+        &self,
+        group: &str,
+        agent: &str,
+    ) -> (Option<String>, Option<&'static str>, Option<String>) {
+        let id = match agent {
+            "claude-code" => AgentId::ClaudeCode,
+            "codex" => AgentId::Codex,
+            "cursor" => AgentId::Cursor,
+            "opencode" => AgentId::Opencode,
+            "antigravity" => AgentId::Antigravity,
+            _ => return (None, None, None),
+        };
+        let local = self.groups.get(group).and_then(|agents| agents.get(&id));
+        let global = self.global.get(&id);
         let model = local
             .and_then(|fields| fields.model.as_ref())
             .or_else(|| global.and_then(|fields| fields.model.as_ref()))
@@ -90,9 +99,14 @@ impl AgentSettings {
                 ThinkingEffort::Low => "low",
                 ThinkingEffort::Medium => "medium",
                 ThinkingEffort::High => "high",
+                ThinkingEffort::Max if id == AgentId::Codex => "xhigh",
                 ThinkingEffort::Max => "max",
             });
-        (model, effort)
+        let role = local
+            .and_then(|fields| fields.role_description.as_ref())
+            .or_else(|| global.and_then(|fields| fields.role_description.as_ref()))
+            .cloned();
+        (model, effort, role)
     }
 
     pub(super) fn supervisor_id(&self, auto: &'static str) -> &'static str {

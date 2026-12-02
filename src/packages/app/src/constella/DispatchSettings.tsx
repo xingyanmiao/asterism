@@ -2,7 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Group } from "../chat/types";
 import type { LocalToolKind } from "./extensions/types";
-import type { ClaudeActivity } from "./rehearsal";
+import type { DispatchActivity } from "./rehearsal";
 import "./dispatch-settings.css";
 
 type Limits = { daily: number; hourly: number };
@@ -21,7 +21,7 @@ type DispatchConfig = {
 type ConfigView = {
   settings: DispatchConfig;
   notice: string | null;
-  activity: ClaudeActivity | null;
+  activities: DispatchActivity[];
   circuitNotice: string | null;
 };
 
@@ -53,6 +53,7 @@ export function useDispatchSettings() {
     settings?: DispatchConfig;
     paused?: boolean;
     claudeLive?: boolean;
+    codexLive?: boolean;
   }) {
     if (!isTauri()) return;
     if (saving.current) return;
@@ -117,7 +118,9 @@ export function PauseDispatch({
       type="button"
       className={compact ? "constella-dispatch-pause" : "constella-ext__select"}
       data-paused={paused}
-      data-running={dispatch.view?.activity?.status === "working"}
+      data-running={dispatch.view?.activities.some(
+        (activity) => activity.status === "working",
+      )}
       aria-pressed={paused}
       disabled={dispatch.busy || !dispatch.view}
       onClick={() => void dispatch.update({ paused: !paused })}
@@ -238,13 +241,19 @@ export function DispatchSettings({
                           type="checkbox"
                           role="switch"
                           checked={
-                            id === "claude-code" && settings.agents[id].live
+                            (id === "claude-code" || id === "codex") &&
+                            settings.agents[id].live
                           }
-                          disabled={id !== "claude-code"}
+                          disabled={
+                            dispatch.busy ||
+                            (id !== "claude-code" && id !== "codex")
+                          }
                           onChange={(event) =>
-                            void dispatch.update({
-                              claudeLive: event.target.checked,
-                            })
+                            void dispatch.update(
+                              id === "codex"
+                                ? { codexLive: event.target.checked }
+                                : { claudeLive: event.target.checked },
+                            )
                           }
                           aria-label={`${name} 真实叫醒`}
                           aria-describedby={`dispatch-live-${id}`}
@@ -252,7 +261,9 @@ export function DispatchSettings({
                         <span>真实叫醒</span>
                         <small id={`dispatch-live-${id}`}>
                           打开后会真的启动这个 Agent，消耗它的额度
-                          {id !== "claude-code" && "。下一阶段开放"}
+                          {id !== "claude-code" &&
+                            id !== "codex" &&
+                            "。当前只演练"}
                         </small>
                       </label>
                     )}

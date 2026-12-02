@@ -1,5 +1,5 @@
 use super::{config::Config, mutate::AVAILABLE_AGENTS};
-use chrono::{DateTime, Duration, NaiveDate, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -49,7 +49,7 @@ pub(super) struct Event {
     pub(super) message_id: String,
     sender: String,
     pub(super) target: Option<String>,
-    rule: Rule,
+    pub(super) rule: Rule,
     pub(super) decision: Decision,
     reason: Option<String>,
     chain_id: String,
@@ -65,6 +65,16 @@ pub(super) struct Event {
     pub(super) cost_usd: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) reply_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) parent_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) task: Option<Task>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) detail: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) command_event_count: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) line: Option<String>,
 }
 
 impl Event {
@@ -75,6 +85,11 @@ impl Event {
                 .target
                 .as_deref()
                 .is_some_and(|agent| config.can_wake(agent))
+            && match self.target.as_deref() {
+                Some("codex") => self.task.is_some(),
+                Some("claude-code") => self.rule != Rule::Handoff || self.parent_id.is_some(),
+                _ => false,
+            }
     }
 
     pub(super) fn is_trigger(&self) -> bool {
@@ -105,11 +120,28 @@ struct Link {
     depth: u32,
 }
 
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Task {
+    pub(super) title: String,
+    pub(super) steps: Vec<String>,
+    pub(super) steps_done: u8,
+}
+
+#[derive(Serialize, Deserialize)]
+pub(super) struct Handoff {
+    parent: Link,
+    parent_id: String,
+    task: Option<Task>,
+}
+
 #[derive(Default, Serialize, Deserialize)]
 struct GroupState {
     seen: BTreeSet<String>,
     incoming: BTreeMap<String, Link>,
     chain_wakes: BTreeMap<String, u32>,
+    #[serde(default)]
+    handoffs: BTreeMap<String, Handoff>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -121,30 +153,58 @@ pub(super) struct Ledger {
     pub(super) pending: BTreeMap<String, Vec<Event>>,
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", test))]
 impl Ledger {
-    pub(super) fn record_claude_reply(&mut self, group: &str, wake: &Event, id: &str) {
-        let seen = &mut self.groups.entry(group.into()).or_default().seen;
-        if !seen.insert(id.into()) {
-            return;
-        }
-        self.pending.entry(group.into()).or_default().push(Event {
+    pub(super) fn register_handoff(
+        &mut self,
+        group: &str,
+        wake: &Event,
+        id: &str,
+        task: Option<Task>,
+    ) {
+        self.groups
+            .entry(group.into())
+            .or_default()
+            .handoffs
+            .insert(
+                id.into(),
+                Handoff {
+                    parent: Link {
+                        id: wake.chain_id.clone(),
+                        depth: wake.depth,
+                    },
+                    parent_id: wake.message_id.clone(),
+                    task,
+                },
+            );
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl Event {
+    pub(super) fn blocked_assignment(&self, to: &str, reason: String) -> Self {
+        Self {
             at: Utc::now(),
-            message_id: id.into(),
+            message_id: format!("blocked-{}", uuid::Uuid::new_v4()),
             sender: "claude-code".into(),
-            target: None,
-            rule: Rule::ToXingyan,
-            decision: Decision::NoWake,
-            reason: None,
-            chain_id: wake.chain_id.clone(),
-            depth: wake.depth.saturating_add(1),
-            summary: "Claude 发给星衍 → 无需叫醒成员".into(),
+            target: Some(to.into()),
+            rule: Rule::Handoff,
+            decision: Decision::Blocked,
+            reason: Some(reason.clone()),
+            chain_id: self.chain_id.clone(),
+            depth: self.depth.saturating_add(1),
+            summary: format!("派给 {} 的任务被拦下：{reason}", agent_name(to)),
             trigger_title: None,
             outcome: None,
             tokens: None,
             cost_usd: None,
             reply_id: None,
-        });
+            parent_id: Some(self.message_id.clone()),
+            task: None,
+            detail: None,
+            command_event_count: None,
+            line: None,
+        }
     }
 }
 
@@ -162,172 +222,8 @@ pub(super) struct Candidate<'a> {
     pub(super) recipient: &'a str,
 }
 
-pub(super) struct Round<'a> {
-    config: &'a Config,
-    ledger: &'a mut Ledger,
-    supervisor: &'a str,
-    at: DateTime<Utc>,
-    admitted: u32,
-    pub(super) claude_busy: bool,
-}
-
-impl<'a> Round<'a> {
-    pub(super) fn new(
-        config: &'a Config,
-        ledger: &'a mut Ledger,
-        supervisor: &'a str,
-        at: DateTime<Utc>,
-        local_date: NaiveDate,
-    ) -> Self {
-        if ledger.day != Some(local_date) {
-            ledger.day = Some(local_date);
-            ledger.daily.clear();
-        }
-        ledger
-            .hourly
-            .retain(|entry| entry.at > at - Duration::hours(1));
-        Self {
-            config,
-            ledger,
-            supervisor,
-            at,
-            admitted: 0,
-            claude_busy: false,
-        }
-    }
-
-    pub(super) fn evaluate(&mut self, input: Candidate<'_>) -> Option<Event> {
-        let group = self.ledger.groups.entry(input.group.into()).or_default();
-        if !group.seen.insert(input.id.into()) {
-            return None;
-        }
-
-        let (rule, target) = if input.sender != "xingyan"
-            && !input.members.iter().any(|member| member == input.sender)
-        {
-            (Rule::UnknownSender, None)
-        } else {
-            route(input.sender, input.recipient, self.supervisor)
-        };
-        let parent = (input.sender != "xingyan")
-            .then(|| group.incoming.get(input.sender))
-            .flatten();
-        let link = match parent {
-            Some(link) => Link {
-                id: link.id.clone(),
-                depth: link.depth.saturating_add(1),
-            },
-            None => Link {
-                id: input.id.into(),
-                depth: 1,
-            },
-        };
-
-        let reason = target.and_then(|agent| {
-            let name = agent_name(agent);
-            if !AVAILABLE_AGENTS.contains(&agent)
-                || !input.members.iter().any(|member| member == agent)
-            {
-                return Some(format!("{name} 不在本群的可派活成员中"));
-            }
-            let limits = self.config.limits(input.group, agent);
-            let daily = self.ledger.daily.get(agent).copied().unwrap_or_default();
-            let hourly = self
-                .ledger
-                .hourly
-                .iter()
-                .filter(|wake| wake.agent == agent)
-                .count();
-            let chain_wakes = group.chain_wakes.get(&link.id).copied().unwrap_or_default();
-            if self.config.paused {
-                Some("已全部暂停".into())
-            } else if daily >= limits.daily {
-                Some(format!("{name} 今日已到 {} 次", limits.daily))
-            } else if hourly >= limits.hourly as usize {
-                Some(format!("{name} 最近一小时已到 {} 次", limits.hourly))
-            } else if self.ledger.hourly.len() >= self.config.global_hourly as usize {
-                Some(format!(
-                    "全局最近一小时已到 {} 次",
-                    self.config.global_hourly
-                ))
-            } else if self.admitted >= self.config.concurrent {
-                Some(format!("本轮演练并发已到 {} 个", self.config.concurrent))
-            } else if self.config.can_wake(agent) && self.claude_busy {
-                Some("Claude 正在回复另一条消息".into())
-            } else if chain_wakes >= self.config.chain_wakes {
-                Some(format!("本任务链已到 {} 次叫醒", self.config.chain_wakes))
-            } else if link.depth > self.config.chain_depth {
-                Some(format!("超出任务链深度 {} 层", self.config.chain_depth))
-            } else {
-                None
-            }
-        });
-
-        let (decision, summary) = match (target, &reason) {
-            (_, Some(reason)) => (Decision::Blocked, format!("被拦下：{reason}")),
-            (Some(agent), None) => {
-                self.admitted += 1;
-                *self.ledger.daily.entry(agent.into()).or_default() += 1;
-                self.ledger.hourly.push_back(Wake {
-                    at: self.at,
-                    agent: agent.into(),
-                });
-                *group.chain_wakes.entry(link.id.clone()).or_default() += 1;
-                group.incoming.insert(agent.into(), link.clone());
-                let address = if rule == Rule::DefaultSupervisor {
-                    "全体"
-                } else {
-                    agent_name(agent)
-                };
-                let note = if rule == Rule::DefaultSupervisor {
-                    "（默认主管）"
-                } else {
-                    ""
-                };
-                (
-                    Decision::WouldWake,
-                    format!(
-                        "{} @{address} → 本来会叫醒 {}{note}",
-                        agent_name(input.sender),
-                        agent_name(agent)
-                    ),
-                )
-            }
-            (None, None) => (
-                Decision::NoWake,
-                match rule {
-                    Rule::ToXingyan => {
-                        format!("{} 发给星衍 → 无需叫醒成员", agent_name(input.sender))
-                    }
-                    Rule::AgentBroadcast => {
-                        format!("{} 发给全体 → 无需叫醒成员", agent_name(input.sender))
-                    }
-                    _ => format!(
-                        "{} 不是本群派活成员 → 无需叫醒成员",
-                        agent_name(input.sender)
-                    ),
-                },
-            ),
-        };
-        Some(Event {
-            at: self.at,
-            message_id: input.id.into(),
-            sender: input.sender.into(),
-            target: target.map(str::to_owned),
-            rule,
-            decision,
-            reason,
-            chain_id: link.id,
-            depth: link.depth,
-            summary,
-            trigger_title: None,
-            outcome: None,
-            tokens: None,
-            cost_usd: None,
-            reply_id: None,
-        })
-    }
-}
+mod round;
+pub(super) use round::Round;
 
 #[cfg(test)]
 mod tests;
