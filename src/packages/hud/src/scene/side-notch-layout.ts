@@ -32,10 +32,10 @@ export const SIDE_NOTCH_STRIP_PAD_MAX = 8;
 export const SIDE_NOTCH_RADIUS_MAX = 14;
 
 /** Fixed expanded panel visual metrics (independent of narrow-strip sliders). */
-export const SIDE_NOTCH_EXPANDED_MARK_V = 30;
+export const SIDE_NOTCH_EXPANDED_MARK_V = 28;
 export const SIDE_NOTCH_EXPANDED_FONT_V = 12;
 export const SIDE_NOTCH_EXPANDED_MIN_LABEL = 26;
-export const SIDE_NOTCH_EXPANDED_MARK_H = 28;
+export const SIDE_NOTCH_EXPANDED_MARK_H = 26;
 export const SIDE_NOTCH_EXPANDED_FONT_H = 12;
 export const SIDE_NOTCH_EXPANDED_CELL_H = 48;
 export const SIDE_NOTCH_EXPANDED_SINGLE_CELL_H = 45;
