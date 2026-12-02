@@ -14,14 +14,31 @@ import type { HUDNativePointer } from "./useHUDInteraction";
 export function RestZone({
   rest,
   nativePointer,
+  followMark,
   entered,
   domExited,
+  openAtTop,
+  vendorUnderPointer,
+  hovered,
+  pin,
   considerDrag,
 }: {
   rest: Rest;
   nativePointer?: HUDNativePointer;
+  followMark: (event: { clientX: number; clientY: number }) => void;
   entered: (optionDown?: boolean) => void;
   domExited: (event?: { relatedTarget?: EventTarget | null }) => void;
+  openAtTop: (event: {
+    clientX: number;
+    clientY: number;
+    altKey: boolean | null;
+  }) => void;
+  vendorUnderPointer: (event: {
+    clientX: number;
+    clientY: number;
+  }) => string | null;
+  hovered: string | null;
+  pin: (key?: string) => void;
   considerDrag: (event: ReactPointerEvent<HTMLDivElement>) => void;
 }) {
   const { zone, shape, bar, glow, folded, edge } = rest;
@@ -40,9 +57,21 @@ export function RestZone({
       data-folded={folded || undefined}
       style={{ ...position(zone), zIndex: 1, userSelect: "none" }}
       onPointerEnter={(event) => {
-        if (!nativePointer) entered(event.altKey);
+        if (!nativePointer) {
+          followMark(event);
+          entered(event.altKey);
+        }
+      }}
+      onPointerMove={(event) => {
+        if (nativePointer) return;
+        followMark(event);
+        openAtTop(event);
       }}
       onPointerLeave={domExited}
+      onClick={(event) => {
+        const key = vendorUnderPointer(event) ?? hovered;
+        if (key) pin(key);
+      }}
       onPointerDownCapture={considerDrag}
     >
       {bar && glow && (

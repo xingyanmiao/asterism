@@ -52,18 +52,39 @@ export function intoEdge(edge: HUDEdge, by: number): string {
  * logos' strip flush against the edge, or faded back into the edge behind
  * a bar or nothing. Nothing at all for a dock that never folds, and only
  * the transition while it is out. */
-export function restingDockStyle(rest: Rest | undefined): CSSProperties {
+export function restingDockStyle(
+  rest: Rest | undefined,
+  options?: { light?: boolean; alpha?: number },
+): CSSProperties {
   if (!rest) return {};
   const { style, folded, edge, shape, logos, reduceMotion } = rest;
   if (style === "logos") {
     const transition = restTransition(
-      ["width", "height", "padding", "gap", "margin", "border-radius"],
+      [
+        "width",
+        "height",
+        "padding",
+        "gap",
+        "margin",
+        "border-radius",
+        "box-shadow",
+      ],
       reduceMotion,
     );
     if (!folded) return { transition };
+    const alpha = options?.alpha ?? 1;
+    const light = options?.light ?? false;
+    const outline = light
+      ? `rgba(0,0,0,${(0.12 * alpha).toFixed(3)})`
+      : `rgba(255,255,255,${(0.085 * alpha).toFixed(3)})`;
+    const drop = light
+      ? `0 4px 16px rgba(0,0,0,${(0.14 * alpha).toFixed(3)})`
+      : `0 4px 18px rgba(0,0,0,${(0.32 * alpha).toFixed(3)})`;
     return {
       width: shape.width,
       height: shape.height,
+      alignItems: "center",
+      justifyContent: "center",
       marginTop: 0,
       marginRight: 0,
       marginBottom: 0,
@@ -74,6 +95,7 @@ export function restingDockStyle(rest: Rest | undefined): CSSProperties {
       paddingLeft: logos.pad,
       gap: logos.gap,
       borderRadius: innerCorners(edge, logos.radius),
+      ...(options ? { boxShadow: `inset 0 0 0 1px ${outline}, ${drop}` } : {}),
       transition,
     };
   }
@@ -106,8 +128,9 @@ export function flushWith(edge: HUDEdge): CSSProperties {
 }
 
 /** A mark's parts while its dock rests as its logos (`compact`) and while it
- * is out: the logo stays as it is, while the ring fades into it and the
- * bars and figures fold away to nothing. */
+ * is out: the logo stays crisp (scaling smoothly when `compactSize` exceeds
+ * `metrics.logo`), while the ring fades into it and the bars and figures fold
+ * away horizontally to nothing. */
 export function compactMark(
   compact: boolean,
   metrics: Pick<
@@ -115,10 +138,15 @@ export function compactMark(
     "mark" | "logo" | "labelGap" | "bar" | "label" | "font"
   >,
   reduceMotion: boolean,
-): Record<"button" | "mark" | "ring" | "figures", CSSProperties> {
+  compactSize?: number,
+): Record<"button" | "mark" | "logo" | "ring" | "figures", CSSProperties> {
   const motion = (properties: string[]) =>
     restTransition(properties, reduceMotion);
-  const side = compact ? metrics.logo : metrics.mark;
+  const foldedSide = compactSize ?? metrics.logo;
+  const side = compact ? foldedSide : metrics.mark;
+  const renderLogo = Math.max(metrics.logo, foldedSide);
+  const logoScale =
+    renderLogo > 0 ? (compact ? foldedSide : metrics.logo) / renderLogo : 1;
   return {
     button: {
       gap: compact ? 0 : metrics.labelGap,
@@ -128,6 +156,14 @@ export function compactMark(
       width: side,
       height: side,
       transition: motion(["width", "height"]),
+    },
+    logo: {
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
+      transform: logoScale === 1 ? undefined : `scale(${logoScale})`,
+      transformOrigin: "center",
+      transition: motion(["transform"]),
     },
     ring: {
       position: "absolute",
@@ -146,9 +182,8 @@ export function compactMark(
       maxWidth: compact
         ? 0
         : metrics.bar + metrics.labelGap + metrics.label + metrics.font,
-      maxHeight: compact ? 0 : Math.max(metrics.mark, metrics.font * 2),
       opacity: compact ? 0 : 1,
-      transition: motion(["max-width", "max-height", "opacity"]),
+      transition: motion(["max-width", "opacity"]),
     },
   };
 }

@@ -46,6 +46,7 @@ export function AgentMark({
   setHovered,
   pin,
   compact,
+  compactLogoSize,
 }: {
   vendor: HUDVendor;
   index: number;
@@ -68,13 +69,21 @@ export function AgentMark({
   pin: (key?: string) => void;
   /** Folded to its logo; undefined where the dock never rests as its logos. */
   compact?: boolean;
+  /** Target logo size when folded (e.g. 24px for side-notch). */
+  compactLogoSize?: number;
 }) {
   const format = useFormat();
   const { quotaDisplay } = format;
   // A ring's figure is text: on a see-through ground, its level's see-through shade.
   const figureColor = useMarkLevelText(light);
   const parts =
-    compact === undefined ? null : compactMark(compact, metrics, reduceMotion);
+    compact === undefined
+      ? null
+      : compactMark(compact, metrics, reduceMotion, compactLogoSize);
+  const renderLogoSize =
+    compact === undefined
+      ? metrics.logo
+      : Math.max(metrics.logo, compactLogoSize ?? metrics.logo);
   const bars = config.mode === "simple" && metrics.bar > 0 && (
     <MarkBars
       items={markItems(vendor, quotaDisplay, config.panelLayout)}
@@ -157,75 +166,88 @@ export function AgentMark({
             styles={parts?.ring}
           />
         )}
-        <BotMark
-          source={vendor.name}
-          size={metrics.logo}
-          light={light}
-          enabled={config.botLogos}
-          hovered={
-            ((hovered === vendor.key && pointerInside) ||
-              (open &&
-                !sender &&
-                (!focusedVendor || focusedVendor.key === vendor.key))) &&
-            !dragVisual
+        <span
+          style={
+            parts?.logo ?? {
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }
           }
-          state={(() => {
-            const state =
-              botDirections?.[vendor.key]?.state ??
-              botState({
-                look:
-                  vendor.waiting > 0
-                    ? "permission"
-                    : vendor.working > 0
-                      ? "plain"
-                      : "idle",
-              });
-            const facesCard = sender
-              ? vendorKey(sender.source) === vendor.key
-              : open && (!focusedVendor || focusedVendor.key === vendor.key);
-            return {
-              ...state,
-              facing:
-                isAttention(state.look) && facesCard
-                  ? facingFromEdge(edge)
-                  : null,
-            };
-          })()}
-          cue={(() => {
-            const direction = botDirections?.[vendor.key];
-            return direction
-              ? dockMemory.current.cue(
-                  vendor.key,
-                  direction.cue,
-                  direction.state.badge,
-                  performance.now() / 1000,
-                )
-              : null;
-          })()}
-          staysBot={false}
-          aim={
-            nativePointer?.point
-              ? (() => {
-                  const centerX =
-                    strip.x +
-                    (horizontal(edge)
-                      ? metrics.centers[index]
-                      : metrics.padding.left + metrics.mark / 2);
-                  const centerY =
-                    strip.y +
-                    (horizontal(edge)
-                      ? metrics.padding.top + metrics.mark / 2
-                      : metrics.centers[index]);
-                  const dx = nativePointer.point!.x - centerX,
-                    dy = nativePointer.point!.y - centerY,
-                    distance = Math.hypot(dx, dy);
-                  return distance < 1
-                    ? ([0, 0] as const)
-                    : ([dx / (distance + 120), dy / (distance + 120)] as const);
-                })()
-              : undefined
-          }
-        />
+        >
+          <BotMark
+            source={vendor.name}
+            size={renderLogoSize}
+            light={light}
+            enabled={config.botLogos}
+            hovered={
+              ((hovered === vendor.key && pointerInside) ||
+                (open &&
+                  !sender &&
+                  (!focusedVendor || focusedVendor.key === vendor.key))) &&
+              !dragVisual
+            }
+            state={(() => {
+              const state =
+                botDirections?.[vendor.key]?.state ??
+                botState({
+                  look:
+                    vendor.waiting > 0
+                      ? "permission"
+                      : vendor.working > 0
+                        ? "plain"
+                        : "idle",
+                });
+              const facesCard = sender
+                ? vendorKey(sender.source) === vendor.key
+                : open && (!focusedVendor || focusedVendor.key === vendor.key);
+              return {
+                ...state,
+                facing:
+                  isAttention(state.look) && facesCard
+                    ? facingFromEdge(edge)
+                    : null,
+              };
+            })()}
+            cue={(() => {
+              const direction = botDirections?.[vendor.key];
+              return direction
+                ? dockMemory.current.cue(
+                    vendor.key,
+                    direction.cue,
+                    direction.state.badge,
+                    performance.now() / 1000,
+                  )
+                : null;
+            })()}
+            staysBot={false}
+            aim={
+              nativePointer?.point
+                ? (() => {
+                    const centerX =
+                      strip.x +
+                      (horizontal(edge)
+                        ? metrics.centers[index]
+                        : metrics.padding.left + metrics.mark / 2);
+                    const centerY =
+                      strip.y +
+                      (horizontal(edge)
+                        ? metrics.padding.top + metrics.mark / 2
+                        : metrics.centers[index]);
+                    const dx = nativePointer.point!.x - centerX,
+                      dy = nativePointer.point!.y - centerY,
+                      distance = Math.hypot(dx, dy);
+                    return distance < 1
+                      ? ([0, 0] as const)
+                      : ([
+                          dx / (distance + 120),
+                          dy / (distance + 120),
+                        ] as const);
+                  })()
+                : undefined
+            }
+          />
+        </span>
         {vendor.waiting > 0 && (
           <span
             aria-hidden="true"

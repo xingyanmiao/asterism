@@ -125,13 +125,17 @@ export function dockEnds(
   };
   const sender = find(flight.from);
   const receiver = find(flight.to);
-  // The clipboard's end sits off the strip: the receiver's strip, or the
-  // HUD's own when the receiver is still to appear.
+  // Prefer the visible mark strip (folded side-notch or expanded) so planes
+  // launch flush against the strip's visible edge, falling back to the outer container.
   const shelf = (
     [sender, receiver]
-      .map((element) => element?.closest(".hud-resting-strip"))
+      .map(
+        (element) =>
+          element?.closest(".hud-mark-strip") ??
+          element?.closest(".hud-resting-strip"),
+      )
       .find(Boolean) ??
-    [...root.querySelectorAll(".hud-resting-strip")].find(
+    [...root.querySelectorAll(".hud-mark-strip, .hud-resting-strip")].find(
       (element) => !element.closest("[data-hud-measurement]"),
     )
   )?.getBoundingClientRect();

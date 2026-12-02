@@ -6,21 +6,20 @@ import {
   type RefObject,
 } from "react";
 import type { Approval, IslandEvent } from "@agent-hud/protocol";
-import { horizontal, type HUDRect, type StripMetrics } from "../geometry";
+import type { HUDRect, StripMetrics } from "../geometry";
 import type { HUDConfig, HUDEdge, HUDVendor } from "../model";
+import {
+  activeStripHitGeometry,
+  findVendorUnderPointer,
+  isHUDInteractiveTarget,
+  pointInAnyRect,
+  type HUDNativePointer,
+} from "./hud-pointer-hit";
+import type { Rest } from "./rest";
 import { useAlertPresentation } from "./useAlertPresentation";
 import type { HUDDragPreview } from "./useHUDDrag";
 
-/** Native input is authoritative while a transparent host toggles mouse passthrough. */
-export interface HUDNativePointer {
-  inside: boolean;
-  point: { x: number; y: number } | null;
-  buttons: number | null;
-  altKey: boolean | null;
-  ctrlKey: boolean | null;
-  metaKey: boolean | null;
-  shiftKey: boolean | null;
-}
+export type { HUDNativePointer } from "./hud-pointer-hit";
 
 export interface UseHUDInteractionArgs {
   config: HUDConfig;
@@ -62,6 +61,7 @@ export interface UseHUDInteractionArgs {
   pinned?: boolean;
   envelopeRects?: readonly HUDRect[];
   onCloseConstella?: () => void;
+  rest?: Rest;
 }
 
 export function useHUDInteraction({
@@ -103,13 +103,11 @@ export function useHUDInteraction({
   pinned = false,
   envelopeRects,
   onCloseConstella,
+  rest,
 }: UseHUDInteractionArgs) {
   useEffect(() => {
-    if (typing) {
-      forceOpen();
-    } else if (!pointerInside) {
-      leave();
-    }
+    if (typing) forceOpen();
+    else if (!pointerInside) leave();
   }, [typing]);
 
   useEffect(() => {
@@ -171,29 +169,28 @@ export function useHUDInteraction({
   ]);
 
   function vendorUnderPointer(event: { clientX: number; clientY: number }) {
-    const bounds = scene.current?.getBoundingClientRect();
-    if (!bounds || config.mode === "notch") return null;
-    const x = event.clientX - bounds.left - strip.x,
-      y = event.clientY - bounds.top - strip.y;
-    if (x < 0 || y < 0 || x > strip.width || y > strip.height) return null;
-    const along = horizontal(edge) ? x : y;
-    let index = -1,
-      distance = Infinity;
-    metrics.centers.forEach((center, candidate) => {
-      if (Math.abs(center - along) < distance) {
-        index = candidate;
-        distance = Math.abs(center - along);
-      }
+    const hit = activeStripHitGeometry(
+      strip,
+      metrics.centers,
+      vendors.length,
+      rest,
+    );
+    return findVendorUnderPointer({
+      clientX: event.clientX,
+      clientY: event.clientY,
+      bounds: scene.current?.getBoundingClientRect(),
+      mode: config.mode,
+      edge,
+      strip: hit.strip,
+      centers: hit.centers,
+      vendors,
     });
-    return vendors[index]?.key ?? null;
   }
 
   function followMark(event: { clientX: number; clientY: number }) {
     if (dragCandidate.current || dragPreview) return;
     const key = vendorUnderPointer(event);
-    if (key && key !== hovered) {
-      setHovered(key);
-    }
+    if (key && key !== hovered) setHovered(key);
   }
 
   /** At the very top of the screen, the pointer opens the panel at once. */
@@ -243,15 +240,7 @@ export function useHUDInteraction({
     }
     if (dragVisual || dragCandidate.current) return;
     const pt = nativePointer.point;
-    const onEnvelope = Boolean(
-      envelopeRects?.some(
-        (r) =>
-          pt.x >= r.x &&
-          pt.x <= r.x + r.width &&
-          pt.y >= r.y &&
-          pt.y <= r.y + r.height,
-      ),
-    );
+    const onEnvelope = pointInAnyRect(pt, envelopeRects);
     if (onEnvelope && !open) return;
     const bounds = scene.current?.getBoundingClientRect();
     const client = {
@@ -271,6 +260,7 @@ export function useHUDInteraction({
     hoverPhase,
     strip.x,
     strip.width,
+    rest?.folded,
     config.requiresOptionToOpen,
     config.openImmediatelyAtTop,
     width,
@@ -281,14 +271,7 @@ export function useHUDInteraction({
 
   const domExited = (event?: { relatedTarget?: EventTarget | null }) => {
     if (nativePointer) return;
-    if (
-      event?.relatedTarget instanceof Element &&
-      event.relatedTarget.closest(
-        ".hud-resting-strip, .hud-rest-zone, .hud-expanded-surface, .hud-grab-surface, .hud-hover-floor, .hud-dock-end, .hud-envelope",
-      )
-    ) {
-      return;
-    }
+    if (isHUDInteractiveTarget(event?.relatedTarget)) return;
     exited();
   };
 

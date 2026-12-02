@@ -125,7 +125,10 @@ export function HUDMarkStrip({
                   border: 0,
                   boxShadow: `inset 0 0 0 1px ${outline}`,
                   backdropFilter: undefined,
-                  ...restingDockStyle(rest),
+                  ...restingDockStyle(rest, {
+                    light,
+                    alpha: 1 - config.solidTransparency,
+                  }),
                 }
               : {
                   width: strip.width,
@@ -158,6 +161,9 @@ export function HUDMarkStrip({
               setHovered={setHovered}
               pin={pin}
               compact={rest?.style === "logos" ? rest.folded : undefined}
+              compactLogoSize={
+                rest?.style === "logos" ? rest.logos.mark : undefined
+              }
             />
           ))}
         </div>

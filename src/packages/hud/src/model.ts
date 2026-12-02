@@ -122,7 +122,12 @@ export interface HUDConfig {
   animations: boolean;
 }
 
-export const defaultHUDConfig: HUDConfig = hudDefaults as HUDConfig;
+export const defaultHUDConfig: HUDConfig = {
+  ...(hudDefaults as HUDConfig),
+  // Constella side-notch default: icons-only strip at rest, expand on hover.
+  autoHide: true,
+  restStyle: "logos",
+};
 
 export { HUD_METRICS } from "./hud-metrics.ts";
 

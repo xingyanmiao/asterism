@@ -3,6 +3,7 @@
  * that is a bar, the bar's length, thickness and colour. The glow round the
  * bar is the Glow section's. */
 import type { HUDConfig, RestStyle } from "@agent-hud/hud/model";
+import { useFormat } from "@agent-hud/ui/format-context";
 import { Row, Section } from "../SettingsPrimitives";
 import { Segments, ToggleRow } from "../SettingsControls";
 import { displayControls, type DisplayProps } from "./controls";
@@ -11,7 +12,11 @@ import { displayControls, type DisplayProps } from "./controls";
 const AUTOMATIC = "linear-gradient(135deg, #f2f2f7 50%, #1c1c1e 50%)";
 
 /** What each choice leaves at the edge, in a sentence. */
-function restSubtitle(style: RestStyle, t: DisplayProps["t"]): string {
+function restSubtitle(
+  style: RestStyle,
+  t: DisplayProps["t"],
+  zh: boolean,
+): string {
   switch (style) {
     case "bar":
       return t(
@@ -20,7 +25,9 @@ function restSubtitle(style: RestStyle, t: DisplayProps["t"]): string {
     case "hidden":
       return t("Nothing stays on screen.");
     default:
-      return t("Only the logos stay.");
+      return zh
+        ? "贴在屏幕边上，平时只留图标，鼠标移上展开数字。"
+        : "Only the logos stay at the screen edge; hover to expand numbers.";
   }
 }
 
@@ -38,17 +45,19 @@ function barColours(t: DisplayProps["t"]): [string, string][] {
   ];
 }
 
-/** Auto-hide, for a Simple HUD only. */
+/** Side-notch / auto-hide, for a Simple HUD only. */
 export function AutoHideSection({ config, update, t }: DisplayProps) {
+  const { language } = useFormat();
   if (config.mode !== "simple") return null;
+  const zh = language.startsWith("zh");
   return (
-    <Section title={t("Auto-hide")}>
-      <RestRows config={config} update={update} t={t} />
+    <Section title={zh ? "侧刘海" : "Side notch"}>
+      <RestRows config={config} update={update} t={t} zh={zh} />
     </Section>
   );
 }
 
-function RestRows({ config, update, t }: DisplayProps) {
+function RestRows({ config, update, t, zh }: DisplayProps & { zh: boolean }) {
   const { slider, pt } = displayControls({ config, update, t });
   // `dock`, saved by an earlier build, leaves the logos once Auto-hide is on.
   const style: RestStyle =
@@ -56,20 +65,32 @@ function RestRows({ config, update, t }: DisplayProps) {
   return (
     <>
       <ToggleRow
-        title={t("Hide when idle")}
-        subtitle={t(
-          "While nothing needs it, the HUD steps back against its edge. Pointing at the edge, or a request or message, brings it back.",
-        )}
+        title={
+          zh
+            ? "侧刘海：平时只显示图标，悬停展开"
+            : "Side notch: icons only until hovered"
+        }
+        subtitle={
+          zh
+            ? "开启后贴边收起为图标窄条，鼠标移上展开数字；关闭后数字常驻。"
+            : "Fold to an icons-only edge strip at rest and expand on hover. Turn off to keep numbers visible."
+        }
         checked={config.autoHide}
-        change={(autoHide) => update({ autoHide })}
+        change={(autoHide) =>
+          update(
+            autoHide && config.restStyle === "dock"
+              ? { autoHide, restStyle: "logos" }
+              : { autoHide },
+          )
+        }
       />
       {config.autoHide && (
-        <Row title={t("At the edge")} subtitle={restSubtitle(style, t)}>
+        <Row title={t("At the edge")} subtitle={restSubtitle(style, t, zh)}>
           <Segments
             label={t("At the edge")}
             value={style}
             options={[
-              ["logos", t("Logos")],
+              ["logos", zh ? "仅图标" : t("Logos")],
               ["bar", t("Bar")],
               ["hidden", t("Nothing")],
             ]}

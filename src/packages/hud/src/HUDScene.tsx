@@ -35,6 +35,7 @@ import { useEndPanels } from "./ends/useEndPanels";
 import { useInspectView } from "./inspect/useClipEnd";
 import { RestingStrip } from "./scene/RestingStrip";
 import { useRest } from "./scene/useRest";
+import { resolveHUDLayer } from "./scene/hud-layer-machine";
 import { HoverFloor, SceneBackdrop } from "./scene/SceneFloors";
 import { usePanelHandoffs } from "./scene/usePanelHandoffs";
 import { useScenePanel } from "./scene/useScenePanel";
@@ -305,22 +306,6 @@ export function HUDScene({
     constella,
   });
   const { edge, strip, light, focusedVendor, frame, cardVisible } = layout;
-  const constellaEnvelopes = useConstellaSceneEnvelopes({
-    constella,
-    mode: config.mode,
-    edge,
-    strip,
-    metrics,
-    vendors,
-    frame,
-    cardVisible,
-    screen,
-    setHovered,
-    setPinned,
-    suppressHover,
-    forceOpen,
-    collapse,
-  });
 
   // A Simple dock that rests folds while nothing needs it.
   const rest = useRest({
@@ -332,9 +317,10 @@ export function HUDScene({
     vendors,
     light,
     reduceMotion,
+    sideNotch: constella.enabled,
     glow: { hidden: glowHidden, colors: glowColors, alert: glowFlash },
     gate: {
-      open: open || pinned || state.phase !== "collapsed",
+      open: open || pinned || Boolean(constella.openedEnvelopeVendor),
       pointerInside,
       cardVisible,
       alert:
@@ -348,6 +334,32 @@ export function HUDScene({
       guide: Boolean(guide),
       typing,
     },
+  });
+  const hudLayer = resolveHUDLayer({
+    sideNotchEnabled: rest?.style === "logos",
+    folded: Boolean(rest?.folded),
+    surfaceOpen: open,
+    pinned,
+    hoveredVendor: hovered,
+    envelopeOpen: Boolean(constella.openedEnvelopeVendor),
+    dragging,
+  });
+  const constellaEnvelopes = useConstellaSceneEnvelopes({
+    constella,
+    mode: config.mode,
+    edge,
+    strip,
+    metrics,
+    rest,
+    vendors,
+    frame,
+    cardVisible,
+    screen,
+    setHovered,
+    setPinned,
+    suppressHover,
+    forceOpen,
+    collapse,
   });
   const { heldFrame, trackPointer } = useHeldFrame({
     cardVisible,
@@ -408,6 +420,7 @@ export function HUDScene({
     pinned,
     envelopeRects: constellaEnvelopes.rects,
     onCloseConstella: constella.closeEnvelope,
+    rest,
   });
 
   const { openSettings, listedSessions, footer } = usePanelHandoffs({
@@ -451,6 +464,7 @@ export function HUDScene({
           className={`hud-scene ${className}`}
           data-mode={config.mode}
           data-edge={edge}
+          data-layer={hudLayer}
           data-hover={state.phase}
           data-open={open}
           data-pinned={pinned}

@@ -32,7 +32,7 @@
   "greyNumberOpacity": 1,
   "shortestWindowFirst": false,
   "separatesAgents": false,
-  "autoHide": false,
+  "autoHide": true,
   "restStyle": "logos",
   "restBarLength": 64,
   "restBarThickness": 4,

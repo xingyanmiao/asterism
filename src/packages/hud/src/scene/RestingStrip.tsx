@@ -151,8 +151,13 @@ export function RestingStrip({
         <RestZone
           rest={rest}
           nativePointer={nativePointer}
+          followMark={followMark}
           entered={entered}
           domExited={domExited}
+          openAtTop={openAtTop}
+          vendorUnderPointer={vendorUnderPointer}
+          hovered={hovered}
+          pin={pin}
           considerDrag={considerDrag}
         />
       )}

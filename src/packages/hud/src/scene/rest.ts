@@ -10,8 +10,12 @@ import { hudGround } from "./hud-ground.ts";
 
 /** How deep the edge stays live where the dock hides, in points. */
 export const REST_EDGE = 4;
-/** How long the dock takes to fold or unfold, in milliseconds. */
-export const REST_MS = 240;
+/** How long the dock takes to fold or unfold, in milliseconds (150–200ms target). */
+export const REST_MS = 180;
+/** Side-notch icon strip sizing: ~24px icons with ~8px side padding. */
+export const SIDE_NOTCH_ICON_MIN = 24;
+export const SIDE_NOTCH_PAD_MIN = 8;
+export const SIDE_NOTCH_RADIUS_MAX = 14;
 
 /** The ways a dock rests that fold it. */
 export type FoldStyle = Exclude<RestStyle, "dock">;
@@ -65,10 +69,22 @@ export function mayRest(gate: RestGate): boolean {
 }
 
 /** A dock resting as its logos: each logo alone, without its ring or
- * figures, at the size it has in the dock, the strip drawn close round them. */
+ * figures, at the size it has in the dock (or ~24px with ~8px padding in
+ * Constella's side-notch style), the strip drawn close round them. */
 export function logoStrip(
   metrics: Pick<StripMetrics, "logo" | "gap" | "radius">,
+  options?: { sideNotch?: boolean },
 ) {
+  if (options?.sideNotch) {
+    const mark = Math.max(SIDE_NOTCH_ICON_MIN, metrics.logo);
+    const pad = Math.max(SIDE_NOTCH_PAD_MIN, Math.round(mark * 0.33));
+    return {
+      mark,
+      pad,
+      gap: Math.max(6, Math.round(metrics.gap * 0.85)),
+      radius: Math.min(SIDE_NOTCH_RADIUS_MAX, Math.round(mark / 2 + pad)),
+    };
+  }
   const mark = metrics.logo;
   const pad = Math.max(3, Math.round(mark * 0.3));
   return {
@@ -77,6 +93,20 @@ export function logoStrip(
     gap: Math.max(3, Math.round(metrics.gap * 0.75)),
     radius: Math.min(metrics.radius, Math.round(mark / 2 + pad)),
   };
+}
+
+/** Center coordinates along the strip's primary axis for each logo in a folded logos strip. */
+export function restLogoCenters(
+  logos: Pick<ReturnType<typeof logoStrip>, "mark" | "pad" | "gap">,
+  count: number,
+): number[] {
+  const centers: number[] = [];
+  let along = logos.pad;
+  for (let i = 0; i < count; i++) {
+    centers.push(along + logos.mark / 2);
+    along += logos.mark + logos.gap;
+  }
+  return centers;
 }
 
 const across = (edge: HUDEdge) => edge === "top" || edge === "bottom";
@@ -136,9 +166,10 @@ export function restShape(
   screen: { width: number; height: number },
   metrics: Pick<StripMetrics, "logo" | "gap" | "radius">,
   count: number,
+  options?: { sideNotch?: boolean },
 ): HUDRect {
   if (style === "logos") {
-    const logos = logoStrip(metrics);
+    const logos = logoStrip(metrics, options);
     const deep = logos.mark + logos.pad * 2;
     const long =
       count > 0

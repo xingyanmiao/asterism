@@ -22,6 +22,7 @@ import {
 } from "../constella-envelope";
 import type { HUDRect, StripMetrics } from "../geometry";
 import type { HUDConfig, HUDEdge, HUDVendor } from "../model";
+import { restLogoCenters, type Rest } from "./rest";
 
 export interface ConstellaHudController {
   enabled: boolean;
@@ -204,6 +205,7 @@ export function useConstellaSceneEnvelopes({
   edge,
   strip,
   metrics,
+  rest,
   vendors,
   frame,
   cardVisible,
@@ -219,6 +221,7 @@ export function useConstellaSceneEnvelopes({
   edge: HUDEdge;
   strip: HUDRect;
   metrics: StripMetrics;
+  rest?: Rest;
   vendors: HUDVendor[];
   frame: HUDRect;
   cardVisible: boolean;
@@ -229,12 +232,27 @@ export function useConstellaSceneEnvelopes({
   forceOpen: () => void;
   collapse: () => void;
 }) {
+  const foldedLogos = Boolean(rest?.style === "logos" && rest.folded);
   const placements: ConstellaEnvelopePlacement[] = useMemo(() => {
     if (!constella.enabled || mode === "notch") return [];
+    const anchorStrip = foldedLogos && rest ? rest.shape : strip;
+    const anchorMetrics =
+      foldedLogos && rest
+        ? {
+            centers: restLogoCenters(rest.logos, vendors.length),
+            mark: rest.logos.mark,
+            padding: {
+              top: rest.logos.pad,
+              right: rest.logos.pad,
+              bottom: rest.logos.pad,
+              left: rest.logos.pad,
+            },
+          }
+        : metrics;
     return layoutConstellaEnvelopes({
       edge,
-      strip,
-      metrics,
+      strip: anchorStrip,
+      metrics: anchorMetrics,
       vendorKeys: vendors.map((v) => v.key),
       counts: constella.envelopeCounts,
       surfaceRect: frame,
@@ -248,6 +266,14 @@ export function useConstellaSceneEnvelopes({
     edge,
     strip,
     metrics,
+    foldedLogos,
+    rest?.shape.x,
+    rest?.shape.y,
+    rest?.shape.width,
+    rest?.shape.height,
+    rest?.logos.mark,
+    rest?.logos.pad,
+    rest?.logos.gap,
     vendors,
     frame,
     cardVisible,
