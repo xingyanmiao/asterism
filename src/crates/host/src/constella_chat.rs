@@ -7,10 +7,10 @@ use crate::{constella_main, AppState};
 mod data;
 pub(crate) mod dispatch;
 mod gate;
-mod projects;
+pub(crate) mod projects;
 pub(crate) use projects::migrate_at_startup;
 pub(crate) mod mutate;
-mod state;
+pub(crate) mod state;
 mod writer;
 use data::{parse_jsonl, FlowNode, Member, Message, Seat, Team};
 

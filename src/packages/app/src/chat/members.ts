@@ -4,18 +4,33 @@ export function kindColorClass(kind: MemberKind): string {
   return `constella-chat__kind-${kind}`;
 }
 
+const DEFAULT_USER_NICKNAME = "星衍";
+let currentUserNickname = DEFAULT_USER_NICKNAME;
+
+/** 获取当前用户昵称（用于 xingyan 的显示名）。 */
+export function getUserNickname(): string {
+  return currentUserNickname;
+}
+
+/** 更新当前用户昵称；空字符串回退为默认「星衍」。 */
+export function setUserNickname(nickname: string): void {
+  const trimmed = nickname.trim();
+  currentUserNickname = trimmed.length > 0 ? trimmed : DEFAULT_USER_NICKNAME;
+}
+
 const DISPLAY_NAMES: Readonly<Record<string, string>> = {
   "claude-code": "Claude",
   codex: "Codex",
   antigravity: "Neon",
   cursor: "Cursor",
   opencode: "OpenCode",
-  xingyan: "星衍",
 };
 
 /** 将内部成员 ID 转为面向用户的显示名；未知 ID 原样返回。 */
 export function displayNameForId(id: string, fallback?: string): string {
+  if (id === "xingyan" || id === "星衍") return currentUserNickname;
   if (Object.hasOwn(DISPLAY_NAMES, id)) return DISPLAY_NAMES[id] ?? id;
+  if (fallback === "xingyan" || fallback === "星衍") return currentUserNickname;
   if (fallback && Object.hasOwn(DISPLAY_NAMES, fallback)) {
     return DISPLAY_NAMES[fallback] ?? fallback;
   }

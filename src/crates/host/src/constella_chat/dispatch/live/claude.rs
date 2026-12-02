@@ -1,5 +1,6 @@
 use super::{history, Job, Task};
 use crate::constella_chat::{dispatch::config::Config, projects::Projects, state};
+use crate::constella_profile::{prompt_context, Remember, REMEMBER_INSTRUCTION};
 use std::{
     fmt::Write as _,
     os::unix::fs::PermissionsExt,
@@ -29,6 +30,7 @@ const SANDBOX: &str = r#"
 (deny file-write*
   (literal (string-append (param "GROUP") "/group.json"))
   (literal (string-append (param "GROUP") "/群规则.md"))
+  (literal (string-append (param "GROUP") "/群记忆.md"))
   (subpath (string-append (param "GROUP") "/log")))
 "#;
 
@@ -69,6 +71,8 @@ pub(super) struct Reply {
     pub(super) reply: String,
     pub(super) assign: Vec<Assignment>,
     pub(super) line: Option<String>,
+    #[serde(default)]
+    pub(super) remember: Remember,
 }
 
 #[derive(serde::Deserialize)]
@@ -88,6 +92,7 @@ impl Reply {
             reply: body,
             assign: Vec::new(),
             line: None,
+            remember: Remember::default(),
         })
     }
 }
@@ -137,10 +142,7 @@ pub(super) fn prompt(
     config: &Config,
     role: impl Fn(&str) -> Option<String>,
 ) -> Result<String, String> {
-    let mut prompt = format!(
-        "你是 Claude，星汇群「{}」的成员和主管。\n操作者叫星衍。回复星衍时直接对星衍说话，用‘你’。\n",
-        job.name
-    );
+    let mut prompt = format!("你是 Claude，星汇群「{}」的成员和主管。\n", job.name);
     for (label, live) in [("可以真实派活", true), ("只演练，暂时叫不醒", false)] {
         let _ = writeln!(prompt, "{label}：");
         for member in job.members.iter().filter(|id| {
@@ -152,14 +154,17 @@ pub(super) fn prompt(
         }
     }
     prompt.push_str(
-        "只输出一个 JSON 对象：{\"reply\":\"对星衍说的话\",\"assign\":[{\"to\":\"codex\",\"task\":\"任务说明\",\"steps\":[\"步骤1\",\"步骤2\"]}],\"line\":\"群里一句话（可省略）\"}。\n\
+        "只输出一个 JSON 对象：{\"reply\":\"对操作者说的话\",\"assign\":[{\"to\":\"codex\",\"task\":\"任务说明\",\"steps\":[\"步骤1\",\"步骤2\"]}],\"line\":\"群里一句话（可省略）\"}。\n\
         空闲聊或无需继续时 assign 为 []。每项必须有 2–6 个可检查的步骤。to 只填上面真实派活列表里的 ID。\n\
-        只演练的成员不能派活，可以在 reply 告诉星衍谁还没开放。line 是口语化的一句话，只说实际发生的事。\n",
+        只演练的成员不能派活，可以在 reply 告诉操作者谁还没开放。line 是口语化的一句话，只说实际发生的事。\n",
     );
     if job.sender == "codex" && job.event.parent_id.is_some() {
-        prompt
-            .push_str("本次触发是 Codex 的交付。请用白话向星衍汇总；如有后续任务，可继续派活。\n");
+        prompt.push_str(
+            "本次触发是 Codex 的交付。请用白话向操作者汇总；如有后续任务，可继续派活。\n",
+        );
     }
+    prompt.push_str(REMEMBER_INSTRUCTION);
+    prompt.push_str(&prompt_context(home, &job.group, true));
     prompt.push_str(&history(home, job, 20)?);
     Ok(prompt)
 }
@@ -243,6 +248,16 @@ mod tests {
         let chat = Reply::parse(r#"{"reply":"闲聊","assign":[]}"#.into());
         assert_eq!(chat.reply, "闲聊");
         assert!(chat.assign.is_empty());
+    }
+
+    #[test]
+    fn constella_claude_bad_remember_preserves_reply() {
+        let reply = Reply::parse(r#"{"reply":"收到","assign":[],"remember":42}"#.into());
+        assert_eq!(reply.reply, "收到");
+        assert!(reply
+            .remember
+            .save(Path::new("/unused"), "g", "claude-code")
+            .is_some());
     }
 
     #[test]

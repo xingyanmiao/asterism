@@ -13,6 +13,13 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
         constella_agents::constella_discover_agents,
         constella_main::constella_page,
         constella_settings::constella_agent_settings,
+        constella_profile::constella_profile_get,
+        constella_profile::constella_profile_save,
+        constella_profile::constella_profile_set_avatar,
+        constella_profile::constella_memory_save_global,
+        constella_profile::constella_group_memory_get,
+        constella_profile::constella_group_memory_save,
+        constella_profile::constella_group_memory_delete_note,
         appearance::window_appearance,
         requests::presentation_request,
         mcp_clients::native_mcp_clients,
@@ -56,6 +63,13 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
                     | "constella_discover_agents"
                     | "constella_page"
                     | "constella_agent_settings"
+                    | "constella_profile_get"
+                    | "constella_profile_save"
+                    | "constella_profile_set_avatar"
+                    | "constella_memory_save_global"
+                    | "constella_group_memory_get"
+                    | "constella_group_memory_save"
+                    | "constella_group_memory_delete_note"
                     | "native_request"
                     | "cached_snapshot"
                     | "startup_mode"

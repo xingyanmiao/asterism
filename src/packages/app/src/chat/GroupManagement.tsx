@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { displayNameForId } from "./members";
+import { useProfile } from "../profile/ProfileContext";
 import type { Group } from "./types";
 
 export type GroupAction =
@@ -26,6 +27,7 @@ export function GroupManagement({
   mutate: GroupMutation;
   close?: () => void;
 }) {
+  const { profile } = useProfile();
   const [name, setName] = useState(group?.name ?? "");
   const [members, setMembers] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -91,7 +93,7 @@ export function GroupManagement({
               {!group && (
                 <div className="constella-chat-management__members">
                   <span>群成员</span>
-                  <span>星衍（本人）</span>
+                  <span>{profile.nickname}（本人）</span>
                   {(choices ?? []).map((agent) => (
                     <label key={agent.id}>
                       <input

@@ -1,44 +1,100 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
+  useCallback,
   useEffect,
+  useMemo,
+  useRef,
   useState,
   type ComponentProps,
   type ReactNode,
 } from "react";
 import { StatisticsWindow } from "../StatisticsWindow";
 import { ChatWindow } from "../chat/ChatWindow";
+import type { Group } from "../chat/types";
+import { ProfileProvider, useProfile } from "../profile/ProfileContext";
+import { ProfilePage } from "../profile/ProfilePage";
+import { UserAvatar } from "../profile/UserAvatar";
 import { PauseDispatch, useDispatchSettings } from "./DispatchSettings";
 import { Extensions, GroupSettings, SaveError } from "./Extensions";
 import { createDefaultRailItems, IconRail } from "./icons/IconRail";
 import { useAgentSettings } from "./use-agent-settings";
 import "./main-window.css";
 
-const railItems = createDefaultRailItems();
-type Page = "hud" | "chat" | "extensions";
+type Page = "hud" | "chat" | "extensions" | "profile";
+type ContentPage = Exclude<Page, "profile">;
 type Destination = Page | "hud-settings";
 
-export default function MainWindow({
-  hudSettings,
-  ...props
-}: ComponentProps<typeof StatisticsWindow> & { hudSettings: ReactNode }) {
+type MainWindowProps = ComponentProps<typeof StatisticsWindow> & {
+  hudSettings: ReactNode;
+};
+
+export default function MainWindow(props: MainWindowProps) {
+  return (
+    <ProfileProvider>
+      <MainWindowContent {...props} />
+    </ProfileProvider>
+  );
+}
+
+function MainWindowContent({ hudSettings, ...props }: MainWindowProps) {
+  const { profile } = useProfile();
   const [page, setPage] = useState<Page | null>(() =>
     isTauri() ? null : "chat",
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const lastContentPage = useRef<ContentPage>("chat");
+  const [chatGroups, setChatGroups] = useState<{
+    groups: readonly Group[];
+    activeGroupId: string | null;
+  }>({ groups: [], activeGroupId: null });
+
+  const handleGroupsChange = useCallback(
+    (groups: readonly Group[], activeGroupId: string | null) => {
+      setChatGroups({ groups, activeGroupId });
+    },
+    [],
+  );
+
+  const railItems = useMemo(
+    () =>
+      createDefaultRailItems({
+        profileAvatar: (
+          <UserAvatar
+            nickname={profile.nickname}
+            avatarDataUrl={profile.avatarDataUrl}
+            size={32}
+          />
+        ),
+      }),
+    [profile.nickname, profile.avatarDataUrl],
+  );
+
   const needsAgentSettings = page === "extensions" || page === "chat";
   const dispatch = useDispatchSettings();
   const agentSettings = useAgentSettings(needsAgentSettings);
   const selectPage = (id: Page) => {
+    if (id !== "profile") lastContentPage.current = id;
     setSettingsOpen(false);
     setPage(id);
   };
+  const toggleSettings = () => {
+    if (page === "profile") {
+      setPage(lastContentPage.current);
+      setSettingsOpen(true);
+      return;
+    }
+    if (page) setSettingsOpen((open) => !open);
+  };
+
   useEffect(() => {
     if (!isTauri()) return;
     let stopped = false;
     let revision = 0;
     const applyDestination = (destination: Destination) => {
-      setPage(destination === "hud-settings" ? "hud" : destination);
+      const nextPage = destination === "hud-settings" ? "hud" : destination;
+      if (nextPage !== "profile") lastContentPage.current = nextPage;
+      setPage(nextPage);
       setSettingsOpen(destination === "hud-settings");
     };
     const subscription = getCurrentWebviewWindow().listen<Destination>(
@@ -89,7 +145,7 @@ export default function MainWindow({
           selectPage("extensions");
           break;
         case ",":
-          if (page) setSettingsOpen((open) => !open);
+          toggleSettings();
           break;
         default:
           return;
@@ -106,8 +162,13 @@ export default function MainWindow({
         items={railItems}
         activeId={settingsOpen ? "settings" : (page ?? "")}
         onSelect={(id) => {
-          if (id === "settings" && page) setSettingsOpen((open) => !open);
-          if (id === "hud" || id === "chat" || id === "extensions")
+          if (id === "settings") toggleSettings();
+          if (
+            id === "hud" ||
+            id === "chat" ||
+            id === "extensions" ||
+            id === "profile"
+          )
             selectPage(id);
         }}
       />
@@ -156,6 +217,7 @@ export default function MainWindow({
             activities={dispatch.view?.activities}
             headerAction={<PauseDispatch dispatch={dispatch} compact />}
             onOpenSettings={() => setSettingsOpen(true)}
+            onGroupsChange={handleGroupsChange}
             renderSettings={
               page === "chat" && settingsOpen
                 ? (group, mutate) =>
@@ -186,6 +248,15 @@ export default function MainWindow({
               dark={props.theme === "dark"}
               settingsView={settingsOpen}
               dispatch={dispatch}
+            />
+          </section>
+        )}
+        {page === "profile" && (
+          <section className="constella-main-page" aria-label="个人中心">
+            <ProfilePage
+              dark={props.theme === "dark"}
+              groups={chatGroups.groups}
+              currentGroupId={chatGroups.activeGroupId}
             />
           </section>
         )}

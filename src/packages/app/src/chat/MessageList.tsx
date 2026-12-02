@@ -1,6 +1,7 @@
 import { AlertCircle, Clock, MessageSquare, Search, X } from "lucide-react";
 import * as React from "react";
 import { MemberBot } from "../constella/MemberBot";
+import { useProfile } from "../profile/ProfileContext";
 import { HandoffBubble } from "./HandoffBubble";
 import { handoffLine } from "./handoff";
 import { formatClock, formatDayLabel, highlightText } from "./format";
@@ -63,6 +64,15 @@ export function MessageList({
   const lastScrollHeightRef = React.useRef(0);
   const prevGroupIdRef = React.useRef(groupId);
   const [pulsingId, setPulsingId] = React.useState<string | null>(null);
+  const { profile } = useProfile();
+  const [avatarFailed, setAvatarFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    setAvatarFailed(false);
+  }, [profile.avatarDataUrl]);
+
+  const customUserAvatar =
+    profile.avatarDataUrl && !avatarFailed ? profile.avatarDataUrl : null;
 
   const scrollToBottom = React.useCallback(() => {
     const el = scrollerRef.current;
@@ -364,23 +374,58 @@ export function MessageList({
                   <div
                     className="constella-chat__row"
                     data-mine={mine ? "true" : "false"}
+                    data-has-avatar={
+                      mine && customUserAvatar ? "true" : undefined
+                    }
                     data-cluster={isFirstInRun ? "start" : "continued"}
                     data-pos={position}
                     data-message-id={msg.id}
                   >
                     {mine ? (
-                      <>
-                        {targetNames && isFirstInRun ? (
-                          <div className="constella-chat__sender-line constella-chat__sender-line--mine">
-                            <span className="constella-chat__recipient-tag">
-                              {isToAllAgents
-                                ? "发给全体"
-                                : `发给 ${targetNames}`}
-                            </span>
+                      customUserAvatar ? (
+                        <>
+                          <div className="constella-chat__row-content constella-chat__row-content--mine">
+                            {targetNames && isFirstInRun ? (
+                              <div className="constella-chat__sender-line constella-chat__sender-line--mine">
+                                <span className="constella-chat__recipient-tag">
+                                  {isToAllAgents
+                                    ? "发给全体"
+                                    : `发给 ${targetNames}`}
+                                </span>
+                              </div>
+                            ) : null}
+                            {bubbleRow}
                           </div>
-                        ) : null}
-                        {bubbleRow}
-                      </>
+                          {isFirstInRun ? (
+                            <span className="constella-chat__msg-avatar constella-chat__msg-avatar--mine">
+                              <img
+                                src={customUserAvatar}
+                                alt={senderName}
+                                className="constella-chat__msg-avatar-img"
+                                onError={() => setAvatarFailed(true)}
+                              />
+                            </span>
+                          ) : (
+                            <span
+                              className="constella-chat__msg-avatar constella-chat__msg-avatar--spacer"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          {targetNames && isFirstInRun ? (
+                            <div className="constella-chat__sender-line constella-chat__sender-line--mine">
+                              <span className="constella-chat__recipient-tag">
+                                {isToAllAgents
+                                  ? "发给全体"
+                                  : `发给 ${targetNames}`}
+                              </span>
+                            </div>
+                          ) : null}
+                          {bubbleRow}
+                        </>
+                      )
                     ) : (
                       <>
                         {showSender ? (

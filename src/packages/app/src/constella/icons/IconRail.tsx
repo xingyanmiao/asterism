@@ -9,8 +9,10 @@ export interface IconRailItem {
   readonly label: string;
   /** 图标节点（推荐 20px currentColor 线条图标） */
   readonly icon: React.ReactNode;
-  /** 固定位置：未传时 id === "settings" 自动落到底部，其余在顶部主导航区 */
+  /** 固定位置：未传时 id === "settings" 或 "profile" 自动落到底部，其余在顶部主导航区 */
   readonly placement?: "top" | "bottom";
+  /** 按钮样式：默认方形图标按钮；"avatar" 渲染为底部圆形头像按钮 */
+  readonly kind?: "icon" | "avatar";
   /** 可选未读角标数字（> 0 时右上角展示红点数字） */
   readonly badge?: number;
   /** 可选快捷键提示，显示在悬停文字右侧，如 "⌘2" */
@@ -32,9 +34,10 @@ export interface IconRailProps {
   ariaLabel?: string;
 }
 
-/** 快捷生成星汇默认四项图标栏数据（HUD / 群聊 / 拓展 + 底部设置） */
+/** 快捷生成星汇默认图标栏数据（群聊 / 拓展 / HUD + 底部设置与可选个人中心头像） */
 export function createDefaultRailItems(options?: {
   chatUnread?: number;
+  profileAvatar?: React.ReactNode;
 }): IconRailItem[] {
   const unread = options?.chatUnread;
   return [
@@ -67,13 +70,24 @@ export function createDefaultRailItems(options?: {
       placement: "bottom",
       shortcut: "⌘,",
     },
+    ...(options?.profileAvatar !== undefined
+      ? [
+          {
+            id: "profile",
+            label: "个人中心",
+            icon: options.profileAvatar,
+            placement: "bottom" as const,
+            kind: "avatar" as const,
+          },
+        ]
+      : []),
   ];
 }
 
 function isBottomItem(item: IconRailItem): boolean {
   if (item.placement === "bottom") return true;
   if (item.placement === "top") return false;
-  return item.id === "settings";
+  return item.id === "settings" || item.id === "profile";
 }
 
 export function IconRail({
@@ -105,6 +119,7 @@ export function IconRail({
 
   const renderItem = (item: IconRailItem) => {
     const active = item.id === activeId;
+    const isAvatar = item.kind === "avatar";
     const badgeCount =
       typeof item.badge === "number" && item.badge > 0 ? item.badge : 0;
 
@@ -116,14 +131,23 @@ export function IconRail({
       >
         <button
           type="button"
-          className="constella-rail__btn"
+          className={
+            isAvatar
+              ? "constella-rail__btn constella-rail__btn--avatar"
+              : "constella-rail__btn"
+          }
           data-active={active ? "true" : "false"}
           aria-label={item.label}
           aria-current={active ? "page" : undefined}
           disabled={Boolean(item.disabled)}
           onClick={() => onSelect(item.id)}
         >
-          <span className="constella-rail__icon" aria-hidden="true">
+          <span
+            className={
+              isAvatar ? "constella-rail__avatar" : "constella-rail__icon"
+            }
+            aria-hidden="true"
+          >
             {item.icon}
           </span>
           {badgeCount > 0 ? (

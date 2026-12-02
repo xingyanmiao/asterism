@@ -100,10 +100,17 @@ pub(super) fn history(home: &Path, job: &Job, limit: usize) -> Result<String, St
         .map(serde_json::from_str)
         .collect::<Result<_, _>>()
         .map_err(|_| "无法读取本群最近的消息。")?;
+    fn speaker(id: &str) -> &str {
+        if id == "xingyan" {
+            "操作者"
+        } else {
+            agent_name(id)
+        }
+    }
     let mut text = format!("\n最近 {limit} 条消息（按时间顺序）：\n");
     for row in rows.into_iter().take(limit) {
         let body: String = split_summary(&row.body).0.chars().take(500).collect();
-        let _ = writeln!(text, "{}：{}", agent_name(&row.from), body);
+        let _ = writeln!(text, "{}：{}", speaker(&row.from), body);
     }
     let trigger: String = if job.event.parent_id.is_some() || job.event.rule == Rule::Direct {
         job.trigger.clone()
@@ -113,7 +120,7 @@ pub(super) fn history(home: &Path, job: &Job, limit: usize) -> Result<String, St
     let _ = write!(
         text,
         "\n本次触发消息：\n{}：{}",
-        agent_name(&job.sender),
+        speaker(&job.sender),
         trigger
     );
     Ok(text)

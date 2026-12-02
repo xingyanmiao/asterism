@@ -15,6 +15,7 @@ import {
 } from "./GroupManagement";
 import { SendComposer, type Draft } from "./SendComposer";
 import { displayNameForId } from "./members";
+import { useProfile } from "../profile/ProfileContext";
 
 import {
   recipientMembers,
@@ -46,6 +47,7 @@ export function ChatWindow({
   light = false,
   renderSettings,
   onOpenSettings,
+  onGroupsChange,
   headerAction,
   activities,
   agents,
@@ -55,12 +57,17 @@ export function ChatWindow({
   headerAction?: ReactNode;
   activities?: readonly DispatchActivity[];
   onOpenSettings?: () => void;
+  onGroupsChange?: (
+    groups: readonly Group[],
+    activeGroupId: string | null,
+  ) => void;
   renderSettings?: (
     group: Group | undefined,
     mutate: GroupMutation,
   ) => ReactNode;
   agents?: readonly GroupAgent[];
 }) {
+  useProfile();
   const animateBots = useBotAnimation(active && !renderSettings);
   const renderBot = (member: AgentProgress, animate = true) => (
     <MemberBot member={member} enabled={animateBots && animate} light={light} />
@@ -213,6 +220,11 @@ export function ChatWindow({
       clearTimeout(timer);
     };
   }, [active, selected, revision]);
+
+  useEffect(() => {
+    if (!snapshot) return;
+    onGroupsChange?.(snapshot.groups, snapshot.activeGroupId);
+  }, [snapshot, onGroupsChange]);
 
   const loading =
     !error &&

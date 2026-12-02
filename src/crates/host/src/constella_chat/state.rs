@@ -87,7 +87,7 @@ fn write_with_mode(path: &Path, value: &impl Serialize, mode: u32) -> Result<(),
     })
 }
 
-pub(super) fn write_atomic(
+pub(crate) fn write_atomic(
     path: &Path,
     mode: u32,
     contents: impl FnOnce(&mut fs::File) -> io::Result<()>,

@@ -193,6 +193,7 @@ impl<'a> Round<'a> {
             detail: None,
             command_event_count: None,
             line: None,
+            memory_notice: None,
         })
     }
 }

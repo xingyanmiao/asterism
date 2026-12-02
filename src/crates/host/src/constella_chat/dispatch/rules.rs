@@ -77,6 +77,8 @@ pub(super) struct Event {
     pub(super) command_event_count: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) line: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) memory_notice: Option<String>,
 }
 
 impl Event {
@@ -221,6 +223,7 @@ impl Event {
             detail: None,
             command_event_count: None,
             line: None,
+            memory_notice: None,
         }
     }
 }

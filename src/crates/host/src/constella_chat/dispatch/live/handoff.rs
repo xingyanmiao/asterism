@@ -94,6 +94,7 @@ pub(super) fn reply(
     message: String,
 ) -> Result<(), String> {
     let reply = claude::Reply::parse(message);
+    job.event.memory_notice = reply.remember.save(home, &job.group, job.agent());
     let line = reply.line.as_deref().filter(|line| !line.trim().is_empty());
     if !reply.reply.trim().is_empty() {
         job.event.reply_id = send(home, directory, job, "xingyan", &reply.reply, None)?;
@@ -151,6 +152,7 @@ pub(super) fn deliver(
     job: &mut Job,
     delivery: codex::Delivery,
 ) -> Result<(), String> {
+    job.event.memory_notice = delivery.remember.save(home, &job.group, job.agent());
     let task = job
         .event
         .task

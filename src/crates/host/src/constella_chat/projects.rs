@@ -24,7 +24,7 @@ pub(crate) fn migrate_at_startup() {
     }
 }
 
-pub(super) struct Projects {
+pub(crate) struct Projects {
     pub(super) old: PathBuf,
     pub(super) new: PathBuf,
 }
@@ -58,7 +58,7 @@ pub(super) fn new_root(home: &Path) -> io::Result<PathBuf> {
 }
 
 impl Projects {
-    pub(super) fn for_group(home: &Path, id: &str) -> io::Result<Self> {
+    pub(crate) fn for_group(home: &Path, id: &str) -> io::Result<Self> {
         if !state::available_id(id, []) {
             return Err(io::Error::other("群 ID 无效"));
         }
@@ -69,7 +69,7 @@ impl Projects {
         })
     }
 
-    pub(super) fn root(&self) -> io::Result<&Path> {
+    pub(crate) fn root(&self) -> io::Result<&Path> {
         // Keep serving the original folder if migration was skipped or failed.
         if directory(&self.old)? {
             Ok(&self.old)

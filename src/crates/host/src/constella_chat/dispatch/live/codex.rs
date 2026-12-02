@@ -1,5 +1,6 @@
 use super::{history, minimal_environment, Job, Task};
 use crate::constella_chat::projects::Projects;
+use crate::constella_profile::{prompt_context, Remember, REMEMBER_INSTRUCTION};
 use serde::Deserialize;
 use std::{
     fs,
@@ -98,21 +99,23 @@ pub(super) fn command(
 }
 
 pub(super) fn prompt(home: &Path, job: &Job) -> Result<String, String> {
-    if job.event.rule == super::super::rules::Rule::Direct {
-        return Ok(format!(
-            "你是 Codex，星汇群「{}」的成员。星衍直接找你。你可以只聊天，也可以在当前目录干活。\n\
-             最后一条消息只输出 JSON：{{\"reply\":\"对星衍说的话，直接用‘你’称呼星衍\",\"done\":[完成的步骤序号],\"line\":\"可选的一句话摘要\"}}。\n\
-             步骤从 1 开始：1. 读消息，2. 处理，3. 回复。只报告确实完成的步骤。\n{}",
+    let mut prompt = if job.event.rule == super::super::rules::Rule::Direct {
+        format!(
+            "你是 Codex，星汇群「{}」的成员。操作者直接找你。你可以只聊天，也可以在当前目录干活。\n\
+             最后一条消息只输出 JSON：{{\"reply\":\"对操作者说的话，直接用‘你’称呼\",\"done\":[完成的步骤序号],\"line\":\"可选的一句话摘要\"}}。\n\
+             步骤从 1 开始：1. 读消息，2. 处理，3. 回复。只报告确实完成的步骤。\n",
             job.name,
-            history(home, job, 10)?,
-        ));
-    }
-    let mut prompt = format!(
+        )
+    } else {
+        format!(
         "你是 Codex，星汇群「{}」的成员。Claude（主管）派给你下面的任务。只在当前目录工作。\n\
          做完以后最后一条消息只输出 JSON：{{\"done\":[完成的步骤序号],\"result\":\"给 Claude 的结果说明（≤300 字）\",\"line\":\"群里一句话，口语化，必须是真实做了的事\"}}。\n\
          步骤序号从 1 开始，只报告确实完成的步骤。\n",
         job.name,
-    );
+        )
+    };
+    prompt.push_str(REMEMBER_INSTRUCTION);
+    prompt.push_str(&prompt_context(home, &job.group, false));
     prompt.push_str(&history(home, job, 10)?);
     Ok(prompt)
 }
@@ -122,6 +125,8 @@ pub(super) struct Delivery {
     pub(super) done: Vec<u8>,
     pub(super) result: String,
     pub(super) line: Option<String>,
+    #[serde(default)]
+    pub(super) remember: Remember,
 }
 
 impl Delivery {
@@ -141,6 +146,8 @@ impl Delivery {
             reply: String,
             done: Vec<u8>,
             line: Option<String>,
+            #[serde(default)]
+            remember: Remember,
         }
 
         let mut delivery = match serde_json::from_str::<Reply>(message) {
@@ -148,11 +155,13 @@ impl Delivery {
                 result: reply.reply,
                 done: reply.done,
                 line: reply.line,
+                remember: reply.remember,
             },
             Err(_) => Self {
                 result: message.to_owned(),
                 done: vec![1, 3],
                 line: None,
+                remember: Remember::default(),
             },
         };
         if delivery.result.trim().is_empty() || delivery.result.contains('\0') {
@@ -290,6 +299,28 @@ mod tests {
         let reply = Delivery::parse_reply(plain, &task).unwrap();
         assert_eq!(reply.result, plain);
         assert!(reply.line.is_none());
+    }
+
+    #[test]
+    fn constella_codex_bad_remember_preserves_both_delivery_types() {
+        let task = Task {
+            title: "任务".into(),
+            steps: vec!["读".into()],
+            steps_done: 0,
+        };
+        let assigned =
+            Delivery::parse(r#"{"result":"完成","done":[1],"remember":null}"#, &task).unwrap();
+        let direct =
+            Delivery::parse_reply(r#"{"reply":"完成","done":[1],"remember":[false]}"#, &task)
+                .unwrap();
+        for delivery in [assigned, direct] {
+            assert_eq!(delivery.result, "完成");
+            assert_eq!(delivery.done, [1]);
+            assert!(delivery
+                .remember
+                .save(Path::new("/unused"), "g", "codex")
+                .is_some());
+        }
     }
 
     #[test]

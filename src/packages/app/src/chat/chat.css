@@ -491,6 +491,13 @@
   align-items: flex-end;
 }
 
+.constella-chat__row[data-mine="true"][data-has-avatar="true"] {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
 .constella-chat__row[data-mine="false"] {
   align-self: flex-start;
   flex-direction: row;
@@ -503,6 +510,10 @@
   flex-direction: column;
   align-items: flex-start;
   min-width: 0;
+}
+
+.constella-chat__row-content--mine {
+  align-items: flex-end;
 }
 
 .constella-chat__msg-avatar {
@@ -523,6 +534,21 @@
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
+}
+
+.constella-chat__msg-avatar--mine {
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--chat-me-border);
+  background: var(--chat-card);
+  box-shadow: var(--chat-shadow-card);
+}
+
+.constella-chat__msg-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .constella-chat__msg-avatar--spacer {

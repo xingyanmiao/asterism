@@ -193,6 +193,29 @@
   line-height: 1;
 }
 
+.constella-rail__btn--avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+}
+
+.constella-rail__btn--avatar[data-active="true"] {
+  background: var(--rail-active-bg);
+  border-color: var(--rail-brand);
+  box-shadow: 0 0 0 2px var(--rail-brand-ring);
+}
+
+.constella-rail__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  overflow: hidden;
+  line-height: 1;
+}
+
 .constella-rail__badge {
   position: absolute;
   top: 4px;
@@ -260,5 +283,9 @@
   .constella-rail__btn,
   .constella-rail__tooltip {
     transition: none;
+  }
+
+  .constella-rail__btn:active {
+    transform: none;
   }
 }

@@ -1,0 +1,784 @@
+/* 星汇 Constella · 个人中心与记忆（星昼 Light / 星夜 Dark · 星耀靛蓝）
+ * 风格对齐 extensions.css 与 chat.css，严格限定在 .constella-profile 作用域内。 */
+
+.constella-profile {
+  --prof-brand: #4f5bd5;
+  --prof-brand-strong: #3f4ac2;
+  --prof-brand-soft: color-mix(in srgb, var(--prof-brand) 12%, transparent);
+  --prof-brand-ring: color-mix(in srgb, var(--prof-brand) 36%, transparent);
+
+  --prof-canvas: #f8f9fc;
+  --prof-panel: rgba(248, 249, 252, 0.86);
+  --prof-card: #ffffff;
+  --prof-card-elevated: #ffffff;
+  --prof-input: #ffffff;
+  --prof-subtle: #f2f4fa;
+
+  --prof-ink: #0f172a;
+  --prof-ink-secondary: #334155;
+  --prof-muted: #5c6b82;
+  --prof-line: rgba(15, 23, 42, 0.08);
+  --prof-line-strong: rgba(15, 23, 42, 0.14);
+  --prof-hover: rgba(15, 23, 42, 0.045);
+
+  --prof-shadow-card:
+    0 1px 2px rgba(15, 23, 42, 0.045), 0 0 0 0.5px rgba(15, 23, 42, 0.03);
+
+  --prof-ok: #15803d;
+  --prof-warn: #c26d0a;
+  --prof-danger: #dc2626;
+
+  --prof-claude: #c85a32;
+  --prof-codex: #0284c7;
+  --prof-gemini: #7c3aed;
+  --prof-cursor: #0d9488;
+  --prof-opencode: #6366f1;
+
+  --prof-font:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI",
+    sans-serif;
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  background: var(--prof-canvas);
+  color: var(--prof-ink);
+  font-family: var(--prof-font);
+  font-size: 13.5px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+
+.dark .constella-profile,
+[data-theme="dark"] .constella-profile,
+.constella-profile.constella-profile--dark {
+  --prof-brand: #8192ff;
+  --prof-brand-strong: #9aa7ff;
+  --prof-brand-soft: color-mix(in srgb, var(--prof-brand) 18%, transparent);
+  --prof-brand-ring: color-mix(in srgb, var(--prof-brand) 44%, transparent);
+
+  --prof-canvas: #0b0e16;
+  --prof-panel: rgba(18, 23, 35, 0.86);
+  --prof-card: #181f2e;
+  --prof-card-elevated: #20293d;
+  --prof-input: #141a27;
+  --prof-subtle: #121723;
+
+  --prof-ink: #edf2fa;
+  --prof-ink-secondary: #cbd5e6;
+  --prof-muted: #93a1b9;
+  --prof-line: rgba(255, 255, 255, 0.09);
+  --prof-line-strong: rgba(255, 255, 255, 0.16);
+  --prof-hover: rgba(255, 255, 255, 0.055);
+
+  --prof-shadow-card:
+    0 1px 3px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+
+  --prof-ok: #4ade80;
+  --prof-warn: #fbbf24;
+  --prof-danger: #f87171;
+
+  --prof-claude: #ff9b73;
+  --prof-codex: #5cc8ff;
+  --prof-gemini: #b89aff;
+  --prof-cursor: #4fd1c5;
+  --prof-opencode: #9aa7ff;
+}
+
+.constella-profile *,
+.constella-profile *::before,
+.constella-profile *::after {
+  box-sizing: border-box;
+}
+
+.constella-profile button,
+.constella-profile input,
+.constella-profile select,
+.constella-profile textarea {
+  font: inherit;
+}
+
+.constella-profile button {
+  cursor: pointer;
+}
+
+.constella-profile button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.constella-profile button:focus-visible,
+.constella-profile input:focus-visible,
+.constella-profile select:focus-visible,
+.constella-profile textarea:focus-visible {
+  outline: 2px solid var(--prof-brand-ring);
+  outline-offset: 1px;
+}
+
+.constella-profile__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Unified 52px Frosted Header ───────────────────────────────────────── */
+
+.constella-profile__header {
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 20px;
+  background: var(--prof-panel);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border-bottom: 1px solid var(--prof-line);
+}
+
+.constella-profile__header-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.constella-profile__brand-mark {
+  flex-shrink: 0;
+  color: var(--prof-brand);
+}
+
+.constella-profile__header-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--prof-ink);
+  white-space: nowrap;
+}
+
+.constella-profile__header-status {
+  font-size: 12px;
+  color: var(--prof-muted);
+}
+
+/* ── Scroll Container & Content Column ─────────────────────────────────── */
+
+.constella-profile__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--prof-muted) 32%, transparent)
+    transparent;
+}
+
+.constella-profile__scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.constella-profile__scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.constella-profile__scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--prof-muted) 28%, transparent);
+  border-radius: 999px;
+}
+
+.constella-profile__scroll::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--prof-muted) 48%, transparent);
+}
+
+.constella-profile__content {
+  max-width: 740px;
+  margin: 0 auto;
+  padding: 20px 22px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* ── Error Banner & Callout ────────────────────────────────────────────── */
+
+.constella-profile__banner,
+.constella-profile__callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--prof-danger) 9%, var(--prof-card));
+  border: 1px solid color-mix(in srgb, var(--prof-danger) 32%, var(--prof-line));
+  color: var(--prof-danger);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.constella-profile__banner-main,
+.constella-profile__callout-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.constella-profile__banner-main svg,
+.constella-profile__callout-body svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* ── Cards ─────────────────────────────────────────────────────────────── */
+
+.constella-profile__card {
+  padding: 18px 20px 20px;
+  border-radius: 14px;
+  background: var(--prof-card);
+  border: 1px solid var(--prof-line);
+  box-shadow: var(--prof-shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.constella-profile__card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+}
+
+.constella-profile__card-head--wrap {
+  flex-wrap: wrap;
+}
+
+.constella-profile__card-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--prof-brand);
+}
+
+.constella-profile__card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--prof-ink);
+}
+
+.constella-profile__desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--prof-muted);
+}
+
+/* ── Avatar Block ──────────────────────────────────────────────────────── */
+
+.constella-profile__avatar-block {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--prof-subtle);
+  border: 1px solid var(--prof-line);
+}
+
+.constella-profile__avatar-preview {
+  border: 2px solid color-mix(in srgb, var(--prof-brand) 24%, var(--prof-line));
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+}
+
+.constella-profile__avatar-controls {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.constella-profile__avatar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.constella-profile__file-input {
+  display: none;
+}
+
+/* ── Forms, Inputs & Segmented Control ─────────────────────────────────── */
+
+.constella-profile__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.constella-profile__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.constella-profile__label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.constella-profile__label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--prof-ink);
+}
+
+.constella-profile__counter {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--prof-muted);
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--prof-hover);
+}
+
+.constella-profile__counter[data-over="true"] {
+  background: color-mix(in srgb, var(--prof-danger) 14%, transparent);
+  color: var(--prof-danger);
+  font-weight: 600;
+}
+
+.constella-profile__input,
+.constella-profile__select,
+.constella-profile__textarea {
+  width: 100%;
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid var(--prof-line-strong);
+  background: var(--prof-input);
+  color: var(--prof-ink);
+  font-size: 13.5px;
+  transition:
+    border-color 130ms ease,
+    box-shadow 130ms ease,
+    background 130ms ease;
+}
+
+.constella-profile__input {
+  height: 38px;
+  padding: 0 12px;
+}
+
+.constella-profile__textarea {
+  padding: 10px 12px;
+  line-height: 1.6;
+  resize: vertical;
+  min-height: 124px;
+}
+
+.constella-profile__textarea--lg {
+  min-height: 184px;
+}
+
+.constella-profile__input::placeholder,
+.constella-profile__textarea::placeholder {
+  color: var(--prof-muted);
+  opacity: 0.78;
+}
+
+.constella-profile__input:focus,
+.constella-profile__select:focus,
+.constella-profile__textarea:focus {
+  border-color: color-mix(in srgb, var(--prof-brand) 62%, transparent);
+  box-shadow: 0 0 0 3px var(--prof-brand-soft);
+  outline: none;
+}
+
+.constella-profile__seg {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 3px;
+  gap: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--prof-muted) 12%, transparent);
+  border: 1px solid var(--prof-line);
+}
+
+.constella-profile__seg-btn {
+  min-width: 48px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--prof-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.constella-profile__seg-btn:hover:not(:disabled) {
+  color: var(--prof-ink);
+  background: var(--prof-hover);
+}
+
+.constella-profile__seg-btn[data-active="true"] {
+  background: var(--prof-card-elevated);
+  color: var(--prof-brand);
+  border-color: color-mix(in srgb, var(--prof-brand) 32%, var(--prof-line));
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.constella-profile__hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.48;
+  color: var(--prof-muted);
+}
+
+.constella-profile__hint--warn {
+  color: var(--prof-warn);
+}
+
+.constella-profile__hint--danger {
+  color: var(--prof-danger);
+}
+
+/* ── Group Picker ──────────────────────────────────────────────────────── */
+
+.constella-profile__group-picker {
+  min-width: 200px;
+  max-width: 300px;
+  flex: 0 1 240px;
+}
+
+.constella-profile__select-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.constella-profile__select-wrap::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--prof-muted);
+  border-bottom: 1.5px solid var(--prof-muted);
+  transform: translateY(-65%) rotate(45deg);
+  pointer-events: none;
+}
+
+.constella-profile__select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 36px;
+  padding: 0 32px 0 11px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* ── Group Memory Sub-blocks & AI Notes ────────────────────────────────── */
+
+.constella-profile__group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.constella-profile__subblock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.constella-profile__subblock--notes {
+  padding-top: 16px;
+  border-top: 1px solid var(--prof-line);
+}
+
+.constella-profile__sub-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--prof-brand);
+}
+
+.constella-profile__sub-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--prof-ink);
+}
+
+.constella-profile__empty {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--prof-muted);
+}
+
+.constella-profile__empty-box {
+  padding: 18px 16px;
+  border-radius: 11px;
+  border: 1px dashed var(--prof-line-strong);
+  background: var(--prof-subtle);
+  color: var(--prof-muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.constella-profile__notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.constella-profile__note {
+  padding: 11px 13px;
+  border-radius: 11px;
+  background: var(--prof-subtle);
+  border: 1px solid var(--prof-line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 120ms ease;
+}
+
+.constella-profile__note[data-confirming="true"] {
+  border-color: color-mix(in srgb, var(--prof-danger) 42%, var(--prof-line));
+}
+
+.constella-profile__note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.constella-profile__note-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+
+.constella-profile__note-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.constella-profile__note-author {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--prof-ink);
+}
+
+.constella-profile__note-time {
+  font-size: 11.5px;
+  color: var(--prof-muted);
+}
+
+.constella-profile__note-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.58;
+  color: var(--prof-ink-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.constella-profile__confirm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px solid color-mix(in srgb, var(--prof-danger) 24%, var(--prof-line));
+}
+
+.constella-profile__confirm-msg {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--prof-danger);
+}
+
+.constella-profile__confirm-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── Action Bar & Buttons (All targets >= 32×32) ───────────────────────── */
+
+.constella-profile__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+
+.constella-profile__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 32px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    transform 100ms ease;
+}
+
+.constella-profile__btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.constella-profile__btn--primary {
+  background: var(--prof-brand);
+  color: #ffffff;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--prof-brand) 28%, transparent);
+}
+
+.constella-profile__btn--primary:hover:not(:disabled) {
+  background: var(--prof-brand-strong);
+}
+
+.constella-profile__btn--secondary {
+  background: var(--prof-brand-soft);
+  border-color: color-mix(in srgb, var(--prof-brand) 28%, transparent);
+  color: var(--prof-brand);
+}
+
+.constella-profile__btn--secondary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--prof-brand) 20%, transparent);
+  border-color: color-mix(in srgb, var(--prof-brand) 44%, transparent);
+}
+
+.constella-profile__btn--ghost {
+  background: transparent;
+  border-color: var(--prof-line-strong);
+  color: var(--prof-ink-secondary);
+}
+
+.constella-profile__btn--ghost:hover:not(:disabled) {
+  background: var(--prof-hover);
+  color: var(--prof-ink);
+}
+
+.constella-profile__btn--danger {
+  background: var(--prof-danger);
+  color: #ffffff;
+}
+
+.constella-profile__btn--danger:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.constella-profile__icon-btn {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  display: inline-grid;
+  place-items: center;
+  background: transparent;
+  color: var(--prof-muted);
+  flex-shrink: 0;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
+}
+
+.constella-profile__icon-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--prof-danger) 11%, transparent);
+  border-color: color-mix(in srgb, var(--prof-danger) 28%, transparent);
+  color: var(--prof-danger);
+}
+
+.constella-profile__ok,
+.constella-profile__error {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.constella-profile__ok {
+  color: var(--prof-ok);
+}
+
+.constella-profile__error {
+  color: var(--prof-danger);
+}
+
+.constella-profile__ok svg,
+.constella-profile__error svg {
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .constella-profile *,
+  .constella-profile *::before,
+  .constella-profile *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .constella-profile__btn:active:not(:disabled) {
+    transform: none;
+  }
+}

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
 import { kindAccentVar, memberDisplayName } from "./members";
+import { useProfile } from "../profile/ProfileContext";
 import type { Group } from "./types";
 import {
   droppedRecipient,
@@ -35,6 +36,7 @@ export function SendComposer({
   disabled: boolean;
   draggedId?: string;
 }) {
+  const { profile } = useProfile();
   const input = useRef<HTMLTextAreaElement>(null);
   const [mention, setMention] = useState<ReturnType<typeof mentionAt>>(null);
   const [highlight, setHighlight] = useState(0);
@@ -86,7 +88,7 @@ export function SendComposer({
   const placeholder = group.archived
     ? "此群已归档"
     : group.managed
-      ? "以星衍身份输入消息…"
+      ? `以${profile.nickname}身份输入消息…`
       : "此群仅供查看";
 
   return (
