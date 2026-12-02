@@ -110,7 +110,7 @@ export function GroupManagement({
                       {displayNameForId(agent.id, agent.name)}
                     </label>
                   ))}
-                  {!agents && <span>正在读取拓展页的 Agent…</span>}
+                  {!agents && <span>正在读取成员页的 Agent…</span>}
                 </div>
               )}
               <button

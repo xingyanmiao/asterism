@@ -271,7 +271,41 @@ function AppContent({
         active: windowActive,
       }
     : null;
-  const settingsView = (
+  if (statistics) {
+    const statisticsView = {
+      snapshot,
+      theme,
+      act,
+      windowActive,
+      demo,
+      error,
+      refresh,
+      sourceMenu,
+    };
+    return provide(
+      constellaMain ? (
+        <ConstellaMain
+          {...statisticsView}
+          settings={{
+            theme,
+            error,
+            refresh,
+            settingsProps,
+            panelServices,
+            localOnly,
+            loading,
+            ready,
+            selectedId,
+            monitors,
+            selectScreen,
+          }}
+        />
+      ) : (
+        <StatisticsWindow {...statisticsView} />
+      ),
+    );
+  }
+  return provide(
     <PanelServicesProvider value={panelServices}>
       <SettingsWindow
         extensionPages={extensionPages}
@@ -298,26 +332,6 @@ function AppContent({
         preferences={store.sources ?? {}}
         onPreferences={setSource}
       />
-    </PanelServicesProvider>
+    </PanelServicesProvider>,
   );
-  if (statistics) {
-    const statisticsView = {
-      snapshot,
-      theme,
-      act,
-      windowActive,
-      demo,
-      error,
-      refresh,
-      sourceMenu,
-    };
-    return provide(
-      constellaMain ? (
-        <ConstellaMain {...statisticsView} hudSettings={settingsView} />
-      ) : (
-        <StatisticsWindow {...statisticsView} />
-      ),
-    );
-  }
-  return provide(settingsView);
 }

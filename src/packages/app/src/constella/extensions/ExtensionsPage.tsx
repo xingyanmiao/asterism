@@ -57,8 +57,6 @@ export interface ExtensionsPageProps {
   /** 强制启用深色 token */
   dark?: boolean;
   className?: string;
-  settingsView?: boolean;
-  globalSettings?: React.ReactNode;
 }
 
 function ConstellaMark() {
@@ -93,8 +91,6 @@ export function ExtensionsPage({
   providerPresets,
   dark = false,
   className,
-  settingsView = false,
-  globalSettings,
 }: ExtensionsPageProps) {
   const rootRef = React.useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = React.useState(false);
@@ -329,9 +325,7 @@ export function ExtensionsPage({
       <header className="constella-ext__header">
         <div className="constella-ext__header-left">
           <ConstellaMark />
-          <div className="constella-ext__header-title">
-            {settingsView ? "全局设置" : "星汇 · 拓展"}
-          </div>
+          <div className="constella-ext__header-title">星汇 · 成员</div>
           <span className="constella-ext__header-count">
             已检测到 {readyAgents.length} / {agents.length}
           </span>
@@ -353,16 +347,14 @@ export function ExtensionsPage({
               <span>{refreshing ? "检测中…" : "重新检测"}</span>
             </button>
           ) : null}
-          {!settingsView && (
-            <button
-              type="button"
-              className="constella-ext__btn constella-ext__btn--primary"
-              onClick={() => setDialogOpen(true)}
-            >
-              <Plus size={14} aria-hidden="true" />
-              <span>接入新 Agent</span>
-            </button>
-          )}
+          <button
+            type="button"
+            className="constella-ext__btn constella-ext__btn--primary"
+            onClick={() => setDialogOpen(true)}
+          >
+            <Plus size={14} aria-hidden="true" />
+            <span>接入新 Agent</span>
+          </button>
         </div>
       </header>
 
@@ -373,7 +365,6 @@ export function ExtensionsPage({
       >
         <div className="constella-ext__scroll constella-ext__main">
           <div className="constella-ext__main-inner">
-            {globalSettings}
             {/* 顶部「默认主管」卡片 */}
             <section
               className="constella-ext__supervisor-card"
@@ -519,56 +510,54 @@ export function ExtensionsPage({
             </section>
 
             {/* 分组二：API Key 接入 */}
-            {!settingsView && (
-              <section
-                className="constella-ext__section"
-                aria-label="API Key 接入"
-              >
-                <div className="constella-ext__section-head">
-                  <div className="constella-ext__section-title">
-                    <Key size={14} aria-hidden="true" />
-                    <h3>API Key 接入</h3>
-                    <span className="constella-ext__section-count">
-                      {apiAgents.length}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="constella-ext__link-btn"
-                    onClick={() => setDialogOpen(true)}
-                  >
-                    <Plus size={12} aria-hidden="true" />
-                    添加密钥
-                  </button>
+            <section
+              className="constella-ext__section"
+              aria-label="API Key 接入"
+            >
+              <div className="constella-ext__section-head">
+                <div className="constella-ext__section-title">
+                  <Key size={14} aria-hidden="true" />
+                  <h3>API Key 接入</h3>
+                  <span className="constella-ext__section-count">
+                    {apiAgents.length}
+                  </span>
                 </div>
+                <button
+                  type="button"
+                  className="constella-ext__link-btn"
+                  onClick={() => setDialogOpen(true)}
+                >
+                  <Plus size={12} aria-hidden="true" />
+                  添加密钥
+                </button>
+              </div>
 
-                {apiAgents.length === 0 ? (
-                  <button
-                    type="button"
-                    className="constella-ext__empty-cta"
-                    onClick={() => setDialogOpen(true)}
+              {apiAgents.length === 0 ? (
+                <button
+                  type="button"
+                  className="constella-ext__empty-cta"
+                  onClick={() => setDialogOpen(true)}
+                >
+                  <span
+                    className="constella-ext__empty-cta-icon"
+                    aria-hidden="true"
                   >
-                    <span
-                      className="constella-ext__empty-cta-icon"
-                      aria-hidden="true"
-                    >
-                      <Key size={18} />
-                    </span>
-                    <span className="constella-ext__empty-cta-title">
-                      接入自定义 API Key 模型
-                    </span>
-                    <span className="constella-ext__empty-cta-sub">
-                      支持 DeepSeek、通义千问、OpenAI 等；密钥仅存本机 macOS
-                      钥匙串，按量计费由你承担
-                    </span>
-                  </button>
-                ) : (
-                  <div className="constella-ext__card-grid">
-                    {apiAgents.map(renderAgentCard)}
-                  </div>
-                )}
-              </section>
-            )}
+                    <Key size={18} />
+                  </span>
+                  <span className="constella-ext__empty-cta-title">
+                    接入自定义 API Key 模型
+                  </span>
+                  <span className="constella-ext__empty-cta-sub">
+                    支持 DeepSeek、通义千问、OpenAI 等；密钥仅存本机 macOS
+                    钥匙串，按量计费由你承担
+                  </span>
+                </button>
+              ) : (
+                <div className="constella-ext__card-grid">
+                  {apiAgents.map(renderAgentCard)}
+                </div>
+              )}
+            </section>
           </div>
         </div>
 
@@ -638,7 +627,7 @@ export function ExtensionsPage({
       </div>
 
       <AddApiKeyDialog
-        open={!settingsView && dialogOpen}
+        open={dialogOpen}
         saveDisabled
         onClose={() => setDialogOpen(false)}
         onSubmit={callbacks.onAddApiKey}

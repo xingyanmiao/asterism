@@ -187,9 +187,9 @@ pub(crate) fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wr
     {
         window.append(&PredefinedMenuItem::separator(app)?)?;
         for (id, title) in [
-            ("constella-window-hud", "HUD…"),
             ("constella-window-chat", "群聊…"),
-            ("constella-window-extensions", "拓展…"),
+            ("constella-window-extensions", "成员…"),
+            ("constella-window-hud", "用量…"),
         ] {
             window.append(&MenuItem::with_id(app, id, title, true, None::<&str>)?)?;
         }

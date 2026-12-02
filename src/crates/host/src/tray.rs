@@ -153,22 +153,22 @@ fn make_menu(app: &tauri::AppHandle, state: &Presentation) -> tauri::Result<Menu
         (!tauri::Manager::state::<crate::AppState>(app).constella).then_some("Alt+CmdOrCtrl+H"),
     )?)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
+    if constella {
+        for (id, title) in [("tray-chat", "群聊…"), ("tray-extensions", "成员…")] {
+            menu.append(&MenuItem::with_id(app, id, title, true, None::<&str>)?)?;
+        }
+    }
     menu.append(&MenuItem::with_id(
         app,
         "tray-statistics",
         if constella {
-            "HUD…".into()
+            "用量…".into()
         } else {
             tr_in(language, "Statistics…")
         },
         true,
         None::<&str>,
     )?)?;
-    if constella {
-        for (id, title) in [("tray-chat", "群聊…"), ("tray-extensions", "拓展…")] {
-            menu.append(&MenuItem::with_id(app, id, title, true, None::<&str>)?)?;
-        }
-    }
     menu.append(&MenuItem::with_id(
         app,
         "tray-refresh",

@@ -34,7 +34,7 @@ export interface IconRailProps {
   ariaLabel?: string;
 }
 
-/** 快捷生成星汇默认图标栏数据（群聊 / 拓展 / HUD + 底部设置与可选个人中心头像） */
+/** 快捷生成星汇默认图标栏数据（群聊 / 成员 / 用量 + 底部设置与可选个人中心头像） */
 export function createDefaultRailItems(options?: {
   chatUnread?: number;
   profileAvatar?: React.ReactNode;
@@ -46,22 +46,22 @@ export function createDefaultRailItems(options?: {
       label: "群聊",
       icon: <ChatIcon size={20} />,
       placement: "top",
-      shortcut: "⌘2",
+      shortcut: "⌘1",
       ...(unread !== undefined && unread > 0 ? { badge: unread } : {}),
     },
     {
       id: "extensions",
-      label: "拓展",
+      label: "成员",
       icon: <ExtensionsIcon size={20} />,
       placement: "top",
-      shortcut: "⌘3",
+      shortcut: "⌘2",
     },
     {
       id: "hud",
-      label: "HUD 概览",
+      label: "用量",
       icon: <HudIcon size={20} />,
       placement: "top",
-      shortcut: "⌘1",
+      shortcut: "⌘3",
     },
     {
       id: "settings",

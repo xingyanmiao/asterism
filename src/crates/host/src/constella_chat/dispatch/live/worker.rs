@@ -111,7 +111,7 @@ pub(in crate::constella_chat::dispatch) fn launch(
             .filter(|model| !model.is_empty());
         if model.is_some_and(|value| value.starts_with('-') || value.chars().any(char::is_control))
         {
-            return Err("模型名称无效，请检查拓展页的 Agent 设置。".into());
+            return Err("模型名称无效，请检查成员页的 Agent 设置。".into());
         }
         let (mut command, prompt) = match job.agent() {
             "codex" => (

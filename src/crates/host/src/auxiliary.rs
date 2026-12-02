@@ -67,6 +67,10 @@ pub(crate) fn show(app: &tauri::AppHandle) {
 /// Settings, on `page`. A Settings page already open moves there; one that
 /// opens takes the page when it starts (`take_settings_page`).
 pub(crate) fn show_settings_page(app: &tauri::AppHandle, page: String) {
+    if app.state::<crate::AppState>().constella {
+        crate::constella_main::show(app, crate::constella_main::Page::HudSettings);
+        return;
+    }
     *app.state::<AuxiliaryWindows>()
         .page
         .lock()
@@ -74,13 +78,7 @@ pub(crate) fn show_settings_page(app: &tauri::AppHandle, page: String) {
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || match show_settings(&app) {
         Ok(()) => {
-            use tauri::Emitter;
-            let label = if app.state::<crate::AppState>().constella {
-                crate::constella_main::LABEL
-            } else {
-                "main"
-            };
-            let _ = app.emit_to(label, "settings:page", page);
+            let _ = app.emit_to("main", "settings:page", page);
         }
         Err(error) => eprintln!("Agent HUD Settings: {error}"),
     });

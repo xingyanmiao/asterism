@@ -42,13 +42,9 @@ export function SaveError({ settings }: { settings: Settings }) {
 export function Extensions({
   settings,
   dark,
-  settingsView,
-  dispatch,
 }: {
   settings: Settings;
   dark: boolean;
-  settingsView: boolean;
-  dispatch: DispatchSettingsState;
 }) {
   if (!settings.agents) return <Loading settings={settings} />;
   return (
@@ -60,8 +56,6 @@ export function Extensions({
       supervisor={settings.supervisor}
       callbacks={settings.callbacks}
       dark={dark}
-      settingsView={settingsView}
-      globalSettings={settingsView && <DispatchSettings dispatch={dispatch} />}
     />
   );
 }
@@ -70,10 +64,12 @@ export function GroupSettings({
   group,
   settings,
   mutate,
+  onClose,
   dispatch,
 }: {
   group: Group;
   mutate: GroupMutation;
+  onClose: () => void;
   dispatch: DispatchSettingsState;
   settings: Settings;
 }) {
@@ -86,7 +82,14 @@ export function GroupSettings({
   return (
     <div className="constella-ext constella-group-settings">
       <header className="constella-ext__header">
-        <h1 className="constella-ext__header-title">群设置</h1>
+        <h1 className="constella-ext__header-title">群信息</h1>
+        <button
+          type="button"
+          className="constella-ext__btn constella-ext__btn--ghost"
+          onClick={onClose}
+        >
+          返回群聊
+        </button>
       </header>
       <div className="constella-group-settings-content">
         <GroupManagement group={group} agents={installed} mutate={mutate} />

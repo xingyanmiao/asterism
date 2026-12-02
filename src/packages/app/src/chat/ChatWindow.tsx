@@ -34,7 +34,7 @@ export function ChatWindow({
   active = true,
   light = false,
   renderSettings,
-  onOpenSettings,
+  onOpenGroupInfo,
   onGroupsChange,
   headerAction,
   activities,
@@ -44,7 +44,7 @@ export function ChatWindow({
   light?: boolean;
   headerAction?: ReactNode;
   activities?: readonly DispatchActivity[];
-  onOpenSettings?: () => void;
+  onOpenGroupInfo?: () => void;
   onGroupsChange?: (
     groups: readonly Group[],
     activeGroupId: string | null,
@@ -205,7 +205,7 @@ export function ChatWindow({
           activeGroupId={groupId}
           members={loading ? [] : (snapshot?.participants ?? [])}
           messages={loading ? [] : (snapshot?.messages ?? [])}
-          onOpenSettings={onOpenSettings}
+          onOpenGroupInfo={onOpenGroupInfo}
           headerAction={headerAction}
           renderOverview={(group) => (
             <RehearsalOverview

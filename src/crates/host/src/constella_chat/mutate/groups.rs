@@ -118,7 +118,7 @@ impl Storage {
         for member in &members {
             verify_agent(member)?;
             if !crate::constella_agents::installed(member) {
-                return Err("所选 Agent 已无法在本机找到，请刷新拓展页。".into());
+                return Err("所选 Agent 已无法在本机找到，请刷新成员页。".into());
             }
         }
         let existing = self

@@ -64,7 +64,7 @@ fn verify_agent(member: &str) -> Result<(), String> {
     if AVAILABLE_AGENTS.contains(&member) {
         Ok(())
     } else {
-        Err("请选择拓展页已发现的 Agent。".into())
+        Err("请选择成员页已发现的 Agent。".into())
     }
 }
 
@@ -127,7 +127,7 @@ fn mutate(request: Request) -> Result<ResultView, String> {
             verify_agent(&member)?;
             let name = store.active_name(&id)?;
             if !crate::constella_agents::installed(&member) {
-                return Err("所选 Agent 已无法在本机找到，请刷新拓展页。".into());
+                return Err("所选 Agent 已无法在本机找到，请刷新成员页。".into());
             }
             store.change_member(&id, &name, &member, true)?;
             id

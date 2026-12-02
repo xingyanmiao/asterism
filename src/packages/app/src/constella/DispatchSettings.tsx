@@ -1,4 +1,3 @@
-import { AccountReaders } from "./AccountReaders";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { displayNameForId } from "../chat/members";
@@ -12,6 +11,7 @@ type Overrides = Partial<Record<LocalToolKind, Partial<Limits>>>;
 type DispatchConfig = {
   version: 3;
   paused: boolean;
+  claude_read_files?: boolean;
   globalHourly: number;
   concurrent: number;
   chainWakes: number;
@@ -188,91 +188,87 @@ export function DispatchSettings({
   );
 
   return (
-    <>
-      <section className="constella-dispatch-settings">
-        <h2>{group ? "本群成员上限" : "主管权限与刹车"}</h2>
-        {!settings ? (
-          <button
-            type="button"
-            disabled={dispatch.busy}
-            onClick={() => void dispatch.update({})}
-          >
-            读取刹车设置
-          </button>
-        ) : (
-          <>
-            {!group && <PauseDispatch dispatch={dispatch} />}
-            {!group && dispatch.view?.circuitNotice && (
-              <p role="alert">{dispatch.view.circuitNotice}</p>
-            )}
-            {group && <p>留空时使用全局上限。</p>}
-            <form key={dispatch.revision} onSubmit={save}>
-              <fieldset disabled={dispatch.busy}>
-                {!group &&
-                  totals.map(([id, label]) => (
-                    <label key={id}>
-                      {label}
-                      {numberInput(id, settings[id])}
-                    </label>
-                  ))}
-                {agents
-                  .filter(
-                    ([id]) =>
-                      !group ||
-                      group.members.some((member) => member.id === id),
-                  )
-                  .map(([id, name]) => (
-                    <div className="constella-dispatch-limits" key={id}>
-                      <strong>{name}</strong>
-                      {(["daily", "hourly"] as const).map((period) => (
-                        <label key={period}>
-                          {period === "daily" ? "每天" : "每小时"}
-                          {numberInput(
-                            `${id}-${period}`,
-                            group
-                              ? overrides?.[id]?.[period]
-                              : settings.agents[id][period],
-                            group ? settings.agents[id][period] : undefined,
-                          )}
-                        </label>
-                      ))}
-                      {!group && (
-                        <label className="constella-dispatch-live">
-                          <input
-                            type="checkbox"
-                            role="switch"
-                            checked={settings.agents[id].live}
-                            disabled={dispatch.busy}
-                            onChange={(event) =>
-                              void dispatch.update({
-                                setLive: {
-                                  agent: id,
-                                  live: event.target.checked,
-                                },
-                              })
-                            }
-                            aria-label={`${name} 真实叫醒`}
-                            aria-describedby={`dispatch-live-${id}`}
-                          />
-                          <span>真实叫醒</span>
-                          <small id={`dispatch-live-${id}`}>
-                            {id === "opencode"
-                              ? "使用免费模型，消息内容可能被服务方收集，别发敏感信息。"
-                              : "打开后会真的启动这个 Agent，消耗它的额度"}
-                          </small>
-                        </label>
-                      )}
-                    </div>
-                  ))}
-                <button type="submit" className="constella-ext__select">
-                  保存刹车设置
-                </button>
-              </fieldset>
-            </form>
-          </>
-        )}
-      </section>
-      {!group && <AccountReaders />}
-    </>
+    <section className="constella-dispatch-settings">
+      <h2>{group ? "本群成员上限" : "主管权限与刹车"}</h2>
+      {!settings ? (
+        <button
+          type="button"
+          disabled={dispatch.busy}
+          onClick={() => void dispatch.update({})}
+        >
+          读取刹车设置
+        </button>
+      ) : (
+        <>
+          {!group && <PauseDispatch dispatch={dispatch} />}
+          {!group && dispatch.view?.circuitNotice && (
+            <p role="alert">{dispatch.view.circuitNotice}</p>
+          )}
+          {group && <p>留空时使用全局上限。</p>}
+          <form key={dispatch.revision} onSubmit={save}>
+            <fieldset disabled={dispatch.busy}>
+              {!group &&
+                totals.map(([id, label]) => (
+                  <label key={id}>
+                    {label}
+                    {numberInput(id, settings[id])}
+                  </label>
+                ))}
+              {agents
+                .filter(
+                  ([id]) =>
+                    !group || group.members.some((member) => member.id === id),
+                )
+                .map(([id, name]) => (
+                  <div className="constella-dispatch-limits" key={id}>
+                    <strong>{name}</strong>
+                    {(["daily", "hourly"] as const).map((period) => (
+                      <label key={period}>
+                        {period === "daily" ? "每天" : "每小时"}
+                        {numberInput(
+                          `${id}-${period}`,
+                          group
+                            ? overrides?.[id]?.[period]
+                            : settings.agents[id][period],
+                          group ? settings.agents[id][period] : undefined,
+                        )}
+                      </label>
+                    ))}
+                    {!group && (
+                      <label className="constella-dispatch-live">
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          checked={settings.agents[id].live}
+                          disabled={dispatch.busy}
+                          onChange={(event) =>
+                            void dispatch.update({
+                              setLive: {
+                                agent: id,
+                                live: event.target.checked,
+                              },
+                            })
+                          }
+                          aria-label={`${name} 真实叫醒`}
+                          aria-describedby={`dispatch-live-${id}`}
+                        />
+                        <span>真实叫醒</span>
+                        <small id={`dispatch-live-${id}`}>
+                          {id === "opencode"
+                            ? "使用免费模型，消息内容可能被服务方收集，别发敏感信息。"
+                            : "打开后会真的启动这个 Agent，消耗它的额度"}
+                        </small>
+                      </label>
+                    )}
+                  </div>
+                ))}
+              <button type="submit" className="constella-ext__select">
+                保存刹车设置
+              </button>
+            </fieldset>
+          </form>
+        </>
+      )}
+    </section>
   );
 }

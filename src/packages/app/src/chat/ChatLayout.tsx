@@ -16,7 +16,7 @@ export interface ChatLayoutProps {
   messages: readonly Message[];
   renderOverview?: (group: Group) => React.ReactNode;
   renderStatusStrip?: (group: Group, overviewOpen: boolean) => React.ReactNode;
-  onOpenSettings?: () => void;
+  onOpenGroupInfo?: () => void;
   headerAction?: React.ReactNode;
   callbacks: ChatCallbacks;
   /** Override members; default = active group's members. */
@@ -39,7 +39,7 @@ export function ChatLayout({
   messages,
   renderOverview,
   renderStatusStrip,
-  onOpenSettings,
+  onOpenGroupInfo,
   headerAction,
   callbacks,
   members: membersProp,
@@ -162,6 +162,15 @@ export function ChatLayout({
                 <Search size={15} />
               </button>
               {headerAction}
+              {activeGroup && onOpenGroupInfo && (
+                <button
+                  type="button"
+                  className="constella-dispatch-pause"
+                  onClick={onOpenGroupInfo}
+                >
+                  群信息
+                </button>
+              )}
               {activeGroup && (
                 <details ref={menu} className="constella-chat__group-menu">
                   <summary
@@ -179,15 +188,6 @@ export function ChatLayout({
                       }}
                     >
                       总览
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (menu.current) menu.current.open = false;
-                        onOpenSettings?.();
-                      }}
-                    >
-                      设置
                     </button>
                   </div>
                 </details>

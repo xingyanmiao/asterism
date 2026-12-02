@@ -73,3 +73,21 @@
   align-items: center;
   gap: 8px;
 }
+
+.constella-settings-page .apple-sidebar {
+  width: 120px;
+  flex-basis: 120px;
+  padding-top: 20px;
+}
+
+.constella-settings-page .apple-sidebar nav {
+  gap: 4px;
+}
+
+.constella-settings-page .apple-content {
+  height: 100%;
+}
+
+.constella-settings-page .settings-scroll {
+  overflow-wrap: anywhere;
+}

@@ -4,10 +4,8 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ComponentProps,
-  type ReactNode,
 } from "react";
 import { StatisticsWindow } from "../StatisticsWindow";
 import { ChatWindow } from "../chat/ChatWindow";
@@ -18,15 +16,18 @@ import { UserAvatar } from "../profile/UserAvatar";
 import { PauseDispatch, useDispatchSettings } from "./DispatchSettings";
 import { Extensions, GroupSettings, SaveError } from "./Extensions";
 import { createDefaultRailItems, IconRail } from "./icons/IconRail";
+import { ConstellaSettings, type SettingsGroup } from "./ConstellaSettings";
 import { useAgentSettings } from "./use-agent-settings";
 import "./main-window.css";
 
-type Page = "hud" | "chat" | "extensions" | "profile";
-type ContentPage = Exclude<Page, "profile">;
+type Page = "hud" | "chat" | "extensions" | "settings" | "profile";
 type Destination = Page | "hud-settings";
 
 type MainWindowProps = ComponentProps<typeof StatisticsWindow> & {
-  hudSettings: ReactNode;
+  settings: Omit<
+    ComponentProps<typeof ConstellaSettings>,
+    "group" | "onGroupChange" | "dispatch"
+  >;
 };
 
 export default function MainWindow(props: MainWindowProps) {
@@ -37,13 +38,13 @@ export default function MainWindow(props: MainWindowProps) {
   );
 }
 
-function MainWindowContent({ hudSettings, ...props }: MainWindowProps) {
+function MainWindowContent({ settings, ...props }: MainWindowProps) {
   const { profile } = useProfile();
   const [page, setPage] = useState<Page | null>(() =>
     isTauri() ? null : "chat",
   );
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const lastContentPage = useRef<ContentPage>("chat");
+  const [settingsGroup, setSettingsGroup] = useState<SettingsGroup>("general");
+  const [groupInfoOpen, setGroupInfoOpen] = useState(false);
   const [chatGroups, setChatGroups] = useState<{
     groups: readonly Group[];
     activeGroupId: string | null;
@@ -73,29 +74,22 @@ function MainWindowContent({ hudSettings, ...props }: MainWindowProps) {
   const needsAgentSettings = page === "extensions" || page === "chat";
   const dispatch = useDispatchSettings();
   const agentSettings = useAgentSettings(needsAgentSettings);
-  const selectPage = (id: Page) => {
-    if (id !== "profile") lastContentPage.current = id;
-    setSettingsOpen(false);
+  const selectPage = useCallback((id: Page) => {
+    setGroupInfoOpen(false);
     setPage(id);
-  };
-  const toggleSettings = () => {
-    if (page === "profile") {
-      setPage(lastContentPage.current);
-      setSettingsOpen(true);
-      return;
-    }
-    if (page) setSettingsOpen((open) => !open);
-  };
+  }, []);
 
   useEffect(() => {
     if (!isTauri()) return;
     let stopped = false;
     let revision = 0;
     const applyDestination = (destination: Destination) => {
-      const nextPage = destination === "hud-settings" ? "hud" : destination;
-      if (nextPage !== "profile") lastContentPage.current = nextPage;
-      setPage(nextPage);
-      setSettingsOpen(destination === "hud-settings");
+      if (destination === "hud-settings") {
+        setSettingsGroup("display");
+        selectPage("settings");
+      } else {
+        selectPage(destination);
+      }
     };
     const subscription = getCurrentWebviewWindow().listen<Destination>(
       "constella:page",
@@ -122,7 +116,7 @@ function MainWindowContent({ hudSettings, ...props }: MainWindowProps) {
         () => {},
       );
     };
-  }, []);
+  }, [selectPage]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -136,16 +130,16 @@ function MainWindowContent({ hudSettings, ...props }: MainWindowProps) {
         return;
       switch (event.key) {
         case "1":
-          selectPage("hud");
-          break;
-        case "2":
           selectPage("chat");
           break;
-        case "3":
+        case "2":
           selectPage("extensions");
           break;
+        case "3":
+          selectPage("hud");
+          break;
         case ",":
-          toggleSettings();
+          selectPage("settings");
           break;
         default:
           return;
@@ -154,19 +148,19 @@ function MainWindowContent({ hudSettings, ...props }: MainWindowProps) {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [page]);
+  }, [selectPage]);
 
   return (
     <div className="constella-main constella-colors" data-theme={props.theme}>
       <IconRail
         items={railItems}
-        activeId={settingsOpen ? "settings" : (page ?? "")}
+        activeId={page ?? ""}
         onSelect={(id) => {
-          if (id === "settings") toggleSettings();
           if (
             id === "hud" ||
             id === "chat" ||
             id === "extensions" ||
+            id === "settings" ||
             id === "profile"
           )
             selectPage(id);
@@ -190,17 +184,22 @@ function MainWindowContent({ hudSettings, ...props }: MainWindowProps) {
         )}
         <section
           className="constella-main-page"
-          hidden={page !== "hud" || settingsOpen}
-          aria-label="HUD"
+          hidden={page !== "hud"}
+          aria-label="用量"
         >
           <StatisticsWindow
             {...props}
-            windowActive={props.windowActive && page === "hud" && !settingsOpen}
+            windowActive={props.windowActive && page === "hud"}
           />
         </section>
-        {page === "hud" && settingsOpen && (
-          <section className="constella-main-page" aria-label="HUD 设置">
-            {hudSettings}
+        {page === "settings" && (
+          <section className="constella-main-page" aria-label="设置">
+            <ConstellaSettings
+              {...settings}
+              group={settingsGroup}
+              onGroupChange={setSettingsGroup}
+              dispatch={dispatch}
+            />
           </section>
         )}
         <section
@@ -216,38 +215,40 @@ function MainWindowContent({ hudSettings, ...props }: MainWindowProps) {
             )}
             activities={dispatch.view?.activities}
             headerAction={<PauseDispatch dispatch={dispatch} compact />}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenGroupInfo={() => setGroupInfoOpen(true)}
             onGroupsChange={handleGroupsChange}
             renderSettings={
-              page === "chat" && settingsOpen
+              page === "chat" && groupInfoOpen
                 ? (group, mutate) =>
                     group ? (
                       <GroupSettings
                         key={group.id}
                         group={group}
                         mutate={mutate}
+                        onClose={() => setGroupInfoOpen(false)}
                         dispatch={dispatch}
                         settings={agentSettings}
                       />
                     ) : (
-                      <p className="constella-settings-message">
-                        暂无可设置的当前群。
-                      </p>
+                      <div className="constella-settings-message">
+                        <button
+                          type="button"
+                          onClick={() => setGroupInfoOpen(false)}
+                        >
+                          返回群聊
+                        </button>
+                        <p>暂无可设置的当前群。</p>
+                      </div>
                     )
                 : undefined
             }
           />
         </section>
         {page === "extensions" && (
-          <section
-            className="constella-main-page"
-            aria-label={settingsOpen ? "全局设置" : "拓展"}
-          >
+          <section className="constella-main-page" aria-label="成员">
             <Extensions
               settings={agentSettings}
               dark={props.theme === "dark"}
-              settingsView={settingsOpen}
-              dispatch={dispatch}
             />
           </section>
         )}
