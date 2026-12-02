@@ -39,7 +39,7 @@ impl Member {
             .find_map(|kind| match kind.as_str() {
                 "claude" | "claude-code" => Some("claude"),
                 "codex" => Some("codex"),
-                "gemini" | "gemini-cli" => Some("gemini"),
+                "gemini" | "gemini-cli" | "antigravity" => Some("gemini"),
                 "cursor" | "cursor-ide" => Some("cursor"),
                 "opencode" => Some("opencode"),
                 _ => None,
@@ -103,7 +103,7 @@ pub(super) fn parse_jsonl<T: serde::de::DeserializeOwned>(output: &str) -> Resul
     }
 }
 
-fn split_summary(body: &str) -> (&str, Option<&str>) {
+pub(super) fn split_summary(body: &str) -> (&str, Option<&str>) {
     let trimmed = body.trim_end();
     let (rest, last) = trimmed.rsplit_once('\n').unwrap_or(("", trimmed));
     match last
@@ -184,6 +184,18 @@ mod tests {
         {
             assert_eq!(split_summary(body), (body, None));
         }
+    }
+
+    #[test]
+    fn antigravity_seat_uses_the_gemini_member_kind() {
+        let member = Member::from_seat(
+            Seat {
+                name: "antigravity".into(),
+                types: vec![Some("antigravity".into())],
+            },
+            true,
+        );
+        assert_eq!(member.kind, "gemini");
     }
 
     #[test]

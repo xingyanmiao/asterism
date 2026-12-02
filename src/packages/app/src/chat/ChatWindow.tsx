@@ -1,6 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { ChatLayout } from "./ChatLayout";
 import { RehearsalOverview } from "./RehearsalOverview";
+import { MemberBot, useBotAnimation } from "../constella/MemberBot";
+import { idleProgress } from "../constella/rehearsal";
+import { StatusStrip } from "../constella/status-strip";
+import type { AgentProgress } from "../constella/overview/types";
 import type { Group, Member, Message } from "./types";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -25,16 +29,19 @@ interface Snapshot {
   participants: Member[];
   messages: Message[];
   notice?: string;
+  supervisorId?: string | null;
 }
 
 export function ChatWindow({
   active = true,
+  light = false,
   renderSettings,
   onOpenSettings,
   headerAction,
   agents,
 }: {
   active?: boolean;
+  light?: boolean;
   headerAction?: ReactNode;
   onOpenSettings?: () => void;
   renderSettings?: (
@@ -43,6 +50,10 @@ export function ChatWindow({
   ) => ReactNode;
   agents?: readonly GroupAgent[];
 }) {
+  const animateBots = useBotAnimation(active && !renderSettings);
+  const renderBot = (member: AgentProgress, animate = true) => (
+    <MemberBot member={member} enabled={animateBots && animate} light={light} />
+  );
   const [selected, setSelected] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [error, setError] = useState<string>();
@@ -193,7 +204,30 @@ export function ChatWindow({
           onOpenSettings={onOpenSettings}
           headerAction={headerAction}
           renderOverview={(group) => (
-            <RehearsalOverview key={group.id} group={group.id} />
+            <RehearsalOverview
+              key={group.id}
+              group={group.id}
+              renderAgentIcon={renderBot}
+              messages={snapshot?.messages ?? []}
+              agents={idleProgress(
+                snapshot?.participants ?? [],
+                snapshot?.supervisorId,
+              )}
+            />
+          )}
+          renderStatusStrip={(group, overviewOpen) => (
+            <StatusStrip
+              key={group.id}
+              members={idleProgress(
+                group.members.filter(
+                  (member) => !member.isMe && member.id !== "xingyan",
+                ),
+                snapshot?.supervisorId,
+              )}
+              renderIcon={(member, index) =>
+                renderBot(member, !overviewOpen && index < 6)
+              }
+            />
           )}
           callbacks={{
             onSelectGroup: setSelected,

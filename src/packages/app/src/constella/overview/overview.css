@@ -1,0 +1,1098 @@
+/* 星汇 Constella · 任务总览 & 进度圆环样式（星昼 Light / 星夜 Dark · 星耀靛蓝）
+ * 严格对齐 src/chat/chat.css、src/icons/icon-rail.css、src/extensions/extensions.css 的配色与圆角。 */
+
+.constella-ov,
+.constella-ring {
+  --ov-brand: #4f5bd5;
+  --ov-brand-strong: #3f4ac2;
+  --ov-brand-soft: color-mix(in srgb, var(--ov-brand) 12%, transparent);
+  --ov-brand-ring: color-mix(in srgb, var(--ov-brand) 36%, transparent);
+
+  --ov-side: #f2f4fa;
+  --ov-canvas: #f8f9fc;
+  --ov-panel: rgba(248, 249, 252, 0.88);
+  --ov-card: #ffffff;
+  --ov-card-elevated: #ffffff;
+
+  --ov-ink: #0f172a;
+  --ov-ink-secondary: #334155;
+  --ov-muted: #5c6b82;
+  --ov-line: rgba(15, 23, 42, 0.08);
+  --ov-line-strong: rgba(15, 23, 42, 0.14);
+  --ov-hover: rgba(15, 23, 42, 0.045);
+
+  --ov-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.045),
+    0 0 0 0.5px rgba(15, 23, 42, 0.03);
+  --ov-shadow-pop: 0 10px 28px rgba(15, 23, 42, 0.14),
+    0 2px 6px rgba(15, 23, 42, 0.06);
+
+  --ov-ok: #15803d;
+  --ov-ok-stroke: #16a34a;
+  --ov-warn: #c26d0a;
+  --ov-danger: #dc2626;
+  --ov-error-stroke: #ea580c;
+  --ov-info: #0284c7;
+
+  --ov-edge: rgba(100, 116, 139, 0.36);
+  --ov-edge-done: color-mix(in srgb, var(--ov-brand) 42%, rgba(100, 116, 139, 0.45));
+  --ov-ring-track: rgba(15, 23, 42, 0.1);
+
+  --ov-tip-bg: #0f172a;
+  --ov-tip-ink: #f8fafc;
+  --ov-tip-muted: #94a3b8;
+  --ov-tip-border: rgba(255, 255, 255, 0.1);
+
+  --ov-claude: #c85a32;
+  --ov-codex: #0284c7;
+  --ov-gemini: #7c3aed;
+  --ov-cursor: #0d9488;
+  --ov-opencode: #6366f1;
+  --ov-other: #64748b;
+
+  --ov-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Segoe UI", sans-serif;
+  --ov-mono: "SF Mono", ui-monospace, Menlo, monospace;
+}
+
+.dark .constella-ov,
+[data-theme="dark"] .constella-ov,
+.constella-ov.constella-ov--dark,
+.dark .constella-ring,
+[data-theme="dark"] .constella-ring,
+.constella-ov--dark .constella-ring,
+.constella-ss--dark .constella-ring {
+  --ov-brand: #8192ff;
+  --ov-brand-strong: #9aa7ff;
+  --ov-brand-soft: color-mix(in srgb, var(--ov-brand) 18%, transparent);
+  --ov-brand-ring: color-mix(in srgb, var(--ov-brand) 44%, transparent);
+
+  --ov-side: #10141f;
+  --ov-canvas: #0b0e16;
+  --ov-panel: rgba(18, 23, 35, 0.88);
+  --ov-card: #181f2e;
+  --ov-card-elevated: #20293d;
+
+  --ov-ink: #edf2fa;
+  --ov-ink-secondary: #cbd5e6;
+  --ov-muted: #93a1b9;
+  --ov-line: rgba(255, 255, 255, 0.09);
+  --ov-line-strong: rgba(255, 255, 255, 0.16);
+  --ov-hover: rgba(255, 255, 255, 0.055);
+
+  --ov-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --ov-shadow-pop: 0 16px 38px rgba(0, 0, 0, 0.52),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+
+  --ov-ok: #4ade80;
+  --ov-ok-stroke: #4ade80;
+  --ov-warn: #fbbf24;
+  --ov-danger: #f87171;
+  --ov-error-stroke: #fb923c;
+  --ov-info: #5cc8ff;
+
+  --ov-edge: rgba(148, 163, 184, 0.34);
+  --ov-edge-done: color-mix(in srgb, var(--ov-brand) 48%, rgba(148, 163, 184, 0.4));
+  --ov-ring-track: rgba(255, 255, 255, 0.12);
+
+  --ov-tip-bg: #20293d;
+  --ov-tip-ink: #edf2fa;
+  --ov-tip-muted: #93a1b9;
+  --ov-tip-border: rgba(255, 255, 255, 0.13);
+
+  --ov-claude: #ff9b73;
+  --ov-codex: #5cc8ff;
+  --ov-gemini: #b89aff;
+  --ov-cursor: #4fd1c5;
+  --ov-opencode: #9aa7ff;
+  --ov-other: #9aa7bd;
+}
+
+.constella-ov {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  background: var(--ov-canvas);
+  color: var(--ov-ink);
+  font-family: var(--ov-font);
+  font-size: 13.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+
+.constella-ov *,
+.constella-ov *::before,
+.constella-ov *::after {
+  box-sizing: border-box;
+}
+
+.constella-ov button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.constella-ov button:focus-visible {
+  outline: 2px solid var(--ov-brand-ring);
+  outline-offset: 1px;
+}
+
+/* ── ProgressRing ──────────────────────────────────────────────────────── */
+
+.constella-ring {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--ring-size, 36px);
+  height: var(--ring-size, 36px);
+  flex-shrink: 0;
+  vertical-align: middle;
+  color: var(--ring-accent, var(--ov-brand));
+  font-family: var(--ov-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.constella-ring[data-status="done"] {
+  color: var(--ov-ok-stroke);
+}
+
+.constella-ring[data-status="error"] {
+  color: var(--ov-error-stroke);
+}
+
+.constella-ring[data-status="paused"],
+.constella-ring[data-status="idle"] {
+  color: var(--ov-muted);
+}
+
+.constella-ring__svg {
+  display: block;
+  overflow: visible;
+}
+
+.constella-ring__track {
+  stroke: var(--ov-ring-track);
+}
+
+.constella-ring__arc,
+.constella-ring__mask-arc {
+  stroke: currentColor;
+  transition: stroke-dashoffset 440ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 260ms ease;
+}
+
+.constella-ring__mask-arc {
+  stroke: #ffffff;
+}
+
+.constella-ring__shimmer {
+  stroke: #ffffff;
+  stroke-opacity: 0.34;
+  animation: constella-ring-flow 2.4s linear infinite;
+}
+
+.constella-ring__tip-group {
+  transition: transform 440ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.constella-ring__tip {
+  stroke: color-mix(in srgb, #ffffff 68%, currentColor);
+  stroke-opacity: 0.88;
+  animation: constella-ring-tip-breathe 2.4s ease-in-out infinite;
+}
+
+.constella-ring__center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.constella-ring__value {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ov-ink);
+  letter-spacing: -0.02em;
+}
+
+.constella-ring__pct {
+  font-size: 8.5px;
+  font-weight: 500;
+  opacity: 0.72;
+}
+
+.constella-ring__check {
+  color: var(--ov-ok-stroke);
+}
+
+@keyframes constella-ring-flow {
+  from {
+    stroke-dashoffset: var(--ring-shimmer-period, 100);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes constella-ring-tip-breathe {
+  0%,
+  100% {
+    stroke-opacity: 0.78;
+  }
+  50% {
+    stroke-opacity: 0.98;
+  }
+}
+
+/* ── Overview Header ───────────────────────────────────────────────────── */
+
+.constella-ov__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 58px;
+  padding: 10px 18px;
+  flex-shrink: 0;
+  background: var(--ov-panel);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border-bottom: 1px solid var(--ov-line);
+}
+
+.constella-ov__header-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  min-width: 0;
+  flex: 1;
+}
+
+.constella-ov__title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.constella-ov__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ov-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.constella-ov__rehearsal-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ov-warn) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ov-warn) 32%, transparent);
+  color: var(--ov-warn);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  flex-shrink: 0;
+}
+
+.constella-ov__state-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  flex-shrink: 0;
+}
+
+.constella-ov__state-tag[data-state="failed"] {
+  background: color-mix(in srgb, var(--ov-danger) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ov-danger) 28%, transparent);
+  color: var(--ov-danger);
+}
+
+.constella-ov__state-tag[data-state="paused"] {
+  background: var(--ov-hover);
+  border: 1px solid var(--ov-line-strong);
+  color: var(--ov-muted);
+}
+
+.constella-ov__progress-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px 3px 5px;
+  border-radius: 999px;
+  background: var(--ov-card);
+  border: 1px solid var(--ov-line);
+  box-shadow: var(--ov-shadow-card);
+  flex-shrink: 0;
+}
+
+.constella-ov__progress-text {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ov-ink-secondary);
+  white-space: nowrap;
+}
+
+.constella-ov__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.constella-ov__seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ov-muted) 13%, transparent);
+  border: 1px solid var(--ov-line);
+  gap: 1px;
+}
+
+.constella-ov__seg-btn {
+  height: 25px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ov-muted);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+
+.constella-ov__seg-btn:hover {
+  color: var(--ov-ink);
+}
+
+.constella-ov__seg-btn[data-active="true"] {
+  background: var(--ov-card-elevated);
+  color: var(--ov-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.constella-ov__close-btn {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  display: inline-grid;
+  place-items: center;
+  background: transparent;
+  color: var(--ov-muted);
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.constella-ov__close-btn:hover {
+  background: var(--ov-hover);
+  color: var(--ov-ink);
+}
+
+.constella-ov__body {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── BusView (总线视图) ────────────────────────────────────────────────── */
+
+.constella-ov__bus-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 24px 22px 32px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ov-muted) 32%, transparent) transparent;
+}
+
+.constella-ov__bus-canvas {
+  position: relative;
+  max-width: 900px;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.constella-ov__bus-svg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.constella-ov__bus-edge-group {
+  transition: opacity 150ms ease;
+}
+
+.constella-ov__bus-edge-group[data-dimmed="true"] {
+  opacity: 0.22;
+}
+
+.constella-ov__bus-edge {
+  fill: none;
+  stroke: var(--ov-edge);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  transition: stroke 160ms ease, stroke-width 160ms ease;
+}
+
+.constella-ov__bus-anchor {
+  fill: var(--ov-card);
+  stroke: var(--ov-edge);
+  stroke-width: 1.6;
+  transition: stroke 160ms ease;
+}
+
+.constella-ov__bus-anchor[data-tone="done"] {
+  stroke: var(--ov-edge-done);
+}
+
+.constella-ov__bus-anchor[data-tone="running"] {
+  stroke: var(--ov-brand);
+}
+
+.constella-ov__bus-anchor[data-tone="failed"] {
+  stroke: var(--ov-danger);
+}
+
+.constella-ov__bus-edge-group[data-tone="done"] .constella-ov__bus-edge {
+  stroke: var(--ov-edge-done);
+}
+
+.constella-ov__bus-edge-group[data-tone="done"] .constella-ov__bus-anchor {
+  fill: var(--ov-edge-done);
+}
+
+.constella-ov__bus-edge-group[data-tone="running"] .constella-ov__bus-edge {
+  stroke: var(--ov-brand);
+  stroke-width: 2;
+}
+
+.constella-ov__bus-edge-group[data-tone="running"] .constella-ov__bus-anchor {
+  fill: var(--ov-brand);
+}
+
+.constella-ov__bus-edge-group[data-tone="waiting"] .constella-ov__bus-edge {
+  stroke-dasharray: 4 4;
+}
+
+.constella-ov__bus-edge-group[data-tone="failed"] .constella-ov__bus-edge {
+  stroke: var(--ov-danger);
+}
+
+.constella-ov__bus-edge-group[data-tone="failed"] .constella-ov__bus-anchor {
+  fill: var(--ov-danger);
+}
+
+.constella-ov__bus-edge-group[data-related="true"] .constella-ov__bus-edge {
+  stroke: var(--ov-brand);
+  stroke-width: 2.25;
+}
+
+.constella-ov__bus-edge-group[data-related="true"] .constella-ov__bus-anchor {
+  fill: var(--ov-brand);
+}
+
+.constella-ov__bus-layers {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 58px;
+}
+
+.constella-ov__bus-row {
+  display: grid;
+  justify-content: center;
+  gap: 16px;
+}
+
+.constella-ov__bus-row[data-parallel="false"] {
+  grid-template-columns: minmax(0, 390px);
+}
+
+.constella-ov__stage-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 13px 15px 14px;
+  border-radius: 13px;
+  background: var(--ov-card);
+  border: 1px solid var(--ov-line);
+  box-shadow: var(--ov-shadow-card);
+  transition: border-color 150ms ease, box-shadow 150ms ease,
+    opacity 150ms ease, transform 140ms ease;
+}
+
+.constella-ov__stage-card:hover,
+.constella-ov__stage-card[data-focused="true"] {
+  border-color: color-mix(in srgb, var(--stage-accent, var(--ov-brand)) 48%, var(--ov-line));
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06), var(--ov-shadow-card);
+}
+
+.constella-ov__stage-card[data-dimmed="true"] {
+  opacity: 0.42;
+}
+
+.constella-ov__stage-card[data-state="running"] {
+  background: color-mix(in srgb, var(--ov-brand) 4.5%, var(--ov-card));
+  border-color: color-mix(in srgb, var(--ov-brand) 38%, var(--ov-line));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ov-brand) 14%, transparent),
+    var(--ov-shadow-card);
+}
+
+.constella-ov__stage-card[data-state="waiting"] {
+  border-style: dashed;
+  border-color: var(--ov-line-strong);
+  background: color-mix(in srgb, var(--ov-card) 82%, var(--ov-canvas));
+}
+
+.constella-ov__stage-card[data-state="failed"] {
+  background: color-mix(in srgb, var(--ov-danger) 5%, var(--ov-card));
+  border-color: color-mix(in srgb, var(--ov-danger) 42%, var(--ov-line));
+}
+
+.constella-ov__stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.constella-ov__stage-actor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.constella-ov__stage-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--stage-accent, var(--ov-brand));
+  flex-shrink: 0;
+}
+
+.constella-ov__stage-actor-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ov-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.constella-ov__stage-mark--done {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ov-ok) 12%, transparent);
+  color: var(--ov-ok);
+  flex-shrink: 0;
+}
+
+.constella-ov__stage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
+.constella-ov__stage-pill[data-state="running"] {
+  background: var(--ov-brand-soft);
+  color: var(--ov-brand);
+}
+
+.constella-ov__stage-pill[data-state="waiting"] {
+  background: var(--ov-hover);
+  color: var(--ov-muted);
+}
+
+.constella-ov__stage-pill[data-state="failed"] {
+  background: color-mix(in srgb, var(--ov-danger) 13%, transparent);
+  color: var(--ov-danger);
+}
+
+.constella-ov__stage-pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  animation: constella-ov-pulse 1.8s ease-in-out infinite;
+}
+
+.constella-ov__stage-summary {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.52;
+  color: var(--ov-ink);
+  word-break: break-word;
+}
+
+.constella-ov__stage-card[data-state="waiting"] .constella-ov__stage-summary {
+  color: var(--ov-ink-secondary);
+}
+
+/* ── LaneView (泳道视图) ───────────────────────────────────────────────── */
+
+.constella-ov__lane-root {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 20px 18px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ov-muted) 32%, transparent) transparent;
+}
+
+.constella-ov__lane-axis-row,
+.constella-ov__lane-row {
+  display: grid;
+  grid-template-columns: 136px minmax(260px, 1fr) 104px;
+  align-items: center;
+  gap: 14px;
+  max-width: 1040px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.constella-ov__lane-axis-row {
+  padding: 0 14px 8px;
+  border-bottom: 1px solid var(--ov-line);
+  margin-bottom: 8px;
+}
+
+.constella-ov__lane-col-head {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ov-muted);
+  letter-spacing: 0.01em;
+}
+
+.constella-ov__lane-col-head--right {
+  text-align: right;
+}
+
+.constella-ov__lane-axis {
+  position: relative;
+  height: 18px;
+}
+
+.constella-ov__lane-tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-family: var(--ov-mono);
+  color: var(--ov-muted);
+  white-space: nowrap;
+}
+
+.constella-ov__lane-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 1040px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.constella-ov__lane-row {
+  min-height: 58px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--ov-card);
+  border: 1px solid var(--ov-line);
+  box-shadow: var(--ov-shadow-card);
+}
+
+.constella-ov__lane-agent {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.constella-ov__lane-icon-slot {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.constella-ov__lane-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--lane-accent, var(--ov-brand));
+  background: color-mix(in srgb, var(--lane-accent, var(--ov-brand)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--lane-accent, var(--ov-brand)) 26%, transparent);
+}
+
+.constella-ov__lane-agent-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.constella-ov__lane-agent-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ov-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.constella-ov__lane-role {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--ov-brand-soft);
+  color: var(--ov-brand);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  flex-shrink: 0;
+}
+
+.constella-ov__lane-track {
+  position: relative;
+  height: 36px;
+  display: flex;
+  align-items: center;
+}
+
+.constella-ov__lane-gridline {
+  position: absolute;
+  top: -8px;
+  bottom: -8px;
+  width: 1px;
+  background: var(--ov-line);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.constella-ov__lane-rail {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  top: 50%;
+  height: 1.5px;
+  border-radius: 999px;
+  background: var(--ov-line-strong);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.constella-ov__lane-point {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+}
+
+.constella-ov__lane-point[data-active="true"] {
+  z-index: 30;
+}
+
+.constella-ov__lane-dot-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+
+.constella-ov__lane-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--lane-accent, var(--ov-brand));
+  box-shadow: 0 0 0 3px var(--ov-card);
+  transition: transform 130ms ease, box-shadow 130ms ease;
+}
+
+.constella-ov__lane-dot[data-kind="message"] {
+  background: var(--ov-card);
+  border: 2.5px solid var(--lane-accent, var(--ov-brand));
+}
+
+.constella-ov__lane-dot[data-kind="handoff"] {
+  box-shadow: 0 0 0 2px var(--ov-card),
+    0 0 0 3.5px color-mix(in srgb, var(--lane-accent, var(--ov-brand)) 48%, transparent);
+}
+
+.constella-ov__lane-dot[data-kind="error"] {
+  background: var(--ov-danger);
+  box-shadow: 0 0 0 2px var(--ov-card),
+    0 0 0 4px color-mix(in srgb, var(--ov-danger) 28%, transparent);
+}
+
+.constella-ov__lane-dot-btn:hover .constella-ov__lane-dot,
+.constella-ov__lane-dot-btn:focus-visible .constella-ov__lane-dot {
+  transform: scale(1.28);
+  box-shadow: 0 0 0 3px var(--ov-card), 0 0 0 5px var(--ov-brand-ring);
+}
+
+.constella-ov__lane-tip {
+  position: absolute;
+  z-index: 40;
+  min-width: 184px;
+  max-width: 280px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--ov-tip-bg);
+  color: var(--ov-tip-ink);
+  border: 1px solid var(--ov-tip-border);
+  box-shadow: var(--ov-shadow-pop);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 120ms ease, transform 120ms ease, visibility 120ms ease;
+}
+
+.constella-ov__lane-tip[data-placement="top"] {
+  bottom: calc(100% + 8px);
+}
+
+.constella-ov__lane-tip[data-placement="bottom"] {
+  top: calc(100% + 8px);
+}
+
+.constella-ov__lane-tip[data-align="center"] {
+  left: 50%;
+  transform: translateX(-50%) translateY(3px);
+}
+
+.constella-ov__lane-tip[data-align="left"] {
+  left: -4px;
+  transform: translateY(3px);
+}
+
+.constella-ov__lane-tip[data-align="right"] {
+  right: -4px;
+  transform: translateY(3px);
+}
+
+.constella-ov__lane-tip[data-visible="true"] {
+  opacity: 1;
+  visibility: visible;
+}
+
+.constella-ov__lane-tip[data-visible="true"][data-align="center"] {
+  transform: translateX(-50%) translateY(0);
+}
+
+.constella-ov__lane-tip[data-visible="true"][data-align="left"],
+.constella-ov__lane-tip[data-visible="true"][data-align="right"] {
+  transform: translateY(0);
+}
+
+.constella-ov__lane-tip-line {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ov-tip-ink);
+  word-break: break-word;
+}
+
+.constella-ov__lane-tip-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+  font-size: 10.5px;
+  color: var(--ov-tip-muted);
+}
+
+.constella-ov__lane-tip-kind {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--ov-tip-ink);
+}
+
+.constella-ov__lane-tip-kind[data-kind="error"] {
+  background: rgba(248, 113, 113, 0.22);
+  color: #fca5a5;
+}
+
+.constella-ov__lane-tip-tokens {
+  font-family: var(--ov-mono);
+  color: var(--ov-tip-ink);
+  opacity: 0.9;
+}
+
+.constella-ov__lane-tokens {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.constella-ov__lane-tokens-val {
+  font-family: var(--ov-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ov-ink);
+}
+
+.constella-ov__lane-tokens-unit {
+  font-size: 11px;
+  color: var(--ov-muted);
+}
+
+.constella-ov__lane-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  max-width: 1040px;
+  width: 100%;
+  margin: 12px auto 0;
+  padding: 8px 14px 0;
+  font-size: 11.5px;
+  color: var(--ov-muted);
+}
+
+.constella-ov__lane-legend {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.constella-ov__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.constella-ov__legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ov-brand);
+}
+
+.constella-ov__legend-dot[data-kind="message"] {
+  background: transparent;
+  border: 2px solid var(--ov-brand);
+}
+
+.constella-ov__legend-dot[data-kind="handoff"] {
+  box-shadow: 0 0 0 1.5px var(--ov-canvas), 0 0 0 3px var(--ov-brand-ring);
+}
+
+.constella-ov__legend-dot[data-kind="error"] {
+  background: var(--ov-danger);
+}
+
+.constella-ov__lane-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.constella-ov__lane-total-sep {
+  opacity: 0.5;
+}
+
+/* ── Empty State ───────────────────────────────────────────────────────── */
+
+.constella-ov__empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.constella-ov__empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ov-ink);
+}
+
+.constella-ov__empty-sub {
+  max-width: 280px;
+  font-size: 12px;
+  color: var(--ov-muted);
+}
+
+@keyframes constella-ov-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.78);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .constella-ring__arc,
+  .constella-ring__mask-arc,
+  .constella-ring__tip-group,
+  .constella-ov__stage-card,
+  .constella-ov__bus-edge,
+  .constella-ov__bus-anchor,
+  .constella-ov__lane-dot,
+  .constella-ov__lane-tip {
+    transition: none;
+  }
+
+  .constella-ring__shimmer,
+  .constella-ring__tip,
+  .constella-ov__stage-pulse {
+    animation: none;
+  }
+
+  .constella-ring__shimmer {
+    display: none;
+  }
+}

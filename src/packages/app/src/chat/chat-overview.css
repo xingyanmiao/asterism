@@ -24,40 +24,38 @@
 }
 
 .constella-chat__group-menu button,
-.constella-chat__overview button {
+.constella-chat__overview > header button {
   padding: 6px 12px;
   border-radius: 5px;
   text-align: left;
 }
 
 .constella-chat__group-menu button:hover,
-.constella-chat__overview button:hover {
+.constella-chat__overview > header button:hover {
   background: var(--chat-canvas);
 }
 
-.constella-chat__member-placeholder {
-  flex: 0 0 44px;
-  display: grid;
-  align-items: center;
-  padding-inline: 16px;
-  border-top: 1px solid var(--chat-line);
-  color: var(--chat-muted);
-  font-size: 12px;
-}
-
 .constella-chat__overview {
+  width: min(760px, 92vw);
   padding: 14px;
 }
 
-.constella-chat__overview header {
+.constella-chat__overview > header {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
-.constella-chat__overview-events {
+.constella-chat__overview-content {
   overflow-y: auto;
   overflow-wrap: anywhere;
+}
+
+.constella-chat__overview-content select {
+  max-width: 100%;
+  margin-block: 8px;
+  background: var(--chat-side);
+  color: inherit;
 }
 
 .constella-chat__overview-events li {

@@ -148,6 +148,7 @@ export default function MainWindow({
           aria-label="群聊"
         >
           <ChatWindow
+            light={props.theme === "light"}
             active={props.windowActive && page === "chat"}
             agents={agentSettings.agents?.filter(
               (agent) => agent.status === "installed",

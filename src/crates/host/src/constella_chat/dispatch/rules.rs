@@ -55,6 +55,14 @@ pub(super) struct Event {
     chain_id: String,
     depth: u32,
     pub(super) summary: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) trigger_title: Option<String>,
+}
+
+impl Event {
+    pub(super) fn is_trigger(&self) -> bool {
+        self.chain_id == self.message_id
+    }
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize, Debug, PartialEq, Eq)]
@@ -255,6 +263,7 @@ impl<'a> Round<'a> {
             chain_id: link.id,
             depth: link.depth,
             summary,
+            trigger_title: None,
         })
     }
 }

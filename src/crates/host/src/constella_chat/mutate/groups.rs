@@ -1,6 +1,7 @@
 use super::{verify_agent, Registry, Storage, FAILED, GROUP_ERROR, HUMAN};
 use crate::constella_chat::{
     gate,
+    projects::{new_root, Projects},
     state::{self, Managed, ManagedGroup},
     writer::{Outcome, SANDBOX_ERROR},
 };
@@ -11,25 +12,17 @@ impl Storage {
         state::write(&self.directory.join("chat.json"), &self.state)
     }
 
-    fn root(&self) -> PathBuf {
-        self.home.join("星汇")
-    }
-
-    pub(super) fn project(&self, id: &str) -> PathBuf {
-        self.root().join(id)
+    pub(super) fn projects(&self, id: &str) -> Result<Projects, String> {
+        if !self.state.groups.contains_key(id) {
+            return Err(GROUP_ERROR.into());
+        }
+        Projects::for_group(&self.home, id).map_err(|_| state::STATE_ERROR.into())
     }
 
     pub(super) fn managed_project(&self, id: &str) -> Result<PathBuf, String> {
-        if !state::available_id(id, []) {
-            return Err(GROUP_ERROR.into());
-        }
-        let project = self.project(id);
-        let info = fs::symlink_metadata(&project).map_err(|_| state::STATE_ERROR)?;
-        if !info.is_dir() {
-            return Err(state::STATE_ERROR.into());
-        }
-        project
-            .canonicalize()
+        self.projects(id)?
+            .root()
+            .and_then(|path| path.canonicalize())
             .map_err(|_| state::STATE_ERROR.into())
     }
 
@@ -80,11 +73,12 @@ impl Storage {
         self.agmsg.check_local_store(name)?;
         let project = self.managed_project(id)?;
         let path = project.to_str().ok_or(FAILED)?;
+        let projects = self.projects(id)?;
         if member != HUMAN {
             let registry = self.registry(name)?;
             let human = registry.agents.get(HUMAN).ok_or(GROUP_ERROR)?;
             if !matches!(human.registrations.as_slice(), [seat] if seat.kind == "agmsg-app"
-                && seat.project.canonicalize().as_ref().is_ok_and(|dir| dir == &project))
+                && projects.registration_matches(&seat.project, &project, id))
             {
                 return Err(GROUP_ERROR.into());
             }
@@ -169,17 +163,20 @@ impl Storage {
 
     fn initialize_group(&mut self, name: &str) -> Result<String, String> {
         let mut id = format!("g-{}", uuid::Uuid::new_v4());
-        fs::create_dir_all(self.root()).map_err(|_| state::STATE_ERROR)?;
-        let mut existing: Vec<String> = fs::read_dir(self.root())
+        let root = new_root(&self.home).map_err(|_| state::STATE_ERROR)?;
+        fs::create_dir_all(&root).map_err(|_| state::STATE_ERROR)?;
+        let mut existing: Vec<String> = fs::read_dir(&root)
             .map_err(|_| state::STATE_ERROR)?
             .map(|entry| entry.map(|entry| entry.file_name().to_string_lossy().into_owned()))
             .collect::<Result<_, _>>()
             .map_err(|_| state::STATE_ERROR)?;
         existing.extend(self.state.groups.keys().cloned());
-        while !state::available_id(&id, existing.iter().map(String::as_str)) {
+        while !state::available_id(&id, existing.iter().map(String::as_str))
+            || fs::symlink_metadata(self.home.join("星汇").join(&id)).is_ok()
+        {
             id = format!("g-{}", uuid::Uuid::new_v4());
         }
-        let folder = self.project(&id);
+        let folder = root.join(&id);
         fs::create_dir(&folder).map_err(|_| state::STATE_ERROR)?;
         for item in ["files", "log"] {
             fs::create_dir(folder.join(item)).map_err(|_| state::STATE_ERROR)?;

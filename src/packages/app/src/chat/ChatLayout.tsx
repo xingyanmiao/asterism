@@ -15,6 +15,7 @@ export interface ChatLayoutProps {
   activeGroupId: string | null;
   messages: readonly Message[];
   renderOverview?: (group: Group) => React.ReactNode;
+  renderStatusStrip?: (group: Group, overviewOpen: boolean) => React.ReactNode;
   onOpenSettings?: () => void;
   headerAction?: React.ReactNode;
   callbacks: ChatCallbacks;
@@ -35,6 +36,7 @@ export function ChatLayout({
   activeGroupId,
   messages,
   renderOverview,
+  renderStatusStrip,
   onOpenSettings,
   headerAction,
   callbacks,
@@ -220,9 +222,11 @@ export function ChatLayout({
                   placeholder={readOnly ? "此群仅供查看" : undefined}
                 />
               )}
-              <div className="constella-chat__member-placeholder">
-                成员状态栏（下一轮接入）
-              </div>
+              {activeGroup &&
+                renderStatusStrip?.(
+                  activeGroup,
+                  overviewGroup === activeGroup.id,
+                )}
             </>
           ) : (
             <div className="constella-chat__empty constella-chat__empty--full">

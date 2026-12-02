@@ -28,7 +28,7 @@ pub(super) fn check(
     team: &str,
     recipient: &str,
     id_key: Option<(&str, &str)>,
-    project: &Path,
+    projects: &[&Path],
     processes: impl FnOnce() -> io::Result<Vec<PathBuf>>,
 ) -> Result<(), &'static str> {
     if !run.is_dir() {
@@ -50,14 +50,28 @@ pub(super) fn check(
             }
         }
     }
-    let project = project.canonicalize().map_err(|_| UNKNOWN)?;
-    let cwds = processes().map_err(|_| UNKNOWN)?;
-    for cwd in cwds {
-        match cwd.canonicalize() {
-            Ok(cwd) if cwd.starts_with(&project) => return Err(IN_USE),
-            Ok(_) => {}
-            // A process may exit or its directory may be inaccessible.
-            Err(_) => {}
+    let mut roots = Vec::new();
+    let mut found = false;
+    for project in projects {
+        roots.push(project.to_path_buf());
+        match project.canonicalize() {
+            Ok(root) if root.is_dir() => {
+                roots.push(root);
+                found = true;
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            _ => return Err(UNKNOWN),
+        }
+    }
+    if !found {
+        return Err(UNKNOWN);
+    }
+    for cwd in processes().map_err(|_| UNKNOWN)? {
+        let canonical = cwd.canonicalize().ok();
+        if roots.iter().any(|root| {
+            cwd.starts_with(root) || canonical.as_ref().is_some_and(|dir| dir.starts_with(root))
+        }) {
+            return Err(IN_USE);
         }
     }
     Ok(())
@@ -135,6 +149,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn blocks_processes_in_both_group_locations() {
+        let temp = tempfile::tempdir().unwrap();
+        let run = temp.path().join("run");
+        let old = temp.path().join("星汇/group");
+        let new = temp.path().join("星汇/群聊/group");
+        fs::create_dir(&run).unwrap();
+        fs::create_dir_all(&new).unwrap();
+        let check_cwd = |cwd| {
+            check(&run, "group", "codex", None, &[&old, &new], || {
+                Ok(vec![cwd])
+            })
+        };
+        // A reported old working directory can outlive the path itself.
+        assert_eq!(check_cwd(old.join("files")), Err(IN_USE));
+        fs::create_dir_all(old.join("files")).unwrap();
+        fs::create_dir_all(new.join("files")).unwrap();
+        assert_eq!(check_cwd(old.join("files")), Err(IN_USE));
+        assert_eq!(check_cwd(new.join("files")), Err(IN_USE));
+        assert_eq!(check_cwd(temp.path().to_owned()), Ok(()));
+    }
+
+    #[test]
     fn placement_and_process_gates() {
         let temp = tempfile::tempdir().unwrap();
         let run = temp.path().join("run");
@@ -144,20 +180,20 @@ mod tests {
         fs::create_dir_all(&child).unwrap();
         for cwd in [&project, &child] {
             assert_eq!(
-                check(&run, "群", "codex", None, &project, || Ok(vec![
+                check(&run, "群", "codex", None, &[&project], || Ok(vec![
                     cwd.clone()
                 ])),
                 Err(IN_USE)
             );
         }
         assert_eq!(
-            check(&run, "群", "codex", None, &project, || Ok(vec![temp
+            check(&run, "群", "codex", None, &[&project], || Ok(vec![temp
                 .path()
                 .into()])),
             Ok(())
         );
         assert_eq!(
-            check(&run, "群", "codex", None, &project, || Err(
+            check(&run, "群", "codex", None, &[&project], || Err(
                 io::Error::other("failed")
             )),
             Err(UNKNOWN)
@@ -167,7 +203,7 @@ mod tests {
             let alias = temp.path().join("alias");
             std::os::unix::fs::symlink(&child, &alias).unwrap();
             assert_eq!(
-                check(&run, "群", "codex", None, &project, || Ok(vec![alias])),
+                check(&run, "群", "codex", None, &[&project], || Ok(vec![alias])),
                 Err(IN_USE)
             );
         }
@@ -180,14 +216,16 @@ mod tests {
                 "群",
                 "cursor",
                 Some(("team-id", "member-id")),
-                &project,
+                &[&project],
                 || panic!("bound")
             ),
             Err(BOUND)
         );
         for recipient in ["codex", "claude-code"] {
             assert_eq!(
-                check(&run, "群", recipient, None, &project, || panic!("bound")),
+                check(&run, "群", recipient, None, &[&project], || panic!(
+                    "bound"
+                )),
                 Err(BOUND)
             );
         }

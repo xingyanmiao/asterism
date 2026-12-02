@@ -7,6 +7,8 @@ use crate::{constella_main, AppState};
 mod data;
 pub(crate) mod dispatch;
 mod gate;
+mod projects;
+pub(crate) use projects::migrate_at_startup;
 pub(crate) mod mutate;
 mod state;
 mod writer;
@@ -66,6 +68,7 @@ pub(crate) struct Snapshot {
     participants: Vec<Member>,
     messages: Vec<Message>,
     flow_nodes: Vec<FlowNode>,
+    supervisor_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     notice: Option<String>,
 }
@@ -85,7 +88,8 @@ fn group(id: String, name: String, managed: bool, archived: bool) -> Group {
 
 fn snapshot(selected: Option<String>) -> Result<Snapshot, String> {
     let home = agent_hud_runtime::home_directory().map_err(|_| READ_ERROR.to_owned())?;
-    let state: state::State = state::read(&mutate::state_path()?)?;
+    let path = mutate::state_path()?;
+    let state: state::State = state::read(&path)?;
     let mut groups: Vec<Group> = parse_jsonl::<Team>(&get(&home, &[])?)?
         .into_iter()
         .filter(|team| {
@@ -120,6 +124,9 @@ fn snapshot(selected: Option<String>) -> Result<Snapshot, String> {
         participants: Vec::new(),
         messages: Vec::new(),
         flow_nodes: Vec::new(),
+        supervisor_id: crate::constella_settings::supervisor_id(path.parent().unwrap())
+            .map(str::to_owned)
+            .ok(),
         notice: None,
     };
     if let Some(index) = index {
@@ -202,6 +209,12 @@ fn snapshot(selected: Option<String>) -> Result<Snapshot, String> {
                 group.last_preview = Some(preview);
             }
         }
+    }
+    if let Some(migration) = projects::notice() {
+        result.notice = Some(match result.notice {
+            Some(read) => format!("{read} {migration}"),
+            None => migration,
+        });
     }
     result.groups = groups;
     Ok(result)

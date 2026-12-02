@@ -1,4 +1,7 @@
-use super::{data::Row, get, mutate, state};
+use super::{
+    data::{split_summary, Row},
+    get, mutate, state,
+};
 use chrono::{DateTime, Duration, Local, Utc};
 use serde::Serialize;
 use std::{
@@ -205,7 +208,19 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
             sender: &row.from,
             recipient: to,
         };
-        if let Some(event) = round.evaluate(input) {
+        if let Some(mut event) = round.evaluate(input) {
+            if event.is_trigger() {
+                let (body, summary) = split_summary(&row.body);
+                let title = summary.unwrap_or_else(|| {
+                    body.trim()
+                        .split(['\r', '\n', '。', '！', '？', '!', '?'])
+                        .next()
+                        .unwrap_or("")
+                });
+                if !title.is_empty() {
+                    event.trigger_title = Some(title.to_owned());
+                }
+            }
             pending.entry(group.clone()).or_default().push(event);
         }
     }

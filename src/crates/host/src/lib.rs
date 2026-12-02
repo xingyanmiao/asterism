@@ -135,6 +135,7 @@ pub fn run_with_options(
         .invoke_handler(ipc::handler(constella))
         .setup(move |app| {
             if constella {
+                constella_chat::migrate_at_startup();
                 constella_chat::dispatch::start();
             } else {
                 appearance::open_initial(app.handle(), initial_window.as_ref())?;

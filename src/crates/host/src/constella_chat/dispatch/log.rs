@@ -1,4 +1,5 @@
 use super::{state, Event, Ledger};
+use crate::constella_chat::projects::Projects;
 use std::{
     collections::BTreeSet,
     fs,
@@ -7,17 +8,12 @@ use std::{
 };
 
 pub(super) fn log_path(home: &Path, group: &str) -> Result<PathBuf, String> {
-    if !state::available_id(group, []) {
-        return Err(state::STATE_ERROR.into());
-    }
-    let mut path = home.to_owned();
-    for component in ["星汇", group, "log"] {
-        path.push(component);
-        match fs::symlink_metadata(&path) {
-            Ok(metadata) if metadata.is_dir() => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            _ => return Err(state::STATE_ERROR.into()),
-        }
+    let projects = Projects::for_group(home, group).map_err(|_| state::STATE_ERROR)?;
+    let mut path = projects.root().map_err(|_| state::STATE_ERROR)?.join("log");
+    match fs::symlink_metadata(&path) {
+        Ok(metadata) if metadata.is_dir() => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        _ => return Err(state::STATE_ERROR.into()),
     }
     path.push("rehearsal.jsonl");
     match fs::symlink_metadata(&path) {

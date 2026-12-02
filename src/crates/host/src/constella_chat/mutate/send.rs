@@ -45,11 +45,12 @@ impl Storage {
         let body_hash = format!("{:x}", Sha256::digest(body.as_bytes()));
         let registry = self.registry(&name)?;
         let project = self.managed_project(&id)?;
+        let projects = self.projects(&id)?;
         let valid_seat = |member: &str, kind: &str, registry: &Registry| {
             registry.agents.get(member).is_some_and(|entry| {
                 entry.legacy_type.as_deref().is_none_or(|legacy| legacy == kind)
                     && matches!(entry.registrations.as_slice(), [seat]
-                        if seat.kind == kind && seat.project.canonicalize().as_ref().is_ok_and(|dir| dir == &project))
+                        if seat.kind == kind && projects.registration_matches(&seat.project, &project, &id))
             })
         };
         if !valid_seat(HUMAN, "agmsg-app", &registry) {
@@ -145,7 +146,7 @@ impl Storage {
                         &name,
                         &target,
                         key,
-                        &project,
+                        &projects.gate_paths().map_err(|_| gate::UNKNOWN)?,
                         gate::process_cwds,
                     )
                 })();
