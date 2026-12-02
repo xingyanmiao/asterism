@@ -1608,3 +1608,84 @@
     transition: none !important;
   }
 }
+
+.constella-chat__new-group {
+  align-self: flex-start;
+  margin: 8px 12px;
+  padding: 5px 10px;
+  color: var(--chat-brand);
+  background: var(--chat-brand-soft);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.constella-chat__group-list > summary {
+  margin: 8px;
+  cursor: pointer;
+}
+
+.constella-chat__error {
+  color: var(--chat-danger, #e0515e);
+  white-space: pre-line;
+  margin: 8px 0 0;
+}
+
+.constella-chat__retry,
+.constella-chat-management form,
+.constella-chat-management__members {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.constella-chat-management fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.constella-chat-management__members {
+  width: 100%;
+  margin: 10px 0;
+}
+
+.constella-chat-management label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.constella-chat-create.constella-ext {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 45%);
+}
+
+.constella-chat-create__panel {
+  width: min(440px, 85%);
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--ext-card);
+  color: var(--ext-ink);
+}
+
+.constella-chat-management button,
+.constella-chat__retry button {
+  background: var(--ext-brand-soft, var(--chat-brand-soft));
+  border: 1px solid var(--ext-line, var(--chat-line));
+  border-radius: 8px;
+  color: var(--ext-brand, var(--chat-brand));
+  padding: 4px 9px;
+  cursor: pointer;
+}
+
+.constella-chat-management button:disabled,
+.constella-chat__retry button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

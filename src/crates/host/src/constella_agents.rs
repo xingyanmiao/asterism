@@ -1,7 +1,7 @@
 use tauri::{Manager, WebviewWindow};
 
 mod discovery;
-use discovery::{Discovery, discover};
+use discovery::{discover, Discovery};
 
 #[cfg(target_os = "macos")]
 #[path = "constella_agents/macos.rs"]
@@ -10,6 +10,10 @@ mod platform;
 #[path = "constella_agents/other.rs"]
 mod platform;
 use platform::{locate, version};
+
+pub(crate) fn installed(id: &str) -> bool {
+    discovery::installed(id, locate)
+}
 
 #[tauri::command]
 pub(crate) async fn constella_discover_agents(window: WebviewWindow) -> Result<Discovery, String> {

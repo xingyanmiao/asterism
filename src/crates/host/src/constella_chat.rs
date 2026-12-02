@@ -2,10 +2,16 @@ use serde::Serialize;
 use std::process::{Command, Stdio};
 use tauri::{Manager, WebviewWindow};
 
-use crate::{AppState, constella_main};
+use crate::{constella_main, AppState};
 
 mod data;
-use data::{FlowNode, Member, Message, Seat, Team, parse_jsonl};
+mod gate;
+pub(crate) mod mutate;
+mod state;
+mod writer;
+use data::{parse_jsonl, FlowNode, Member, Message, Seat, Team};
+
+static ACTIVE_GROUP: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 const READ_ERROR: &str = "暂时无法读取群聊。请确认 agmsg 已安装且本地记录可读取，星汇会自动重试。";
 
@@ -43,6 +49,8 @@ struct Group {
     name: String,
     members: Vec<Member>,
     unread: u32,
+    managed: bool,
+    archived: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     last_message_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -61,22 +69,50 @@ pub(crate) struct Snapshot {
     notice: Option<String>,
 }
 
+fn group(id: String, name: String, managed: bool, archived: bool) -> Group {
+    Group {
+        id,
+        name,
+        members: Vec::new(),
+        unread: 0,
+        managed,
+        archived,
+        last_message_at: None,
+        last_preview: None,
+    }
+}
+
 fn snapshot(selected: Option<String>) -> Result<Snapshot, String> {
     let home = agent_hud_runtime::home_directory().map_err(|_| READ_ERROR.to_owned())?;
+    let state: state::State = state::read(&mutate::state_path()?)?;
     let mut groups: Vec<Group> = parse_jsonl::<Team>(&get(&home, &[])?)?
         .into_iter()
-        .map(|team| Group {
-            id: team.name.clone(),
-            name: team.name,
-            members: Vec::new(),
-            unread: 0,
-            last_message_at: None,
-            last_preview: None,
+        .filter(|team| {
+            !state.groups.values().any(|entry| {
+                entry.group.name == team.name || entry.pending_rename.as_ref() == Some(&team.name)
+            })
+        })
+        .map(|team| {
+            let id = if state.groups.contains_key(&team.name) {
+                format!("旧群/{}", team.name)
+            } else {
+                team.name.clone()
+            };
+            group(id, team.name, false, false)
         })
         .collect();
+    groups.extend(state.groups.values().map(|entry| {
+        group(
+            entry.group.id.clone(),
+            entry.group.name.clone(),
+            true,
+            entry.archived,
+        )
+    }));
+    groups.sort_by(|left, right| left.name.cmp(&right.name).then(left.id.cmp(&right.id)));
     let index = selected
         .and_then(|id| groups.iter().position(|g| g.id == id))
-        .or_else(|| (!groups.is_empty()).then_some(0));
+        .or_else(|| groups.iter().position(|g| !g.archived));
     let mut result = Snapshot {
         groups: Vec::new(),
         active_group_id: None,
@@ -88,21 +124,49 @@ fn snapshot(selected: Option<String>) -> Result<Snapshot, String> {
     if let Some(index) = index {
         let group = &mut groups[index];
         result.active_group_id = Some(group.id.clone());
-        match get(&home, &[&group.id, "members"]).and_then(|output| parse_jsonl::<Seat>(&output)) {
-            Ok(seats) => group.members = seats.into_iter().map(Member::from_seat).collect(),
+        match get(&home, &[&group.name, "members"]).and_then(|output| parse_jsonl::<Seat>(&output))
+        {
+            Ok(seats) => {
+                group.members = seats
+                    .into_iter()
+                    .map(|seat| Member::from_seat(seat, group.managed))
+                    .collect()
+            }
             Err(error) => result.notice = Some(error),
         }
         result.participants.clone_from(&group.members);
-        match get(&home, &[&group.id, "messages", "--limit", "200"])
-            .and_then(|output| parse_jsonl(&output))
+        match get(&home, &[&group.name, "messages", "--limit", "200"])
+            .and_then(|output| parse_jsonl::<data::Row>(&output))
         {
             Ok(rows) => {
+                let mut batch_rows = std::collections::HashMap::new();
+                for (token, batch) in &state.batches {
+                    if batch.group != group.id || !group.managed {
+                        continue;
+                    }
+                    for delivery in batch.recipients.values() {
+                        if let state::Delivery::Sent(Some(row)) = delivery {
+                            batch_rows.insert(row.as_str(), token.as_str());
+                        }
+                    }
+                }
+                let mut merged = std::collections::HashMap::new();
                 for row in rows {
-                    let message = Message::from_row(&group.id, row);
-                    message.add_historical_members(&mut result.participants);
-                    result.flow_nodes.push(message.flow_node());
+                    let batch = batch_rows.get(row.id.as_str()).copied();
+                    let mut message = Message::from_row(&group.id, row);
+                    message.add_historical_members(&mut result.participants, group.managed);
+                    if let Some(token) = batch {
+                        if let Some(&index) = merged.get(token) {
+                            let previous: &mut Message = &mut result.messages[index];
+                            previous.merge_recipients(message);
+                            continue;
+                        }
+                        message.set_batch_id(token);
+                        merged.insert(token, result.messages.len());
+                    }
                     result.messages.push(message);
                 }
+                result.flow_nodes = result.messages.iter().map(Message::flow_node).collect();
                 if let Some(message) = result.messages.last() {
                     let (at, preview) = message.preview();
                     group.last_message_at = Some(at.to_owned());
@@ -124,7 +188,13 @@ pub(crate) async fn constella_chat_snapshot(
     if window.label() != constella_main::LABEL || !window.state::<AppState>().constella {
         return Err("群聊数据仅在星汇主窗口中可读。".into());
     }
-    tauri::async_runtime::spawn_blocking(move || snapshot(selected))
+    let result = tauri::async_runtime::spawn_blocking(move || snapshot(selected))
         .await
-        .map_err(|_| READ_ERROR.to_owned())?
+        .map_err(|_| READ_ERROR.to_owned())?;
+    let mut active = ACTIVE_GROUP.lock().map_err(|_| READ_ERROR)?;
+    *active = result
+        .as_ref()
+        .ok()
+        .and_then(|data| data.active_group_id.clone());
+    result
 }

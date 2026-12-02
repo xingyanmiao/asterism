@@ -1,7 +1,22 @@
 import { invoke } from "@tauri-apps/api/core";
 import { ChatLayout } from "./ChatLayout";
 import type { FlowNode, Group, Member, Message } from "./types";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import {
+  GroupManagement,
+  type GroupAgent,
+  type GroupMutation,
+} from "./GroupManagement";
+import { SendComposer, type Draft } from "./SendComposer";
+
+interface SendResult {
+  id: string;
+  sent: string[];
+  unsent: Record<string, string>;
+  uncertain: string[];
+}
+const EMPTY_DRAFT: Draft = { body: "", recipient: "" };
 
 interface Snapshot {
   groups: Group[];
@@ -15,13 +30,95 @@ interface Snapshot {
 export function ChatWindow({
   active = true,
   renderSettings,
+  agents,
 }: {
   active?: boolean;
-  renderSettings?: (group: Group | undefined) => ReactNode;
+  renderSettings?: (
+    group: Group | undefined,
+    mutate: GroupMutation,
+  ) => ReactNode;
+  agents?: readonly GroupAgent[];
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [error, setError] = useState<string>();
+
+  const [revision, setRevision] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const sending = useRef(false);
+  const refreshNow = () => setRevision((value) => value + 1);
+  const updateDraft = (id: string, draft: Draft) => {
+    setDrafts((current) => ({ ...current, [id]: draft }));
+  };
+
+  const mutate: GroupMutation = async (request) => {
+    try {
+      const result = await invoke<SendResult>("constella_chat_mutate", {
+        request,
+      });
+      if (request.action === "create") setSelected(result.id);
+    } finally {
+      refreshNow();
+    }
+  };
+
+  async function send(group: Group, draft: Draft, retry: boolean) {
+    if (
+      sending.current ||
+      snapshot?.activeGroupId !== group.id ||
+      !group.managed ||
+      group.archived
+    )
+      return;
+    sending.current = true;
+    const batch = draft.batch ?? crypto.randomUUID();
+    const outgoing = { ...draft, batch };
+    updateDraft(group.id, { ...outgoing, busy: true, error: undefined });
+    try {
+      const result = await invoke<SendResult>("constella_chat_mutate", {
+        request: {
+          action: "send",
+          id: group.id,
+          batch,
+          body: draft.body,
+          recipient: draft.recipient || null,
+          retry,
+        },
+      });
+      const pending = Object.entries(result.unsent);
+      if (!pending.length && !result.uncertain.length) {
+        updateDraft(group.id, EMPTY_DRAFT);
+      } else {
+        const lines = [
+          result.sent.length ? `已发出：${result.sent.join("、")}` : "",
+          ...pending.map(([name, reason]) => `未发给 ${name}：${reason}`),
+          result.uncertain.length
+            ? `无法确认是否已发给 ${result.uncertain.join("、")}，本批次不会再次发给这些成员。`
+            : "",
+        ];
+        updateDraft(group.id, {
+          ...outgoing,
+          busy: false,
+          canRetry: pending.length > 0,
+          error: lines.filter(Boolean).join("\n"),
+        });
+      }
+    } catch (failure) {
+      updateDraft(group.id, {
+        ...outgoing,
+        busy: false,
+        error:
+          typeof failure === "string"
+            ? failure
+            : "发送未完成，请查看群聊后重试。",
+        canRetry: true,
+      });
+    } finally {
+      sending.current = false;
+      refreshNow();
+    }
+  }
 
   useEffect(() => {
     if (!active) return;
@@ -56,7 +153,7 @@ export function ChatWindow({
       stopped = true;
       clearTimeout(timer);
     };
-  }, [active, selected]);
+  }, [active, selected, revision]);
 
   const loading =
     !error &&
@@ -70,7 +167,7 @@ export function ChatWindow({
     const current = snapshot?.groups.find(
       (group) => group.id === snapshot.activeGroupId,
     );
-    return renderSettings(loading || error ? undefined : current);
+    return renderSettings(loading || error ? undefined : current, mutate);
   }
 
   return (
@@ -95,9 +192,43 @@ export function ChatWindow({
             onSend: () => {},
             onOpenMessage: () => {},
           }}
+          onCreateGroup={() => setCreating(true)}
+          renderComposer={(group) => {
+            const draft = Object.hasOwn(drafts, group.id)
+              ? drafts[group.id]
+              : EMPTY_DRAFT;
+            return (
+              <SendComposer
+                group={group}
+                draft={draft}
+                update={(next) => updateDraft(group.id, next)}
+                send={(retry) => void send(group, draft, retry)}
+                disabled={Boolean(
+                  error || loading || !group.managed || group.archived,
+                )}
+              />
+            );
+          }}
           readOnly
         />
       </div>
+      {creating && (
+        <div
+          className="constella-chat-create constella-ext"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="constella-new-group"
+        >
+          <div className="constella-chat-create__panel">
+            <h2 id="constella-new-group">新建群</h2>
+            <GroupManagement
+              agents={agents}
+              mutate={mutate}
+              close={() => setCreating(false)}
+            />
+          </div>
+        </div>
+      )}
     </main>
   );
 }

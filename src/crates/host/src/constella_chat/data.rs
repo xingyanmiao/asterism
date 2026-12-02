@@ -14,10 +14,10 @@ pub(super) struct Seat {
 
 #[derive(Deserialize)]
 pub(super) struct Row {
-    id: String,
-    from: String,
-    to: String,
-    body: String,
+    pub(super) id: String,
+    pub(super) from: String,
+    pub(super) to: String,
+    pub(super) body: String,
     at: String,
 }
 
@@ -31,7 +31,7 @@ pub(crate) struct Member {
 }
 
 impl Member {
-    pub(super) fn from_seat(seat: Seat) -> Self {
+    pub(super) fn from_seat(seat: Seat, managed: bool) -> Self {
         let kind = seat
             .types
             .iter()
@@ -44,11 +44,15 @@ impl Member {
                 "opencode" => Some("opencode"),
                 _ => None,
             });
-        Self::new(seat.name, kind.unwrap_or("other"))
+        Self::new(seat.name, kind.unwrap_or("other"), managed)
     }
 
-    fn new(id: String, kind: &'static str) -> Self {
-        let is_me = matches!(id.as_str(), "human" | "星衍");
+    fn new(id: String, kind: &'static str, managed: bool) -> Self {
+        let is_me = if managed {
+            id == "xingyan"
+        } else {
+            matches!(id.as_str(), "human" | "星衍")
+        };
         Self {
             name: if is_me { "星衍".into() } else { id.clone() },
             id,
@@ -129,6 +133,16 @@ impl Message {
         }
     }
 
+    pub(super) fn set_batch_id(&mut self, token: &str) {
+        self.id = format!("batch-{token}");
+    }
+
+    pub(super) fn merge_recipients(&mut self, other: Message) {
+        self.to.extend(other.to);
+        self.to.sort();
+        self.to.dedup();
+    }
+
     pub(super) fn preview(&self) -> (&str, String) {
         let text = self.summary.as_deref().unwrap_or(&self.body);
         (&self.sent_at, text.chars().take(100).collect())
@@ -146,10 +160,10 @@ impl Message {
         }
     }
 
-    pub(super) fn add_historical_members(&self, people: &mut Vec<Member>) {
+    pub(super) fn add_historical_members(&self, people: &mut Vec<Member>, managed: bool) {
         for id in std::iter::once(&self.from).chain(&self.to) {
             if !people.iter().any(|member| member.id == *id) {
-                people.push(Member::new(id.clone(), "other"));
+                people.push(Member::new(id.clone(), "other", managed));
             }
         }
     }
@@ -174,7 +188,7 @@ mod tests {
 
     #[test]
     fn historic_human_keeps_identity_and_displays_as_xingyan() {
-        let member = Member::new("human".into(), "other");
+        let member = Member::new("human".into(), "other", false);
         assert_eq!(
             (
                 member.id.as_str(),
@@ -201,12 +215,10 @@ broken
         assert!(message.to.is_empty());
         assert_eq!(message.flow_node().text, "完成");
         assert_eq!(message.flow_node().state, "done");
-        assert!(
-            serde_json::to_value(message)
-                .unwrap()
-                .get("replyTo")
-                .is_none()
-        );
+        assert!(serde_json::to_value(message)
+            .unwrap()
+            .get("replyTo")
+            .is_none());
         assert!(parse_jsonl::<Row>("broken").is_err());
         assert!(parse_jsonl::<Row>(" \n").unwrap().is_empty());
     }

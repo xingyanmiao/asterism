@@ -84,3 +84,5 @@ const groupId = "lab_1";
 ## 星汇宿主接入
 
 `ChatWindow` 通过原生只读命令加载数据。当前群的真实席位仍在 `Group.members` 中，历史消息里已退群的参与者通过 `ChatLayout.members` 补齐显示。输入框通过 `readOnly` 禁用。
+
+第四阶段的原生快照为群增加可选 `managed` 与 `archived` 字段。星汇创建的群使用稳定文件夹 ID 作为 `Group.id`，已有 agmsg 群继续用原有名称作为只读 ID。原生发送以批次 ID 记录每个收件人的结果，快照按批次合并关联的消息行。

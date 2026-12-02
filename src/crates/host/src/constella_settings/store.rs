@@ -107,6 +107,27 @@ pub(super) fn write(path: &Path, settings: &AgentSettings) -> io::Result<()> {
     result
 }
 
+pub(super) fn migrate_group(path: &Path, old: &str, new: &str, id: &str) -> io::Result<()> {
+    let mut settings = read(path)?;
+    let mut changed = false;
+    for name in [old, new] {
+        if name == id {
+            continue;
+        }
+        if let Some(overrides) = settings.groups.remove(name) {
+            let stable = settings.groups.entry(id.to_owned()).or_default();
+            for (agent, fields) in overrides {
+                stable.entry(agent).or_insert(fields);
+            }
+            changed = true;
+        }
+    }
+    if changed {
+        write(path, &settings)?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;

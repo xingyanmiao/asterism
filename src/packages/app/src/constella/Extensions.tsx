@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GroupManagement, type GroupMutation } from "../chat/GroupManagement";
 import type { Group } from "../chat/types";
 import { AgentSettings } from "./extensions/AgentSettings";
 import { ExtensionsPage } from "./extensions/ExtensionsPage";
@@ -61,8 +62,10 @@ export function Extensions({
 export function GroupSettings({
   group,
   settings,
+  mutate,
 }: {
   group: Group;
+  mutate: GroupMutation;
   settings: Settings;
 }) {
   const [agentId, setAgentId] = useState("");
@@ -77,18 +80,8 @@ export function GroupSettings({
         <h1 className="constella-ext__header-title">群设置</h1>
       </header>
       <div className="constella-group-settings-content">
-        <dl>
-          <dt>群名</dt>
-          <dd>{group.name}</dd>
-          <dt>成员</dt>
-          <dd>
-            {group.members.length
-              ? group.members.map((member) => member.name).join("、")
-              : "暂无成员"}
-          </dd>
-        </dl>
-        <p>群管理和主管权限将在下一阶段开放。</p>
-        {!installed ? (
+        <GroupManagement group={group} agents={installed} mutate={mutate} />
+        {!group.managed || group.archived ? null : !installed ? (
           <Loading settings={settings} />
         ) : agent ? (
           <>

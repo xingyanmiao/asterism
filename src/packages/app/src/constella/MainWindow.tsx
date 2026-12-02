@@ -25,8 +25,7 @@ export default function MainWindow({
     isTauri() ? null : "hud",
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const needsAgentSettings =
-    page === "extensions" || (page === "chat" && settingsOpen);
+  const needsAgentSettings = page === "extensions" || page === "chat";
   const agentSettings = useAgentSettings(needsAgentSettings);
   const selectPage = (id: Page) => {
     setSettingsOpen(false);
@@ -134,13 +133,17 @@ export default function MainWindow({
         >
           <ChatWindow
             active={props.windowActive && page === "chat"}
+            agents={agentSettings.agents?.filter(
+              (agent) => agent.status === "installed",
+            )}
             renderSettings={
               page === "chat" && settingsOpen
-                ? (group) =>
+                ? (group, mutate) =>
                     group ? (
                       <GroupSettings
                         key={group.id}
                         group={group}
+                        mutate={mutate}
                         settings={agentSettings}
                       />
                     ) : (

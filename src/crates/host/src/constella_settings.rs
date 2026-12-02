@@ -2,7 +2,7 @@ use std::sync::Mutex;
 use tauri::{Manager, WebviewWindow};
 
 mod store;
-use store::{AgentSettings, VERSION, read, write};
+use store::{read, write, AgentSettings, VERSION};
 
 static ACCESS: Mutex<()> = Mutex::new(());
 
@@ -27,4 +27,10 @@ pub(crate) fn constella_agent_settings(
     } else {
         read(&path).map_err(|error| format!("无法读取 Agent 设置：{error}"))
     }
+}
+
+pub(crate) fn migrate_group(old: &str, new: &str, id: &str) -> Result<(), String> {
+    let path = agent_hud_runtime::local_tools_directory()?.join("agents.json");
+    let _guard = ACCESS.lock().map_err(|_| "暂时无法迁移群设置。")?;
+    store::migrate_group(&path, old, new, id).map_err(|_| "暂时无法迁移群设置。".into())
 }

@@ -20,6 +20,8 @@ export interface ChatLayoutProps {
   members?: readonly Member[];
   className?: string;
   readOnly?: boolean;
+  onCreateGroup?: () => void;
+  renderComposer?: (group: Group) => React.ReactNode;
   /** Force chat dark tokens regardless of host theme. */
   dark?: boolean;
   defaultFlowOpen?: boolean;
@@ -36,6 +38,8 @@ export function ChatLayout({
   members: membersProp,
   className,
   readOnly = false,
+  onCreateGroup,
+  renderComposer,
   dark = false,
   defaultFlowOpen = true,
   highlightMessageId = null,
@@ -144,6 +148,7 @@ export function ChatLayout({
           groups={groups}
           activeGroupId={activeGroupId}
           onSelectGroup={callbacks.onSelectGroup}
+          onCreateGroup={onCreateGroup}
         />
 
         <div className="constella-chat__main">
@@ -213,13 +218,17 @@ export function ChatLayout({
                     : "空群"
                 }
               />
-              <Composer
-                groupId={activeGroupId}
-                members={members}
-                onSend={callbacks.onSend}
-                disabled={readOnly}
-                placeholder={readOnly ? "发送功能下一阶段开放" : undefined}
-              />
+              {activeGroup && renderComposer ? (
+                renderComposer(activeGroup)
+              ) : (
+                <Composer
+                  groupId={activeGroupId}
+                  members={members}
+                  onSend={callbacks.onSend}
+                  disabled={readOnly}
+                  placeholder={readOnly ? "此群仅供查看" : undefined}
+                />
+              )}
             </>
           ) : (
             <div className="constella-chat__empty constella-chat__empty--full">

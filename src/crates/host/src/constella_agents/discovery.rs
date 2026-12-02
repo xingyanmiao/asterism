@@ -15,29 +15,37 @@ struct Agent {
     version: Option<String>,
 }
 
+const AGENTS: [(&str, &str, &[&str]); 5] = [
+    ("claude-code", "Claude Code", &["claude"]),
+    ("codex", "Codex", &["codex"]),
+    ("cursor", "Cursor", &["cursor-agent"]),
+    ("antigravity", "Antigravity", &["agy", "antigravity"]),
+    ("opencode", "OpenCode", &["opencode"]),
+];
+
+pub(super) fn installed(id: &str, locate: impl Fn(&str) -> Option<PathBuf>) -> bool {
+    AGENTS.iter().any(|(agent, _, commands)| {
+        *agent == id && commands.iter().any(|command| locate(command).is_some())
+    })
+}
+
 pub(super) fn discover(
     locate: impl Fn(&str) -> Option<PathBuf>,
     version: impl Fn(&std::path::Path) -> Option<String>,
 ) -> Discovery {
-    let agents: Vec<_> = [
-        ("claude-code", "Claude Code", &["claude"][..]),
-        ("codex", "Codex", &["codex"][..]),
-        ("cursor", "Cursor", &["cursor-agent"][..]),
-        ("antigravity", "Antigravity", &["agy", "antigravity"][..]),
-        ("opencode", "OpenCode", &["opencode"][..]),
-    ]
-    .into_iter()
-    .map(|(id, name, commands)| {
-        let path = commands.iter().find_map(|command| locate(command));
-        let version = path.as_deref().and_then(&version);
-        Agent {
-            id,
-            name,
-            path,
-            version,
-        }
-    })
-    .collect();
+    let agents: Vec<_> = AGENTS
+        .into_iter()
+        .map(|(id, name, commands)| {
+            let path = commands.iter().find_map(|command| locate(command));
+            let version = path.as_deref().and_then(&version);
+            Agent {
+                id,
+                name,
+                path,
+                version,
+            }
+        })
+        .collect();
     let default_supervisor = if agents[0].path.is_some() {
         "Claude"
     } else {
