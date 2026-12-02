@@ -1,9 +1,11 @@
 import { AlertCircle, Clock, MessageSquare, Search, X } from "lucide-react";
 import * as React from "react";
+import { MemberBot } from "../constella/MemberBot";
 import { HandoffBubble } from "./HandoffBubble";
 import { handoffLine } from "./handoff";
 import { formatClock, formatDayLabel, highlightText, sameDay } from "./format";
 import {
+  inferBotKind,
   isOwnMember,
   kindColorClass,
   memberById,
@@ -311,6 +313,73 @@ export function MessageList({
                   : null;
               const isFailed = msg.status === "failed";
               const isSending = msg.status === "sending";
+              const botKind = mine ? "other" : inferBotKind(msg.from, member);
+              const senderKind =
+                member?.kind && member.kind !== "other"
+                  ? member.kind
+                  : botKind;
+
+              const bubbleRow = (
+                <div className="constella-chat__bubble-row">
+                  {mine && isFailed ? (
+                    <span
+                      className="constella-chat__fail-flag"
+                      title="发送失败"
+                      aria-label="发送失败"
+                    >
+                      <AlertCircle size={15} />
+                    </span>
+                  ) : null}
+                  <div
+                    className={
+                      pulsingId === msg.id
+                        ? "constella-chat__bubble constella-chat__pulse"
+                        : "constella-chat__bubble"
+                    }
+                    data-status={msg.status ?? "sent"}
+                  >
+                    <div className="constella-chat__bubble-body">
+                      {parts.map((p, i) =>
+                        p.type === "mark" ? (
+                          <mark
+                            key={i}
+                            className="constella-chat__highlight"
+                          >
+                            {p.value}
+                          </mark>
+                        ) : (
+                          <React.Fragment key={i}>{p.value}</React.Fragment>
+                        ),
+                      )}
+                    </div>
+                    <div className="constella-chat__bubble-meta">
+                      {isFailed ? (
+                        <span className="constella-chat__status-failed">
+                          <AlertCircle size={11} aria-hidden="true" />
+                          发送失败
+                        </span>
+                      ) : isSending ? (
+                        <span className="constella-chat__status-sending">
+                          <Clock size={11} aria-hidden="true" />
+                          发送中…
+                        </span>
+                      ) : null}
+                      <span className="constella-chat__bubble-time">
+                        {formatClock(msg.sentAt)}
+                      </span>
+                    </div>
+                  </div>
+                  {!mine && isFailed ? (
+                    <span
+                      className="constella-chat__fail-flag"
+                      title="发送失败"
+                      aria-label="发送失败"
+                    >
+                      <AlertCircle size={15} />
+                    </span>
+                  ) : null}
+                </div>
+              );
 
               return (
                 <React.Fragment key={msg.id}>
@@ -322,86 +391,66 @@ export function MessageList({
                     data-pos={clusterPos}
                     data-message-id={msg.id}
                   >
-                    {showSender ? (
-                      <div className="constella-chat__sender-line">
-                        <span
-                          className={`constella-chat__sender ${kindColorClass(member?.kind ?? "other")}`}
-                        >
-                          {senderName}
-                        </span>
-                        {targetNames ? (
-                          <span className="constella-chat__recipient-tag">
-                            → {isAgentToAll ? "全体" : targetNames}
-                          </span>
+                    {mine ? (
+                      <>
+                        {targetNames && !hasPrevInCluster ? (
+                          <div className="constella-chat__sender-line constella-chat__sender-line--mine">
+                            <span className="constella-chat__recipient-tag">
+                              {isToAllAgents
+                                ? "发给全体"
+                                : `发给 ${targetNames}`}
+                            </span>
+                          </div>
                         ) : null}
-                      </div>
-                    ) : mine && targetNames && !hasPrevInCluster ? (
-                      <div className="constella-chat__sender-line constella-chat__sender-line--mine">
-                        <span className="constella-chat__recipient-tag">
-                          {isToAllAgents ? "发给全体" : `发给 ${targetNames}`}
-                        </span>
-                      </div>
-                    ) : null}
-
-                    <div className="constella-chat__bubble-row">
-                      {mine && isFailed ? (
-                        <span
-                          className="constella-chat__fail-flag"
-                          title="发送失败"
-                          aria-label="发送失败"
-                        >
-                          <AlertCircle size={15} />
-                        </span>
-                      ) : null}
-                      <div
-                        className={
-                          pulsingId === msg.id
-                            ? "constella-chat__bubble constella-chat__pulse"
-                            : "constella-chat__bubble"
-                        }
-                        data-status={msg.status ?? "sent"}
-                      >
-                        <div className="constella-chat__bubble-body">
-                          {parts.map((p, i) =>
-                            p.type === "mark" ? (
-                              <mark
-                                key={i}
-                                className="constella-chat__highlight"
-                              >
-                                {p.value}
-                              </mark>
-                            ) : (
-                              <React.Fragment key={i}>{p.value}</React.Fragment>
-                            ),
-                          )}
-                        </div>
-                        <div className="constella-chat__bubble-meta">
-                          {isFailed ? (
-                            <span className="constella-chat__status-failed">
-                              <AlertCircle size={11} aria-hidden="true" />
-                              发送失败
-                            </span>
-                          ) : isSending ? (
-                            <span className="constella-chat__status-sending">
-                              <Clock size={11} aria-hidden="true" />
-                              发送中…
-                            </span>
-                          ) : null}
-                          <span className="constella-chat__bubble-time">
-                            {formatClock(msg.sentAt)}
+                        {bubbleRow}
+                      </>
+                    ) : (
+                      <>
+                        {showSender ? (
+                          <span
+                            className="constella-chat__msg-avatar"
+                            data-fallback={
+                              botKind === "other" ? "true" : "false"
+                            }
+                            aria-hidden="true"
+                          >
+                            <MemberBot
+                              member={{
+                                memberId: msg.from,
+                                name: senderName,
+                                kind: botKind,
+                                status: "idle",
+                              }}
+                              enabled={false}
+                              light={light}
+                              size={26}
+                            />
                           </span>
+                        ) : (
+                          <span
+                            className="constella-chat__msg-avatar constella-chat__msg-avatar--spacer"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <div className="constella-chat__row-content">
+                          {showSender ? (
+                            <div className="constella-chat__sender-line">
+                              <span
+                                className={`constella-chat__sender ${kindColorClass(senderKind)}`}
+                              >
+                                {senderName}
+                              </span>
+                              {targetNames ? (
+                                <span className="constella-chat__recipient-tag">
+                                  → {isAgentToAll ? "全体" : targetNames}
+                                </span>
+                              ) : null}
+                            </div>
+                          ) : null}
+                          {bubbleRow}
                         </div>
-                      </div>
-                      {!mine && isFailed ? (
-                        <span
-                          className="constella-chat__fail-flag"
-                          title="发送失败"
-                          aria-label="发送失败"
-                        >
-                          <AlertCircle size={15} />
-                        </span>
-                      ) : null}
-                    </div>
+                      </>
+                    )}
                   </div>
                 </React.Fragment>
               );

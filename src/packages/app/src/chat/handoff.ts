@@ -28,5 +28,7 @@ export function handoffLine(
     }
     return "Codex 已交付结果";
   }
-  return "成员在群里交流";
+  const chars = Array.from(firstLine(message.body));
+  if (chars.length === 0) return undefined;
+  return chars.length > 30 ? `${chars.slice(0, 30).join("")}…` : chars.join("");
 }

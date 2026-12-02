@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { BotMark } from "@agent-hud/hud/BotMark";
+import { inferBotKind } from "../chat/members";
 import type { AgentProgress } from "./overview/types";
 
 const sources = {
@@ -39,10 +40,14 @@ export function MemberBot({
   light: boolean;
   size?: number;
 }) {
-  if (member.kind === "other") return <span>{Array.from(member.name)[0]}</span>;
+  const kind =
+    member.kind === "other"
+      ? inferBotKind(member.memberId, { name: member.name, kind: member.kind })
+      : member.kind;
+  if (kind === "other") return <span>{Array.from(member.name)[0] ?? "?"}</span>;
   return (
     <BotMark
-      source={sources[member.kind]}
+      source={sources[kind]}
       size={size}
       state={
         member.status === "error" || member.status === "partial"

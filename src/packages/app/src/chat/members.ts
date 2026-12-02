@@ -36,11 +36,56 @@ export function memberDisplayName(
   return displayNameForId(id, memberById(members, id)?.name);
 }
 
+export type BotKind = Exclude<MemberKind, "human">;
+
+const EXACT_BOT_KINDS: Readonly<Record<string, BotKind>> = {
+  "claude-code": "claude",
+  codex: "codex",
+  antigravity: "gemini",
+  cursor: "cursor",
+  opencode: "opencode",
+};
+
+/**
+ * 按发送人推断小机器人类型：
+ * 1. 先按成员 ID 精确匹配（claude-code / codex / antigravity / cursor / opencode）
+ * 2. 若 member.kind 已明确为具体机器人类型则直接采用
+ * 3. 再对 ID 与显示名做模糊匹配（兼容旧群如 Claude / DeepSeek / Neon 等）
+ * 4. 都匹配不上则返回 "other"（显示首字母）
+ */
+export function inferBotKind(
+  id: string,
+  member?: Partial<Pick<Member, "name" | "kind">>,
+): BotKind {
+  if (Object.hasOwn(EXACT_BOT_KINDS, id)) {
+    const exact = EXACT_BOT_KINDS[id];
+    if (exact) return exact;
+  }
+  if (member?.kind && member.kind !== "other" && member.kind !== "human") {
+    return member.kind;
+  }
+  const text = `${id} ${member?.name ?? ""}`.toLowerCase();
+  if (text.includes("claude")) return "claude";
+  if (text.includes("codex")) return "codex";
+  if (
+    text.includes("gemini") ||
+    text.includes("neon") ||
+    text.includes("antigravity")
+  ) {
+    return "gemini";
+  }
+  if (text.includes("cursor")) return "cursor";
+  if (text.includes("opencode") || text.includes("deepseek")) return "opencode";
+  return "other";
+}
+
 export function isOwnMember(
   members: readonly Member[],
   id: string,
 ): boolean {
-  return Boolean(memberById(members, id)?.isMe);
+  const member = memberById(members, id);
+  if (member) return Boolean(member.isMe);
+  return id === "xingyan" || id === "星衍";
 }
 
 export function kindAccentVar(kind: MemberKind): string {

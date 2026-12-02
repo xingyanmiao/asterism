@@ -1,10 +1,22 @@
+.constella-chat__main-header {
+  position: relative;
+  z-index: 15;
+}
+
 .constella-chat__group-menu {
   position: relative;
 }
 
 .constella-chat__group-menu summary {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  display: inline-grid;
+  place-items: center;
   cursor: pointer;
   list-style: none;
+  user-select: none;
 }
 
 .constella-chat__group-menu summary::-webkit-details-marker {
@@ -13,24 +25,49 @@
 
 .constella-chat__group-menu > div {
   position: absolute;
+  top: calc(100% + 6px);
   right: 0;
-  z-index: 10;
-  display: grid;
-  min-width: 84px;
-  padding: 4px;
-  border: 1px solid var(--chat-line);
-  border-radius: 8px;
-  background: var(--chat-side);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 132px;
+  padding: 4px 0;
+  border: 1px solid var(--chat-line-strong);
+  border-radius: 10px;
+  background: var(--chat-card-elevated);
+  box-shadow: var(--chat-shadow-pop);
+  overflow: hidden;
 }
 
-.constella-chat__group-menu button,
+.constella-chat__group-menu > div button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--chat-ink);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  white-space: nowrap;
+  transition: background 100ms ease;
+}
+
+.constella-chat__group-menu > div button:hover,
+.constella-chat__group-menu > div button:focus-visible {
+  background: var(--chat-brand-soft);
+  outline: none;
+}
+
 .constella-chat__overview > header button {
   padding: 6px 12px;
   border-radius: 5px;
   text-align: left;
 }
 
-.constella-chat__group-menu button:hover,
 .constella-chat__overview > header button:hover {
   background: var(--chat-canvas);
 }

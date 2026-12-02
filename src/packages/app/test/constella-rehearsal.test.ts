@@ -86,7 +86,7 @@ test("maps group rehearsal chains to tasks, ordered stages and message lanes", (
       id: "msg-2",
       actor: "codex",
       at,
-      oneLine: "成员在群里交流",
+      oneLine: `${"😀".repeat(30)}…`,
       kind: "message",
     },
     {

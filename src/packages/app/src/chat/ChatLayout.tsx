@@ -198,7 +198,7 @@ export function ChatLayout({
           {activeGroupId ? (
             <>
               <MessageList
-                compactHandoffs
+                compactHandoffs={Boolean(activeGroup?.managed)}
                 groupId={activeGroupId}
                 groupMembers={activeGroup?.members}
                 light={light ?? !dark}

@@ -1,6 +1,6 @@
 import { MemberBot } from "../constella/MemberBot";
 import { highlightText } from "./format";
-import { displayNameForId } from "./members";
+import { displayNameForId, inferBotKind } from "./members";
 import type { Member, Message } from "./types";
 
 export function HandoffBubble({
@@ -17,14 +17,19 @@ export function HandoffBubble({
   light?: boolean;
 }) {
   const name = displayNameForId(message.from, member?.name);
+  const kind = inferBotKind(message.from, member);
   return (
     <div className="constella-chat__handoff" data-message-id={message.id}>
-      <span className="constella-chat__handoff-avatar" aria-label={name}>
+      <span
+        className="constella-chat__handoff-avatar"
+        data-fallback={kind === "other" ? "true" : "false"}
+        aria-label={name}
+      >
         <MemberBot
           member={{
             memberId: message.from,
             name,
-            kind: !member || member.kind === "human" ? "other" : member.kind,
+            kind,
             status: "idle",
           }}
           enabled={false}
