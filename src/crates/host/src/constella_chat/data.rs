@@ -18,7 +18,7 @@ pub(super) struct Row {
     pub(super) from: String,
     pub(super) to: String,
     pub(super) body: String,
-    at: String,
+    pub(super) at: String,
 }
 
 #[derive(Clone, Serialize)]

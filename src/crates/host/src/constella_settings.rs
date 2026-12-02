@@ -34,3 +34,13 @@ pub(crate) fn migrate_group(old: &str, new: &str, id: &str) -> Result<(), String
     let _guard = ACCESS.lock().map_err(|_| "暂时无法迁移群设置。")?;
     store::migrate_group(&path, old, new, id).map_err(|_| "暂时无法迁移群设置。".into())
 }
+
+pub(crate) fn supervisor_id(directory: &std::path::Path) -> Result<&'static str, String> {
+    let settings = read(&directory.join("agents.json")).map_err(|_| "无法读取默认主管设置。")?;
+    let auto = if crate::constella_agents::installed("claude-code") {
+        "claude-code"
+    } else {
+        "codex"
+    };
+    Ok(settings.supervisor_id(auto))
+}

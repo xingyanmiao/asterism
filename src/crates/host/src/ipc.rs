@@ -7,6 +7,8 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
         backend::cached_snapshot,
         startup_mode,
         constella_chat::constella_chat_snapshot,
+        constella_chat::dispatch::config::constella_dispatch_config,
+        constella_chat::dispatch::constella_rehearsal,
         constella_chat::mutate::constella_chat_mutate,
         constella_agents::constella_discover_agents,
         constella_main::constella_page,
@@ -49,6 +51,8 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
                 invoke.message.command(),
                 "constella_chat_snapshot"
                     | "constella_chat_mutate"
+                    | "constella_dispatch_config"
+                    | "constella_rehearsal"
                     | "constella_discover_agents"
                     | "constella_page"
                     | "constella_agent_settings"

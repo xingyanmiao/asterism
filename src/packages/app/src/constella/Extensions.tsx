@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { GroupManagement, type GroupMutation } from "../chat/GroupManagement";
 import type { Group } from "../chat/types";
+import {
+  DispatchSettings,
+  type DispatchSettingsState,
+} from "./DispatchSettings";
 import { AgentSettings } from "./extensions/AgentSettings";
 import { ExtensionsPage } from "./extensions/ExtensionsPage";
 import type { useAgentSettings } from "./use-agent-settings";
@@ -39,10 +43,12 @@ export function Extensions({
   settings,
   dark,
   settingsView,
+  dispatch,
 }: {
   settings: Settings;
   dark: boolean;
   settingsView: boolean;
+  dispatch: DispatchSettingsState;
 }) {
   if (!settings.agents) return <Loading settings={settings} />;
   return (
@@ -55,6 +61,7 @@ export function Extensions({
       callbacks={settings.callbacks}
       dark={dark}
       settingsView={settingsView}
+      globalSettings={settingsView && <DispatchSettings dispatch={dispatch} />}
     />
   );
 }
@@ -63,9 +70,11 @@ export function GroupSettings({
   group,
   settings,
   mutate,
+  dispatch,
 }: {
   group: Group;
   mutate: GroupMutation;
+  dispatch: DispatchSettingsState;
   settings: Settings;
 }) {
   const [agentId, setAgentId] = useState("");
@@ -81,6 +90,9 @@ export function GroupSettings({
       </header>
       <div className="constella-group-settings-content">
         <GroupManagement group={group} agents={installed} mutate={mutate} />
+        {group.managed && !group.archived && (
+          <DispatchSettings group={group} dispatch={dispatch} />
+        )}
         {!group.managed || group.archived ? null : !installed ? (
           <Loading settings={settings} />
         ) : agent ? (

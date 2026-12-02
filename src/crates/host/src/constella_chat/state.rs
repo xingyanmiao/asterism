@@ -79,7 +79,22 @@ pub(super) fn write_group(path: &Path, value: &ManagedGroup) -> Result<(), Strin
 }
 
 fn write_with_mode(path: &Path, value: &impl Serialize, mode: u32) -> Result<(), String> {
-    fn atomic(path: &Path, value: &impl Serialize, mode: u32) -> io::Result<()> {
+    write_atomic(path, mode, |file| {
+        serde_json::to_writer_pretty(&mut *file, value)?;
+        file.write_all(b"\n")
+    })
+}
+
+pub(super) fn write_atomic(
+    path: &Path,
+    mode: u32,
+    contents: impl FnOnce(&mut fs::File) -> io::Result<()>,
+) -> Result<(), String> {
+    fn atomic(
+        path: &Path,
+        mode: u32,
+        contents: impl FnOnce(&mut fs::File) -> io::Result<()>,
+    ) -> io::Result<()> {
         #[cfg(unix)]
         use std::os::unix::fs::PermissionsExt;
         let parent = path
@@ -98,8 +113,7 @@ fn write_with_mode(path: &Path, value: &impl Serialize, mode: u32) -> Result<(),
         let _ = mode;
         let mut file = options.open(&temporary)?;
         let result = (|| {
-            serde_json::to_writer_pretty(&mut file, value)?;
-            file.write_all(b"\n")?;
+            contents(&mut file)?;
             #[cfg(unix)]
             file.set_permissions(fs::Permissions::from_mode(mode))?;
             file.sync_all()?;
@@ -111,7 +125,7 @@ fn write_with_mode(path: &Path, value: &impl Serialize, mode: u32) -> Result<(),
         }
         result
     }
-    atomic(path, value, mode).map_err(|_| STATE_ERROR.into())
+    atomic(path, mode, contents).map_err(|_| STATE_ERROR.into())
 }
 
 pub(super) fn valid_name(name: &str) -> bool {

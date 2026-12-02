@@ -5,6 +5,7 @@ use tauri::{Manager, WebviewWindow};
 use crate::{constella_main, AppState};
 
 mod data;
+pub(crate) mod dispatch;
 mod gate;
 pub(crate) mod mutate;
 mod state;

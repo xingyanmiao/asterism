@@ -8,6 +8,7 @@ import {
 } from "react";
 import { StatisticsWindow } from "../StatisticsWindow";
 import { ChatWindow } from "../chat/ChatWindow";
+import { PauseDispatch, useDispatchSettings } from "./DispatchSettings";
 import { Extensions, GroupSettings, SaveError } from "./Extensions";
 import { createDefaultRailItems, IconRail } from "./icons/IconRail";
 import { useAgentSettings } from "./use-agent-settings";
@@ -22,10 +23,11 @@ export default function MainWindow({
   ...props
 }: ComponentProps<typeof StatisticsWindow> & { hudSettings: ReactNode }) {
   const [page, setPage] = useState<Page | null>(() =>
-    isTauri() ? null : "hud",
+    isTauri() ? null : "chat",
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const needsAgentSettings = page === "extensions" || page === "chat";
+  const dispatch = useDispatchSettings();
   const agentSettings = useAgentSettings(needsAgentSettings);
   const selectPage = (id: Page) => {
     setSettingsOpen(false);
@@ -55,7 +57,7 @@ export default function MainWindow({
         if (!stopped && before === revision) applyDestination(initial);
       })
       .catch(() => {
-        if (!stopped) setPage((current) => current ?? "hud");
+        if (!stopped) setPage((current) => current ?? "chat");
       });
     return () => {
       stopped = true;
@@ -111,6 +113,20 @@ export default function MainWindow({
       />
       <div className="constella-main-pages">
         <SaveError settings={agentSettings} />
+        {(dispatch.error ?? dispatch.view?.notice) && (
+          <div className="constella-settings-error" role="alert">
+            {dispatch.error ?? dispatch.view?.notice}
+            {dispatch.error && (
+              <button
+                type="button"
+                onClick={() => void dispatch.update({})}
+                disabled={dispatch.busy}
+              >
+                重试读取
+              </button>
+            )}
+          </div>
+        )}
         <section
           className="constella-main-page"
           hidden={page !== "hud" || settingsOpen}
@@ -136,6 +152,8 @@ export default function MainWindow({
             agents={agentSettings.agents?.filter(
               (agent) => agent.status === "installed",
             )}
+            headerAction={<PauseDispatch dispatch={dispatch} compact />}
+            onOpenSettings={() => setSettingsOpen(true)}
             renderSettings={
               page === "chat" && settingsOpen
                 ? (group, mutate) =>
@@ -144,6 +162,7 @@ export default function MainWindow({
                         key={group.id}
                         group={group}
                         mutate={mutate}
+                        dispatch={dispatch}
                         settings={agentSettings}
                       />
                     ) : (
@@ -164,6 +183,7 @@ export default function MainWindow({
               settings={agentSettings}
               dark={props.theme === "dark"}
               settingsView={settingsOpen}
+              dispatch={dispatch}
             />
           </section>
         )}

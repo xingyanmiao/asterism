@@ -134,7 +134,9 @@ pub fn run_with_options(
         .manage(constella_main::MainWindow::default())
         .invoke_handler(ipc::handler(constella))
         .setup(move |app| {
-            if !constella {
+            if constella {
+                constella_chat::dispatch::start();
+            } else {
                 appearance::open_initial(app.handle(), initial_window.as_ref())?;
             }
             // Hear about the system's shutdown before any background reading
@@ -282,7 +284,7 @@ pub fn run_with_options(
 
 fn show_primary(app: &tauri::AppHandle) {
     if app.state::<AppState>().constella {
-        constella_main::show(app, constella_main::Page::Hud);
+        constella_main::show(app, constella_main::Page::Chat);
     } else {
         auxiliary::show(app);
     }

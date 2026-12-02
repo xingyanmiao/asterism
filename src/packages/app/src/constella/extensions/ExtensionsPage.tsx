@@ -57,6 +57,7 @@ export interface ExtensionsPageProps {
   dark?: boolean;
   className?: string;
   settingsView?: boolean;
+  globalSettings?: React.ReactNode;
 }
 
 function ConstellaMark() {
@@ -92,6 +93,7 @@ export function ExtensionsPage({
   dark = false,
   className,
   settingsView = false,
+  globalSettings,
 }: ExtensionsPageProps) {
   const rootRef = React.useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = React.useState(false);
@@ -370,6 +372,7 @@ export function ExtensionsPage({
       >
         <div className="constella-ext__scroll constella-ext__main">
           <div className="constella-ext__main-inner">
+            {globalSettings}
             {/* 顶部「默认主管」卡片 */}
             <section
               className="constella-ext__supervisor-card"

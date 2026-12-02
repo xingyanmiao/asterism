@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { ChatLayout } from "./ChatLayout";
-import type { FlowNode, Group, Member, Message } from "./types";
+import { RehearsalOverview } from "./RehearsalOverview";
+import type { Group, Member, Message } from "./types";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
@@ -23,16 +24,19 @@ interface Snapshot {
   activeGroupId: string | null;
   participants: Member[];
   messages: Message[];
-  flowNodes: FlowNode[];
   notice?: string;
 }
 
 export function ChatWindow({
   active = true,
   renderSettings,
+  onOpenSettings,
+  headerAction,
   agents,
 }: {
   active?: boolean;
+  headerAction?: ReactNode;
+  onOpenSettings?: () => void;
   renderSettings?: (
     group: Group | undefined,
     mutate: GroupMutation,
@@ -186,7 +190,11 @@ export function ChatWindow({
           activeGroupId={loading ? null : (snapshot?.activeGroupId ?? null)}
           members={loading ? [] : (snapshot?.participants ?? [])}
           messages={loading ? [] : (snapshot?.messages ?? [])}
-          flowNodes={loading ? [] : (snapshot?.flowNodes ?? [])}
+          onOpenSettings={onOpenSettings}
+          headerAction={headerAction}
+          renderOverview={(group) => (
+            <RehearsalOverview key={group.id} group={group.id} />
+          )}
           callbacks={{
             onSelectGroup: setSelected,
             onSend: () => {},

@@ -1,0 +1,151 @@
+use super::*;
+
+const AT: &str = "2026-12-02T23:59:00Z";
+
+fn candidate<'a>(members: &'a [String], id: &'a str, from: &'a str, to: &'a str) -> Candidate<'a> {
+    Candidate {
+        group: "team",
+        members,
+        id,
+        sender: from,
+        recipient: to,
+    }
+}
+
+fn run(
+    config: &Config,
+    ledger: &mut Ledger,
+    at: DateTime<Utc>,
+    day: NaiveDate,
+    messages: &[(&str, &str, &str)],
+) -> Vec<Event> {
+    let members = AVAILABLE_AGENTS
+        .iter()
+        .map(|id| id.to_string())
+        .collect::<Vec<_>>();
+    let mut round = Round::new(config, ledger, "claude-code", at, day);
+    messages
+        .iter()
+        .filter_map(|(id, from, to)| round.evaluate(candidate(&members, id, from, to)))
+        .collect()
+}
+
+#[test]
+fn routes_broadcast_direct_handoff_and_human_replies() {
+    assert_eq!(
+        route("xingyan", "all", "codex"),
+        (Rule::DefaultSupervisor, Some("codex"))
+    );
+    assert_eq!(
+        route("xingyan", "antigravity", "codex"),
+        (Rule::Direct, Some("antigravity"))
+    );
+    assert_eq!(
+        route("claude-code", "cursor", "codex"),
+        (Rule::Handoff, Some("cursor"))
+    );
+    assert_eq!(
+        route("claude-code", "xingyan", "codex"),
+        (Rule::ToXingyan, None)
+    );
+    assert_eq!(
+        route("xingyan", "xingyan", "codex"),
+        (Rule::ToXingyan, None)
+    );
+    assert_eq!(route("codex", "*", "codex"), (Rule::AgentBroadcast, None));
+    assert_eq!(
+        route("outsider", "codex", "codex"),
+        (Rule::UnknownSender, None)
+    );
+}
+
+#[test]
+fn enforces_pause_concurrency_hourly_daily_and_global_limits() {
+    let at: DateTime<Utc> = AT.parse().unwrap();
+    let messages = [
+        ("1", "xingyan", "antigravity"),
+        ("2", "xingyan", "antigravity"),
+    ];
+    for (key, reason) in [
+        ("paused", "已全部暂停"),
+        ("concurrent", "本轮演练并发已到 1 个"),
+        ("globalHourly", "全局最近一小时已到 1 次"),
+        ("daily", "Gemini 今日已到 1 次"),
+        ("hourly", "Gemini 最近一小时已到 1 次"),
+    ] {
+        let mut config = serde_json::to_value(Config::default()).unwrap();
+        match key {
+            "daily" | "hourly" => config["groups"]["team"]["antigravity"][key] = 1.into(),
+            "paused" => config[key] = true.into(),
+            _ => config[key] = 1.into(),
+        }
+        let config: Config = serde_json::from_value(config).unwrap();
+        let mut ledger = Ledger::default();
+        let events = run(&config, &mut ledger, at, at.date_naive(), &messages);
+        assert_eq!(events[1].decision, Decision::Blocked);
+        assert_eq!(events[1].reason.as_deref(), Some(reason));
+        assert_eq!(ledger.hourly.len(), usize::from(key != "paused"));
+    }
+}
+
+#[test]
+fn enforces_chain_depth_and_wake_count_across_rounds() {
+    let at: DateTime<Utc> = AT.parse().unwrap();
+    for (key, reason) in [
+        ("chainWakes", "本任务链已到 2 次叫醒"),
+        ("chainDepth", "超出任务链深度 2 层"),
+    ] {
+        let mut doc = serde_json::to_value(Config::default()).unwrap();
+        doc[key] = 2.into();
+        let config = serde_json::from_value(doc).unwrap();
+        let mut ledger = Ledger::default();
+        for (index, message) in [
+            ("root", "xingyan", "all"),
+            ("handoff", "claude-code", "codex"),
+            ("return", "codex", "claude-code"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut events = run(&config, &mut ledger, at, at.date_naive(), &[message]);
+            let event = events.pop().unwrap();
+            assert_eq!(event.chain_id, "root");
+            assert_eq!(event.depth, index as u32 + 1);
+            assert_eq!(event.reason.as_deref(), (index == 2).then_some(reason));
+        }
+    }
+}
+
+#[test]
+fn dedupes_persisted_messages_and_rolls_daily_at_local_midnight() {
+    let at: DateTime<Utc> = AT.parse().unwrap();
+    let mut settings = serde_json::to_value(Config::default()).unwrap();
+    settings["agents"]["antigravity"]["daily"] = 1.into();
+    settings["agents"]["antigravity"]["hourly"] = 1.into();
+    let config = serde_json::from_value(settings).unwrap();
+    let mut ledger = Ledger::default();
+    let first = [("1", "xingyan", "antigravity")];
+    run(&config, &mut ledger, at, at.date_naive(), &first);
+    let mut ledger = serde_json::from_value(serde_json::to_value(ledger).unwrap()).unwrap();
+    let next_day = at.date_naive().succ_opt().unwrap();
+    assert!(run(&config, &mut ledger, at, next_day, &first).is_empty());
+    let blocked = run(
+        &config,
+        &mut ledger,
+        at,
+        next_day,
+        &[("2", "xingyan", "antigravity")],
+    );
+    assert_eq!(
+        blocked[0].reason.as_deref(),
+        Some("Gemini 最近一小时已到 1 次")
+    );
+    let allowed = run(
+        &config,
+        &mut ledger,
+        at + Duration::hours(1),
+        next_day,
+        &[("3", "xingyan", "antigravity")],
+    );
+    assert_eq!(allowed[0].decision, Decision::WouldWake);
+}

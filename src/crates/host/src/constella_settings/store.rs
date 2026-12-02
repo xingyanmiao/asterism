@@ -71,6 +71,21 @@ impl Default for AgentSettings {
     }
 }
 
+impl AgentSettings {
+    pub(super) fn supervisor_id(&self, auto: &'static str) -> &'static str {
+        match &self.supervisor {
+            Supervisor::Auto => auto,
+            Supervisor::Manual { agent_id } => match agent_id {
+                AgentId::ClaudeCode => "claude-code",
+                AgentId::Codex => "codex",
+                AgentId::Cursor => "cursor",
+                AgentId::Antigravity => "antigravity",
+                AgentId::Opencode => "opencode",
+            },
+        }
+    }
+}
+
 pub(super) fn read(path: &Path) -> io::Result<AgentSettings> {
     match fs::read(path) {
         Ok(bytes) => Ok(serde_json::from_slice::<AgentSettings>(&bytes)

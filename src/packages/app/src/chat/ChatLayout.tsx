@@ -1,12 +1,12 @@
-import { GitBranch, MessageSquare, Search } from "lucide-react";
+import { MessageSquare, Search } from "lucide-react";
 import * as React from "react";
 import { Composer } from "./Composer";
-import { FlowPanel, type FlowViewMode } from "./FlowPanel";
 import { groupAvatarTone, groupInitials } from "./format";
 import { GroupList } from "./GroupList";
 import { MessageList } from "./MessageList";
-import type { ChatCallbacks, FlowNode, Group, Member, Message } from "./types";
+import type { ChatCallbacks, Group, Member, Message } from "./types";
 import "./chat.css";
+import "./chat-overview.css";
 
 const NARROW_PX = 1080;
 
@@ -14,7 +14,9 @@ export interface ChatLayoutProps {
   groups: readonly Group[];
   activeGroupId: string | null;
   messages: readonly Message[];
-  flowNodes: readonly FlowNode[];
+  renderOverview?: (group: Group) => React.ReactNode;
+  onOpenSettings?: () => void;
+  headerAction?: React.ReactNode;
   callbacks: ChatCallbacks;
   /** Override members; default = active group's members. */
   members?: readonly Member[];
@@ -24,7 +26,6 @@ export interface ChatLayoutProps {
   renderComposer?: (group: Group) => React.ReactNode;
   /** Force chat dark tokens regardless of host theme. */
   dark?: boolean;
-  defaultFlowOpen?: boolean;
   /** External highlight (optional); flow clicks also drive internal highlight. */
   highlightMessageId?: string | null;
 }
@@ -33,7 +34,9 @@ export function ChatLayout({
   groups,
   activeGroupId,
   messages,
-  flowNodes,
+  renderOverview,
+  onOpenSettings,
+  headerAction,
   callbacks,
   members: membersProp,
   className,
@@ -41,14 +44,12 @@ export function ChatLayout({
   onCreateGroup,
   renderComposer,
   dark = false,
-  defaultFlowOpen = true,
   highlightMessageId = null,
 }: ChatLayoutProps) {
   const rootRef = React.useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = React.useState(false);
-  const [flowOpen, setFlowOpen] = React.useState(defaultFlowOpen);
-  const [flowMode, setFlowMode] = React.useState<FlowViewMode>("main");
-  const [lockLatest, setLockLatest] = React.useState(true);
+  const [overviewGroup, setOverviewGroup] = React.useState<string>();
+  const menu = React.useRef<HTMLDetailsElement>(null);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [localHighlight, setLocalHighlight] = React.useState<string | null>(
@@ -76,14 +77,17 @@ export function ChatLayout({
       if (!meta || e.key.toLowerCase() !== "f") return;
       e.preventDefault();
       if (e.shiftKey) {
-        setFlowOpen((v) => !v);
+        if (activeGroupId)
+          setOverviewGroup((id) =>
+            id === activeGroupId ? undefined : activeGroupId,
+          );
         return;
       }
       setSearchOpen(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [activeGroupId]);
 
   React.useEffect(() => {
     if (highlightMessageId) setLocalHighlight(highlightMessageId);
@@ -99,36 +103,6 @@ export function ChatLayout({
     onSearchRef.current(activeGroupId, searchQuery);
   }, [activeGroupId, searchQuery]);
 
-  const onOpenMessage = React.useCallback(
-    (messageId: string) => {
-      setLocalHighlight(messageId);
-      if (narrow) setFlowOpen(false);
-      callbacks.onOpenMessage(messageId);
-    },
-    [callbacks, narrow],
-  );
-
-  const flowVisible = flowOpen;
-  const useDrawer = narrow && flowVisible;
-  const dockCollapsed = !narrow && !flowVisible;
-
-  const hasActiveFlowPulse = flowNodes.some(
-    (n) =>
-      n.state === "running" ||
-      n.state === "needs-approval" ||
-      n.state === "blocked",
-  );
-
-  const flowProps = {
-    nodes: flowNodes,
-    members,
-    onOpenMessage,
-    mode: flowMode,
-    onModeChange: setFlowMode,
-    lockLatest,
-    onLockLatestChange: setLockLatest,
-  };
-
   const rootClass = [
     "constella-chat",
     dark ? "constella-chat--dark" : "",
@@ -142,7 +116,6 @@ export function ChatLayout({
       <div
         className="constella-chat__shell"
         data-narrow={narrow ? "true" : "false"}
-        data-flow={dockCollapsed ? "collapsed" : "open"}
       >
         <GroupList
           groups={groups}
@@ -183,19 +156,37 @@ export function ChatLayout({
               >
                 <Search size={15} />
               </button>
-              <button
-                type="button"
-                className="constella-chat__icon-btn"
-                data-active={flowVisible ? "true" : "false"}
-                data-pulse={
-                  !flowVisible && hasActiveFlowPulse ? "true" : "false"
-                }
-                aria-label="流程图"
-                title="流程图 (⌘⇧F)"
-                onClick={() => setFlowOpen((v) => !v)}
-              >
-                <GitBranch size={15} />
-              </button>
+              {headerAction}
+              {activeGroup && (
+                <details ref={menu} className="constella-chat__group-menu">
+                  <summary
+                    className="constella-chat__icon-btn"
+                    aria-label="群聊菜单"
+                  >
+                    ⋯
+                  </summary>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (menu.current) menu.current.open = false;
+                        setOverviewGroup(activeGroup.id);
+                      }}
+                    >
+                      总览
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (menu.current) menu.current.open = false;
+                        onOpenSettings?.();
+                      }}
+                    >
+                      设置
+                    </button>
+                  </div>
+                </details>
+              )}
             </div>
           </div>
 
@@ -229,6 +220,9 @@ export function ChatLayout({
                   placeholder={readOnly ? "此群仅供查看" : undefined}
                 />
               )}
+              <div className="constella-chat__member-placeholder">
+                成员状态栏（下一轮接入）
+              </div>
             </>
           ) : (
             <div className="constella-chat__empty constella-chat__empty--full">
@@ -238,38 +232,35 @@ export function ChatLayout({
               <div className="constella-chat__empty-title">
                 从左侧选择一个群开始
               </div>
-              <div className="constella-chat__empty-sub">
-                查看实时对话与右侧任务协作流程图
-              </div>
             </div>
           )}
         </div>
 
-        {!narrow ? (
-          <div className="constella-chat__flow constella-chat__flow-slot">
-            {/* Keep mounted when collapsed; mode/lock state lives in ChatLayout. */}
-            <div
-              className="constella-chat__flow-inner"
-              style={{ display: flowVisible ? "flex" : "none" }}
-            >
-              <FlowPanel {...flowProps} />
-            </div>
-          </div>
-        ) : null}
-
-        {useDrawer ? (
+        {activeGroup && overviewGroup === activeGroup.id && (
           <>
             <button
               type="button"
               className="constella-chat__drawer-backdrop"
-              aria-label="关闭流程图"
-              onClick={() => setFlowOpen(false)}
+              aria-label="关闭总览"
+              onClick={() => setOverviewGroup(undefined)}
             />
-            <div className="constella-chat__drawer">
-              <FlowPanel {...flowProps} onClose={() => setFlowOpen(false)} />
-            </div>
+            <aside
+              className="constella-chat__drawer constella-chat__overview"
+              aria-label="总览"
+            >
+              <header>
+                <strong>总览 · 派活演练</strong>
+                <button
+                  type="button"
+                  onClick={() => setOverviewGroup(undefined)}
+                >
+                  关闭
+                </button>
+              </header>
+              {renderOverview?.(activeGroup) ?? <p>暂无演练记录。</p>}
+            </aside>
           </>
-        ) : null}
+        )}
       </div>
     </div>
   );

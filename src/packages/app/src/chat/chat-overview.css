@@ -1,0 +1,71 @@
+.constella-chat__group-menu {
+  position: relative;
+}
+
+.constella-chat__group-menu summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.constella-chat__group-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.constella-chat__group-menu > div {
+  position: absolute;
+  right: 0;
+  z-index: 10;
+  display: grid;
+  min-width: 84px;
+  padding: 4px;
+  border: 1px solid var(--chat-line);
+  border-radius: 8px;
+  background: var(--chat-side);
+}
+
+.constella-chat__group-menu button,
+.constella-chat__overview button {
+  padding: 6px 12px;
+  border-radius: 5px;
+  text-align: left;
+}
+
+.constella-chat__group-menu button:hover,
+.constella-chat__overview button:hover {
+  background: var(--chat-canvas);
+}
+
+.constella-chat__member-placeholder {
+  flex: 0 0 44px;
+  display: grid;
+  align-items: center;
+  padding-inline: 16px;
+  border-top: 1px solid var(--chat-line);
+  color: var(--chat-muted);
+  font-size: 12px;
+}
+
+.constella-chat__overview {
+  padding: 14px;
+}
+
+.constella-chat__overview header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.constella-chat__overview-events {
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.constella-chat__overview-events li {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--chat-line);
+}
+
+.constella-chat__overview-events time {
+  color: var(--chat-muted);
+  font-size: 12px;
+}

@@ -1,0 +1,53 @@
+.constella-dispatch-settings {
+  padding: 16px;
+  border: 1px solid var(--constella-line, currentColor);
+  border-radius: 10px;
+}
+
+.constella-dispatch-settings h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.constella-dispatch-settings fieldset {
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.constella-dispatch-settings label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.constella-dispatch-settings input {
+  width: 100px;
+}
+
+.constella-dispatch-limits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.constella-dispatch-limits strong {
+  width: 74px;
+}
+
+.constella-dispatch-pause {
+  white-space: nowrap;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: var(--chat-muted);
+  font-size: 12px;
+}
+
+.constella-dispatch-pause[data-paused="true"] {
+  background: #ffc85c;
+  color: #3a2805;
+}

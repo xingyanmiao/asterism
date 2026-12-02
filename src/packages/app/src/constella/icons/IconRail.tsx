@@ -39,13 +39,6 @@ export function createDefaultRailItems(options?: {
   const unread = options?.chatUnread;
   return [
     {
-      id: "hud",
-      label: "HUD 概览",
-      icon: <HudIcon size={20} />,
-      placement: "top",
-      shortcut: "⌘1",
-    },
-    {
       id: "chat",
       label: "群聊",
       icon: <ChatIcon size={20} />,
@@ -59,6 +52,13 @@ export function createDefaultRailItems(options?: {
       icon: <ExtensionsIcon size={20} />,
       placement: "top",
       shortcut: "⌘3",
+    },
+    {
+      id: "hud",
+      label: "HUD 概览",
+      icon: <HudIcon size={20} />,
+      placement: "top",
+      shortcut: "⌘1",
     },
     {
       id: "settings",

@@ -1,0 +1,266 @@
+use super::{data::Row, get, mutate, state};
+use chrono::{DateTime, Duration, Local, Utc};
+use serde::Serialize;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+    sync::Mutex,
+};
+use tauri::{Manager, WebviewWindow};
+
+pub(crate) mod config;
+mod log;
+mod rules;
+
+use log::{flush, log_path, read_log};
+
+use rules::{Candidate, Event, Ledger, Round};
+
+static ACCESS: Mutex<()> = Mutex::new(());
+static POLL_ERROR: Mutex<Option<String>> = Mutex::new(None);
+const POLL_SECONDS: u64 = 3;
+const LIMIT: usize = 200;
+
+fn check_window(window: &WebviewWindow) -> Result<(), String> {
+    if window.label() != crate::constella_main::LABEL
+        || !window.state::<crate::AppState>().constella
+    {
+        return Err("派活演练仅在星汇主窗口中可用。".into());
+    }
+    Ok(())
+}
+
+#[derive(Serialize)]
+pub(crate) struct Overview {
+    events: Vec<Event>,
+    notice: Option<String>,
+}
+
+#[tauri::command]
+pub(crate) async fn constella_rehearsal(
+    window: WebviewWindow,
+    group: String,
+) -> Result<Overview, String> {
+    check_window(&window)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let home = agent_hud_runtime::home_directory()?;
+        let chat: state::State = state::read(&mutate::state_path()?)?;
+        let events = if chat.groups.contains_key(&group) {
+            read_log(&log_path(&home, &group)?)?
+        } else {
+            Vec::new()
+        };
+        let notice = POLL_ERROR.lock().map_err(|_| state::STATE_ERROR)?.clone();
+        Ok(Overview { events, notice })
+    })
+    .await
+    .map_err(|_| state::STATE_ERROR)?
+}
+
+struct PollClock {
+    baseline: DateTime<Utc>,
+    cursors: BTreeMap<String, DateTime<Utc>>,
+    sleep_sample: u128,
+}
+
+impl PollClock {
+    fn new(baseline: DateTime<Utc>, sleep_sample: u128) -> Self {
+        Self {
+            baseline,
+            cursors: BTreeMap::new(),
+            sleep_sample,
+        }
+    }
+
+    fn resumed(&mut self, now: DateTime<Utc>, sample: u128) -> bool {
+        if !sleep_gap(self.sleep_sample, sample) {
+            return false;
+        }
+        *self = Self::new(now, sample);
+        true
+    }
+
+    fn since(&self, id: &str) -> DateTime<Utc> {
+        self.cursors.get(id).copied().unwrap_or(self.baseline)
+    }
+}
+
+pub(crate) fn start() {
+    let mut clock = PollClock::new(Utc::now(), sleep_offset());
+    std::thread::spawn(move || loop {
+        clock.resumed(Utc::now(), sleep_offset());
+        let result = poll(&mut clock);
+        if let Ok(mut error) = POLL_ERROR.lock() {
+            *error = result.err();
+        }
+        std::thread::sleep(std::time::Duration::from_secs(POLL_SECONDS));
+    });
+}
+
+#[cfg(target_os = "macos")]
+fn sleep_offset() -> u128 {
+    fn nanos(clock: libc::clockid_t) -> u128 {
+        let mut stamp = libc::timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        // Both clock IDs are provided by macOS. Only the monotonic clock accrues sleep.
+        unsafe { libc::clock_gettime(clock, &mut stamp) };
+        stamp.tv_sec as u128 * 1_000_000_000 + stamp.tv_nsec as u128
+    }
+    nanos(libc::CLOCK_MONOTONIC_RAW).saturating_sub(nanos(libc::CLOCK_UPTIME_RAW))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn sleep_offset() -> u128 {
+    0
+}
+
+fn sleep_gap(before: u128, after: u128) -> bool {
+    after.saturating_sub(before) > 50_000_000
+}
+
+fn poll(clock: &mut PollClock) -> Result<(), String> {
+    let home = agent_hud_runtime::home_directory()?;
+    let directory = agent_hud_runtime::local_tools_directory()?;
+    let config_path = directory.join("dispatch.json");
+    if !config_path.try_exists().map_err(|_| state::STATE_ERROR)? {
+        let _access = ACCESS.lock().map_err(|_| state::STATE_ERROR)?;
+        config::read(&config_path)?;
+    }
+    let ledger_path = directory.join("dispatch-state.json");
+    let mut ledger: Ledger = state::read(&ledger_path)?;
+    flush(&home, &ledger_path, &mut ledger)?;
+    let supervisor = crate::constella_settings::supervisor_id(&directory)?;
+
+    // Wait for any UI send to finish recording its batch/row mapping.
+    let chat_access = mutate::ACCESS.lock().map_err(|_| state::STATE_ERROR)?;
+    let chat: state::State = state::read(&directory.join("chat.json"))?;
+    let started = Utc::now();
+    let mut next = BTreeMap::new();
+    let mut messages = Vec::new();
+    let mut notice = None;
+    for (id, entry) in &chat.groups {
+        if entry.archived || entry.creating || entry.pending_rename.is_some() {
+            next.insert(id.clone(), started);
+            continue;
+        }
+        let since = clock.since(id);
+        match rows_since(&home, &entry.group.name, since) {
+            Ok(rows) => {
+                // The API exposes second-resolution timestamps on older stores.
+                next.insert(id.clone(), since.max(started - Duration::seconds(1)));
+                messages.extend(rows.into_iter().map(|(at, row)| (at, id, row)));
+            }
+            Err(error) => {
+                next.insert(id.clone(), since);
+                notice = Some(error);
+            }
+        }
+    }
+    drop(chat_access);
+    if clock.resumed(Utc::now(), sleep_offset()) {
+        return Ok(());
+    }
+    if messages.is_empty() {
+        clock.cursors = next;
+        return notice.map_or(Ok(()), Err);
+    }
+
+    // Phase 4 represents an @全体 send as multiple unicast database rows.
+    let mut deliveries = BTreeMap::new();
+    for (token, batch) in &chat.batches {
+        for delivery in batch.recipients.values() {
+            if let state::Delivery::Sent(Some(id)) = delivery {
+                deliveries.insert(
+                    (&batch.group, id.as_str()),
+                    (token, batch.recipient.as_deref()),
+                );
+            }
+        }
+    }
+    messages.sort_by_key(|(at, _, _)| *at);
+    let access = ACCESS.lock().map_err(|_| state::STATE_ERROR)?;
+    let config = config::read(&config_path)?;
+    let now = Local::now();
+    let mut round = Round::new(
+        &config.settings,
+        &mut ledger,
+        supervisor,
+        now.to_utc(),
+        now.date_naive(),
+    );
+    let mut pending: BTreeMap<String, Vec<Event>> = BTreeMap::new();
+    for (_, group, row) in messages {
+        let (id, to) = match deliveries.get(&(group, row.id.as_str())) {
+            Some((token, recipient)) if row.from == "xingyan" => {
+                (format!("batch-{token}"), recipient.unwrap_or("all"))
+            }
+            _ => (row.id, row.to.as_str()),
+        };
+        let input = Candidate {
+            group,
+            members: &chat.groups[group].group.members,
+            id: &id,
+            sender: &row.from,
+            recipient: to,
+        };
+        if let Some(event) = round.evaluate(input) {
+            pending.entry(group.clone()).or_default().push(event);
+        }
+    }
+    if clock.resumed(Utc::now(), sleep_offset()) {
+        return Ok(());
+    }
+    if !pending.is_empty() {
+        ledger.pending = pending;
+        state::write(&ledger_path, &ledger)?;
+    }
+    drop(access);
+    flush(&home, &ledger_path, &mut ledger)?;
+    clock.cursors = next;
+    notice.map_or(Ok(()), Err)
+}
+
+fn rows_since(
+    home: &Path,
+    group: &str,
+    since: DateTime<Utc>,
+) -> Result<Vec<(DateTime<Utc>, Row)>, String> {
+    let mut before = None::<String>;
+    let mut pages = Vec::new();
+    let mut anchors = BTreeSet::new();
+    loop {
+        let mut args = vec![group, "messages", "--limit", "200"];
+        if let Some(id) = &before {
+            args.extend(["--before-id", id]);
+        }
+        let output = get(home, &args)?;
+        let mut count = 0;
+        let mut page = Vec::new();
+        for line in output.lines().filter(|line| !line.trim().is_empty()) {
+            let row: Row = serde_json::from_str(line).map_err(|_| super::READ_ERROR)?;
+            let at = DateTime::parse_from_rfc3339(&row.at)
+                .map_err(|_| super::READ_ERROR)?
+                .to_utc();
+            if count == 0 {
+                before = Some(row.id.clone());
+            }
+            count += 1;
+            if at > since {
+                page.push((at, row));
+            }
+        }
+        let empty = page.is_empty();
+        pages.push(page);
+        if empty || count < LIMIT {
+            return Ok(pages.into_iter().rev().flatten().collect());
+        }
+        if !anchors.insert(before.clone()) {
+            return Err(super::READ_ERROR.into());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

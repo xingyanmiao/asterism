@@ -18,10 +18,10 @@ pub(crate) struct MainWindow {
 #[derive(Clone, Copy, Default, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Page {
-    #[default]
     Hud,
     #[serde(rename = "hud-settings")]
     HudSettings,
+    #[default]
     Chat,
     Extensions,
 }

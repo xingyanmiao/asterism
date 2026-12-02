@@ -11,8 +11,9 @@ mod send;
 
 const HUMAN: &str = "xingyan";
 const GROUP_ERROR: &str = "只能操作星汇创建的群。";
-const AVAILABLE_AGENTS: &[&str] = &["claude-code", "codex", "cursor", "antigravity", "opencode"];
-static ACCESS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(super) const AVAILABLE_AGENTS: &[&str] =
+    &["claude-code", "codex", "cursor", "antigravity", "opencode"];
+pub(super) static ACCESS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase", deny_unknown_fields)]
