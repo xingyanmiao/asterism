@@ -85,15 +85,15 @@ impl Event {
     #[cfg(any(target_os = "macos", test))]
     pub(super) fn should_wake(&self, config: &Config) -> bool {
         self.decision == Decision::WouldWake
-            && self
-                .target
-                .as_deref()
-                .is_some_and(|agent| config.can_wake(agent))
-            && match self.target.as_deref() {
-                Some("codex" | "cursor" | "antigravity" | "opencode") => self.task.is_some(),
-                Some("claude-code") => self.rule != Rule::Handoff || self.parent_id.is_some(),
-                _ => false,
-            }
+            && self.target.as_deref().is_some_and(|agent| {
+                config.can_wake(agent)
+                    && supports_live(
+                        agent,
+                        self.rule,
+                        self.task.is_some(),
+                        self.parent_id.is_some(),
+                    )
+            })
     }
 
     pub(super) fn prepare_direct_task(&mut self, config: &Config, body: &str) {
@@ -114,6 +114,14 @@ impl Event {
 
     pub(super) fn is_trigger(&self) -> bool {
         self.chain_id == self.message_id
+    }
+}
+
+fn supports_live(agent: &str, rule: Rule, has_task: bool, registered: bool) -> bool {
+    match agent {
+        "codex" | "cursor" | "antigravity" | "opencode" => has_task,
+        "claude-code" => rule != Rule::Handoff || registered,
+        _ => false,
     }
 }
 

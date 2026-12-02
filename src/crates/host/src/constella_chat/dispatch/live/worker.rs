@@ -26,7 +26,7 @@ pub(in crate::constella_chat::dispatch) struct Job {
 }
 
 impl Job {
-    pub(super) fn agent(&self) -> &str {
+    pub(in crate::constella_chat::dispatch) fn agent(&self) -> &str {
         self.event
             .target
             .as_deref()
@@ -84,8 +84,16 @@ pub(super) fn minimal_environment(command: &mut Command, home: &Path) {
         .env("LANG", "en_US.UTF-8");
 }
 
-pub(in crate::constella_chat::dispatch) fn busy() -> bool {
-    RUN.lock().unwrap().busy
+pub(in crate::constella_chat::dispatch) fn busy(concurrent: u32) -> bool {
+    RUN.lock().unwrap().busy(concurrent)
+}
+
+pub(in crate::constella_chat::dispatch) fn draining() -> bool {
+    RUN.lock().unwrap().cancelled
+}
+
+pub(in crate::constella_chat::dispatch) fn agent_busy(agent: &str) -> bool {
+    RUN.lock().unwrap().agent_busy(agent)
 }
 
 pub(in crate::constella_chat::dispatch) fn launch(
@@ -124,17 +132,15 @@ pub(in crate::constella_chat::dispatch) fn launch(
         let mut run = RUN.lock().unwrap();
         let mut runtime = RUNTIME.lock().unwrap();
         if run.closing
-            || run.busy
             || runtime.circuit.contains_key(job.agent())
             || settings.paused
             || !settings.can_wake(job.agent())
         {
             return Err("真实叫醒当前无法启动。".into());
         }
-        let child = process::spawn(&mut command).map_err(|_| "无法启动 Agent 写入沙箱。")?;
-        run.busy = true;
-        run.cancelled = false;
-        run.pid = Some(child.id());
+        let child = run
+            .start(job.agent(), settings.concurrent, &mut command)
+            .map_err(|_| "无法启动 Agent 写入沙箱。")?;
         runtime.activities.insert(
             job.agent().into(),
             (job.event.at, job.activity("working", None)),
@@ -147,7 +153,7 @@ pub(in crate::constella_chat::dispatch) fn launch(
         Err(error) => {
             let run = RUN.lock().unwrap();
             let mut runtime = RUNTIME.lock().unwrap();
-            if !run.busy && !run.closing {
+            if !run.agent_busy(job.agent()) && !run.closing {
                 runtime.activities.insert(
                     job.agent().into(),
                     (job.event.at, job.activity("error", Some(error.clone()))),
@@ -203,13 +209,17 @@ fn finish(home: &Path, directory: &Path, mut job: Job, mut child: Child, prompt:
     let stderr = process::capture(child.stderr.take().expect("piped stderr"));
     let minutes = if job.agent() == "claude-code" { 5 } else { 15 };
     let result = (|| -> Result<(), String> {
-        let status = process::wait(&mut child, Duration::from_secs(minutes * 60), &RUN).map_err(
-            |failure| match failure {
-                process::Interrupted::Cancelled => "本次叫醒已取消。".into(),
-                process::Interrupted::TimedOut => format!("超过 {minutes} 分钟，已结束进程。"),
-                process::Interrupted::Failed => "无法取得 Agent 退出状态。".into(),
-            },
-        )?;
+        let status = process::wait(
+            job.agent(),
+            &mut child,
+            Duration::from_secs(minutes * 60),
+            &RUN,
+        )
+        .map_err(|failure| match failure {
+            process::Interrupted::Cancelled => "本次叫醒已取消。".into(),
+            process::Interrupted::TimedOut => format!("超过 {minutes} 分钟，已结束进程。"),
+            process::Interrupted::Failed => "无法取得 Agent 退出状态。".into(),
+        })?;
         let stderr = stderr.join().map_err(|_| "无法读取 Agent 错误输出。")?;
         if !allowed() {
             return Err("本次叫醒已取消。".into());
@@ -282,7 +292,7 @@ fn finish(home: &Path, directory: &Path, mut job: Job, mut child: Child, prompt:
     runtime
         .activities
         .insert(job.agent().into(), (job.event.at, activity));
-    run.busy = false;
+    run.finish(job.agent());
     drop(runtime);
     drop(run);
     if let Err(error) = log::replace(home, &job.group, &job.event) {

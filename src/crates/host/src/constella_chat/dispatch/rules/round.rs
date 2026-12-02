@@ -7,7 +7,6 @@ pub(in crate::constella_chat::dispatch) struct Round<'a> {
     supervisor: &'a str,
     at: DateTime<Utc>,
     admitted: u32,
-    pub(in crate::constella_chat::dispatch) live_busy: bool,
 }
 
 impl<'a> Round<'a> {
@@ -31,32 +30,25 @@ impl<'a> Round<'a> {
             supervisor,
             at,
             admitted: 0,
-            live_busy: false,
         }
-    }
-
-    #[cfg(any(target_os = "macos", test))]
-    pub(in crate::constella_chat::dispatch) fn defer_live(&self, input: &Candidate<'_>) -> bool {
-        self.live_busy
-            && !self.config.paused
-            && self.config.can_wake(input.recipient)
-            && input.members.iter().any(|member| member == input.recipient)
-            && match self.ledger.groups.get(input.group) {
-                Some(group) => {
-                    !group.seen.contains(input.id)
-                        && (input.sender == "xingyan" || group.handoffs.contains_key(input.id))
-                }
-                None => input.sender == "xingyan",
-            }
     }
 
     pub(in crate::constella_chat::dispatch) fn evaluate(
         &mut self,
         input: Candidate<'_>,
     ) -> Option<Event> {
+        self.evaluate_with_capacity(input, None::<fn(&str) -> bool>)
+            .expect("unrestricted capacity")
+    }
+
+    pub(in crate::constella_chat::dispatch) fn evaluate_with_capacity(
+        &mut self,
+        input: Candidate<'_>,
+        unavailable: Option<impl FnOnce(&str) -> bool>,
+    ) -> Result<Option<Event>, ()> {
         let group = self.ledger.groups.entry(input.group.into()).or_default();
-        if !group.seen.insert(input.id.into()) {
-            return None;
+        if group.seen.contains(input.id) {
+            return Ok(None);
         }
 
         let (rule, target) = if input.sender != "xingyan"
@@ -66,8 +58,8 @@ impl<'a> Round<'a> {
         } else {
             route(input.sender, input.recipient, self.supervisor)
         };
-        let handoff = group.handoffs.remove(input.id);
-        let parent = handoff.as_ref().map(|handoff| &handoff.parent).or_else(|| {
+        let handoff = group.handoffs.get(input.id);
+        let parent = handoff.map(|handoff| &handoff.parent).or_else(|| {
             (input.sender != "xingyan")
                 .then(|| group.incoming.get(input.sender))
                 .flatten()
@@ -83,6 +75,15 @@ impl<'a> Round<'a> {
             },
         };
 
+        let live_target = target.filter(|agent| {
+            self.config.can_wake(agent)
+                && supports_live(
+                    agent,
+                    rule,
+                    rule == Rule::Direct || handoff.is_some_and(|handoff| handoff.task.is_some()),
+                    handoff.is_some(),
+                )
+        });
         let reason = target.and_then(|agent| {
             let name = agent_name(agent);
             if !AVAILABLE_AGENTS.contains(&agent)
@@ -112,10 +113,13 @@ impl<'a> Round<'a> {
                     "全局最近一小时已到 {} 次",
                     self.config.global_hourly
                 ))
-            } else if self.admitted >= self.config.concurrent {
-                Some(format!("本轮演练并发已到 {} 个", self.config.concurrent))
-            } else if self.config.can_wake(agent) && self.live_busy {
-                Some("已有 Agent 正在处理另一条消息".into())
+            } else if (unavailable.is_none() || live_target.is_none())
+                && self.admitted >= self.config.concurrent.clamp(1, 4)
+            {
+                Some(format!(
+                    "本轮演练并发已到 {} 个",
+                    self.config.concurrent.clamp(1, 4)
+                ))
             } else if chain_wakes >= self.config.chain_wakes {
                 Some(format!("本任务链已到 {} 次叫醒", self.config.chain_wakes))
             } else if link.depth > self.config.chain_depth {
@@ -125,6 +129,12 @@ impl<'a> Round<'a> {
             }
         });
 
+        if reason.is_none() && unavailable.is_some_and(|check| live_target.is_some_and(check)) {
+            return Err(());
+        }
+
+        group.seen.insert(input.id.into());
+        let handoff = group.handoffs.remove(input.id);
         let (decision, summary) = match (target, &reason) {
             (_, Some(reason)) => (Decision::Blocked, format!("被拦下：{reason}")),
             (Some(agent), None) => {
@@ -171,7 +181,7 @@ impl<'a> Round<'a> {
                 },
             ),
         };
-        Some(Event {
+        Ok(Some(Event {
             at: self.at,
             message_id: input.id.into(),
             sender: input.sender.into(),
@@ -194,6 +204,6 @@ impl<'a> Round<'a> {
             command_event_count: None,
             line: None,
             memory_notice: None,
-        })
+        }))
     }
 }

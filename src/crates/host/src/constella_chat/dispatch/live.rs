@@ -24,7 +24,7 @@ use worker::minimal_environment;
 #[cfg(all(target_os = "macos", test))]
 use worker::percent;
 #[cfg(target_os = "macos")]
-pub(super) use worker::{busy, launch, Job};
+pub(super) use worker::{agent_busy, busy, draining, launch, Job};
 
 #[cfg(target_os = "macos")]
 const OUTPUT_LIMIT: u64 = 1024 * 1024;
@@ -88,7 +88,5 @@ pub(in crate::constella_chat) fn shutdown() {
 
 #[cfg(target_os = "macos")]
 pub(in crate::constella_chat) fn owns_process(pid: libc::pid_t) -> bool {
-    let run = RUN.lock().unwrap();
-    run.pid
-        .is_some_and(|leader| unsafe { libc::getpgid(pid) } == leader as libc::pid_t)
+    RUN.lock().unwrap().owns_process(pid)
 }

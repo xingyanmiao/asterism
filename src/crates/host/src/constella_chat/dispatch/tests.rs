@@ -144,13 +144,10 @@ fn explicit_multiple_wakes_each_live_recipient_once_under_the_brakes() {
         let mut round = Round::new(&config, &mut ledger, "claude-code", at, at.date_naive());
         let event = round.evaluate(candidate(&claude_id, claude)).unwrap();
         assert!(event.should_wake(&config));
-        round.live_busy = true;
-        assert!(round.defer_live(&candidate(&codex_id, codex)));
-        assert!(!round.defer_live(&candidate(&claude_id, claude)));
-
-        let mut round = Round::new(&config, &mut ledger, "claude-code", at, at.date_naive());
-        assert!(!round.defer_live(&candidate(&codex_id, codex)));
-        let mut event = round.evaluate(candidate(&codex_id, codex)).unwrap();
+        let mut event = round
+            .evaluate_with_capacity(candidate(&codex_id, codex), Some(|_: &str| false))
+            .unwrap()
+            .unwrap();
         event.prepare_direct_task(&config, "你好");
         assert_eq!(event.rule, rules::Rule::Direct);
         assert_eq!(event.should_wake(&config), limit == 30);

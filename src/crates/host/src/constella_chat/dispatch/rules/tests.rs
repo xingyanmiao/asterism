@@ -262,3 +262,63 @@ fn registered_handoffs_keep_exact_lineage_and_count_only_agent_wakes() {
         assert_eq!(ledger.groups["team"].chain_wakes["root"], 3);
     }
 }
+
+#[test]
+fn live_capacity_defers_only_occupied_members_or_a_full_round() {
+    let at: DateTime<Utc> = AT.parse().unwrap();
+    let mut settings = serde_json::to_value(Config::default()).unwrap();
+    for agent in ["claude-code", "codex", "cursor"] {
+        settings["agents"][agent]["live"] = true.into();
+    }
+    let config = serde_json::from_value(settings).unwrap();
+    let members = ["claude-code".into(), "codex".into(), "cursor".into()];
+    let mut ledger = Ledger::default();
+    let mut round = Round::new(&config, &mut ledger, "claude-code", at, at.date_naive());
+    let mut active = BTreeSet::new();
+
+    for (id, to, deferred) in [
+        ("broadcast", "all", false),
+        ("same-member", "claude-code", true),
+        ("distinct-member", "codex", false),
+        ("no-slot", "cursor", true),
+    ] {
+        let result = round.evaluate_with_capacity(
+            candidate(&members, id, "xingyan", to),
+            Some(|agent: &str| active.contains(agent) || active.len() == 2),
+        );
+        assert_eq!(result.is_err(), deferred);
+        if let Ok(Some(event)) = result {
+            assert!(active.insert(event.target.unwrap()));
+        }
+    }
+    assert_eq!(ledger.hourly.len(), 2);
+
+    active.remove("codex");
+    let mut round = Round::new(&config, &mut ledger, "claude-code", at, at.date_naive());
+    let check = |agent: &str| active.contains(agent) || active.len() == 2;
+    assert!(round
+        .evaluate_with_capacity(
+            candidate(&members, "same-member", "xingyan", "claude-code"),
+            Some(check),
+        )
+        .is_err());
+    let queued = || candidate(&members, "no-slot", "xingyan", "cursor");
+    assert!(round
+        .evaluate_with_capacity(queued(), Some(check))
+        .unwrap()
+        .is_some());
+    assert!(round
+        .evaluate_with_capacity(queued(), Some(check))
+        .unwrap()
+        .is_none());
+
+    active.remove("claude-code");
+    assert!(round
+        .evaluate_with_capacity(
+            candidate(&members, "same-member", "xingyan", "claude-code"),
+            Some(|agent: &str| active.contains(agent) || active.len() == 2),
+        )
+        .unwrap()
+        .is_some());
+    assert_eq!(ledger.hourly.len(), 4);
+}

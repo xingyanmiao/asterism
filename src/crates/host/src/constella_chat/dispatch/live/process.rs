@@ -1,5 +1,6 @@
 use super::OUTPUT_LIMIT;
 use std::{
+    collections::BTreeMap,
     io::Read,
     os::unix::process::CommandExt,
     process::{Child, Command, ExitStatus, Stdio},
@@ -8,28 +9,79 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub(in crate::constella_chat::dispatch::live) struct Run {
-    pub(in crate::constella_chat::dispatch::live) closing: bool,
-    pub(super) busy: bool,
+pub(super) struct Run {
+    pub(super) closing: bool,
+    // The delivery gate also uses this flag. Keep it set until cancelled jobs drain.
     pub(super) cancelled: bool,
-    pub(super) pid: Option<u32>,
+    workers: BTreeMap<String, Worker>,
+}
+
+struct Worker {
+    pid: Option<u32>,
+    cancelled: bool,
 }
 
 impl Run {
-    pub(in crate::constella_chat::dispatch::live) const fn new() -> Self {
+    pub(super) const fn new() -> Self {
         Self {
             closing: false,
-            busy: false,
             cancelled: false,
-            pid: None,
+            workers: BTreeMap::new(),
         }
     }
 
-    pub(in crate::constella_chat::dispatch::live) fn cancel(&mut self) {
-        self.cancelled = true;
-        if let Some(pid) = self.pid {
-            kill_group(pid);
+    pub(super) fn busy(&self, concurrent: u32) -> bool {
+        self.workers.len() >= concurrent.clamp(1, 4) as usize
+    }
+
+    pub(super) fn agent_busy(&self, agent: &str) -> bool {
+        self.workers.contains_key(agent)
+    }
+
+    pub(super) fn start(
+        &mut self,
+        agent: &str,
+        concurrent: u32,
+        command: &mut Command,
+    ) -> std::io::Result<Child> {
+        if self.closing || self.cancelled || self.busy(concurrent) || self.agent_busy(agent) {
+            return Err(std::io::ErrorKind::WouldBlock.into());
         }
+        let child = spawn(command)?;
+        self.workers.insert(
+            agent.into(),
+            Worker {
+                pid: Some(child.id()),
+                cancelled: false,
+            },
+        );
+        Ok(child)
+    }
+
+    pub(super) fn finish(&mut self, agent: &str) {
+        self.workers.remove(agent);
+        if self.workers.is_empty() && !self.closing {
+            self.cancelled = false;
+        }
+    }
+
+    pub(super) fn cancel(&mut self) {
+        self.cancelled = self.closing || !self.workers.is_empty();
+        for worker in self.workers.values_mut() {
+            worker.cancelled = true;
+            if let Some(pid) = worker.pid {
+                kill_group(pid);
+            }
+        }
+    }
+
+    pub(super) fn owns_process(&self, pid: libc::pid_t) -> bool {
+        let group = unsafe { libc::getpgid(pid) };
+        self.workers.values().any(|worker| {
+            worker
+                .pid
+                .is_some_and(|leader| leader as libc::pid_t == group)
+        })
     }
 }
 
@@ -81,6 +133,7 @@ pub(super) enum Interrupted {
 }
 
 pub(super) fn wait(
+    agent: &str,
     child: &mut Child,
     timeout: Duration,
     run: &Mutex<Run>,
@@ -89,7 +142,9 @@ pub(super) fn wait(
     let outcome = loop {
         {
             let mut run = run.lock().unwrap();
-            let status = if run.cancelled {
+            let worker = run.workers.get_mut(agent).expect("registered worker");
+            debug_assert_eq!(worker.pid, Some(child.id()));
+            let status = if worker.cancelled {
                 Some(Err(Interrupted::Cancelled))
             } else {
                 match exited(child.id()) {
@@ -101,7 +156,7 @@ pub(super) fn wait(
             };
             if let Some(outcome) = status {
                 kill_group(child.id());
-                run.pid = None;
+                worker.pid = None;
                 break outcome;
             }
         }
@@ -126,11 +181,22 @@ mod tests {
     use std::{io::BufRead, sync::mpsc};
 
     #[test]
-    fn manages_normal_exit_timeout_of_the_whole_group_and_cancellation() {
+    fn timeout_kills_only_its_process_group_and_normal_exit_succeeds() {
         let run = Mutex::new(Run::new());
-        let mut child =
-            spawn(Command::new("/bin/sh").args(["-c", "/bin/sleep 60 & echo ready; wait"]))
-                .unwrap();
+        let mut child = run
+            .lock()
+            .unwrap()
+            .start(
+                "codex",
+                2,
+                Command::new("/bin/sh").args(["-c", "/bin/sleep 60 & echo ready; wait"]),
+            )
+            .unwrap();
+        let mut other = run
+            .lock()
+            .unwrap()
+            .start("claude-code", 2, Command::new("/bin/sleep").arg("60"))
+            .unwrap();
         let output = child.stdout.take().unwrap();
         let (ready, done) = mpsc::channel();
         thread::spawn(move || {
@@ -148,7 +214,7 @@ mod tests {
         );
         let pid = child.id();
         assert_eq!(
-            wait(&mut child, Duration::from_millis(50), &run),
+            wait("codex", &mut child, Duration::from_millis(50), &run),
             Err(Interrupted::TimedOut)
         );
         assert!(child.try_wait().unwrap().is_some());
@@ -159,22 +225,79 @@ mod tests {
         }
         assert_eq!(eof.unwrap(), "");
 
-        let mut sleeper = spawn(Command::new("/bin/sleep").arg("60")).unwrap();
-        {
-            let mut run = run.lock().unwrap();
-            run.pid = Some(sleeper.id());
-            run.cancel();
-        }
+        assert!(other.try_wait().unwrap().is_none());
+        run.lock().unwrap().finish("codex");
         assert_eq!(
-            wait(&mut sleeper, Duration::from_secs(2), &run),
-            Err(Interrupted::Cancelled)
+            wait("claude-code", &mut other, Duration::ZERO, &run),
+            Err(Interrupted::TimedOut)
         );
-        run.lock().unwrap().cancelled = false;
-        assert!(sleeper.try_wait().unwrap().is_some());
+        run.lock().unwrap().finish("claude-code");
 
-        let mut immediate = spawn(&mut Command::new("/usr/bin/true")).unwrap();
-        assert!(wait(&mut immediate, Duration::from_secs(2), &run)
+        let mut immediate = run
+            .lock()
+            .unwrap()
+            .start("codex", 2, &mut Command::new("/usr/bin/true"))
+            .unwrap();
+        assert!(wait("codex", &mut immediate, Duration::from_secs(2), &run)
             .unwrap()
             .success());
+        run.lock().unwrap().finish("codex");
+    }
+
+    #[test]
+    fn limits_parallel_workers_and_cancels_every_owned_group() {
+        let run = Mutex::new(Run::new());
+        let (mut first, mut second) = {
+            let mut run = run.lock().unwrap();
+            let mut command = Command::new("/bin/sleep");
+            command.arg("60");
+            let first = run.start("codex", 2, &mut command).unwrap();
+            assert!(run.agent_busy("codex"));
+            assert!(!run.busy(2));
+            assert_eq!(
+                run.start("codex", 2, &mut command).unwrap_err().kind(),
+                std::io::ErrorKind::WouldBlock
+            );
+            let second = run.start("claude-code", 2, &mut command).unwrap();
+            assert!(run.busy(2));
+            assert_eq!(
+                run.start("cursor", 2, &mut command).unwrap_err().kind(),
+                std::io::ErrorKind::WouldBlock
+            );
+            assert!(run.owns_process(first.id() as libc::pid_t));
+            assert!(run.owns_process(second.id() as libc::pid_t));
+            assert!(!run.owns_process(std::process::id() as libc::pid_t));
+            run.cancel();
+            (first, second)
+        };
+        for (agent, child) in [("codex", &mut first), ("claude-code", &mut second)] {
+            // Verify cancel itself killed each child before wait can signal it.
+            use std::os::unix::process::ExitStatusExt;
+            let pid = child.id();
+            assert!(
+                exited(pid).unwrap() || {
+                    let deadline = Instant::now() + Duration::from_secs(2);
+                    while !exited(pid).unwrap() && Instant::now() < deadline {
+                        thread::sleep(Duration::from_millis(10));
+                    }
+                    exited(pid).unwrap()
+                }
+            );
+            assert_eq!(
+                wait(agent, child, Duration::from_secs(2), &run),
+                Err(Interrupted::Cancelled)
+            );
+            assert_eq!(
+                child.try_wait().unwrap().unwrap().signal(),
+                Some(libc::SIGKILL)
+            );
+            let mut run = run.lock().unwrap();
+            assert!(!run.owns_process(pid as libc::pid_t));
+            run.finish(agent);
+        }
+        let run = run.lock().unwrap();
+        assert!(!run.agent_busy("codex"));
+        assert!(!run.agent_busy("claude-code"));
+        assert!(!run.cancelled);
     }
 }

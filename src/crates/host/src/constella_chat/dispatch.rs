@@ -213,11 +213,9 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
         now.date_naive(),
     );
     #[cfg(target_os = "macos")]
-    {
-        round.live_busy = live::busy();
-    }
+    let mut jobs = Vec::<live::Job>::new();
     #[cfg(target_os = "macos")]
-    let mut job = None;
+    let capacity = config.settings.concurrent.clamp(1, 4);
     let mut pending: BTreeMap<String, Vec<Event>> = BTreeMap::new();
     for (at, group, row) in messages {
         let (id, to, trigger_message_id) = match deliveries.get(&(group, row.id.as_str())) {
@@ -236,16 +234,31 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
             recipient: to,
         };
         #[cfg(target_os = "macos")]
-        if round.defer_live(&input) {
-            // Retain the full timestamp bucket on stores with second resolution.
-            if let Some(cursor) = next.get_mut(group) {
-                *cursor = (*cursor).min(at - Duration::nanoseconds(1));
+        let event = match round.evaluate_with_capacity(
+            input,
+            Some(|agent: &str| {
+                jobs.len() as u32 >= capacity
+                    || live::busy(capacity - jobs.len() as u32)
+                    || live::draining()
+                    || live::agent_busy(agent)
+                    || jobs.iter().any(|job| job.agent() == agent)
+            }),
+        ) {
+            Ok(event) => event,
+            Err(()) => {
+                // Retain the full timestamp bucket on stores with second resolution.
+                if let Some(cursor) = next.get_mut(group) {
+                    *cursor = (*cursor).min(at - Duration::nanoseconds(1));
+                }
+                continue;
             }
-            continue;
-        }
+        };
         #[cfg(not(target_os = "macos"))]
-        let _ = at;
-        if let Some(mut event) = round.evaluate(input) {
+        let event = {
+            let _ = at;
+            round.evaluate(input)
+        };
+        if let Some(mut event) = event {
             event.trigger_message_id = trigger_message_id;
             event.prepare_direct_task(&config.settings, split_summary(&row.body).0);
             if event.parent_id.is_some() {
@@ -267,8 +280,7 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
             }
             #[cfg(target_os = "macos")]
             if event.should_wake(&config.settings) {
-                round.live_busy = true;
-                job = Some(live::Job {
+                jobs.push(live::Job {
                     group: group.clone(),
                     name: chat.groups[group].group.name.clone(),
                     members: chat.groups[group].group.members.clone(),
@@ -289,8 +301,10 @@ fn poll(clock: &mut PollClock) -> Result<(), String> {
     }
     flush(&home, &ledger_path, &mut ledger)?;
     #[cfg(target_os = "macos")]
-    if let Some(job) = job {
-        live::launch(&home, &directory, job)?;
+    for job in jobs {
+        if let Err(error) = live::launch(&home, &directory, job) {
+            notice = Some(error);
+        }
     }
     drop(access);
     clock.cursors = next;

@@ -90,6 +90,8 @@ pub(super) fn command(
     let binary = crate::constella_agents::codex_path()
         .and_then(|path| executable(home, &path))
         .ok_or("未找到位于官方安装目录的 Codex CLI。")?;
+    // Chat stays quick: unless the user picked an effort, direct talk thinks less.
+    let effort = effort.or((job.event.rule == super::super::rules::Rule::Direct).then_some("low"));
     Ok(cli(&binary, home, &workspace(home, job)?, model, effort))
 }
 
@@ -108,6 +110,7 @@ pub(super) fn prompt(home: &Path, job: &Job, share_group_memory: bool) -> Result
     let mut prompt = if job.event.rule == super::super::rules::Rule::Direct {
         format!(
             "你是 {agent}，星汇群「{}」的成员。操作者直接找你。你可以只聊天，也可以在当前目录干活。\n\
+             问候、闲聊和简单问题直接回复，不要打开文件、不要运行任何工具；只有消息明确要你处理文件、附件或动手干活时才去做。\n\
              最后一条消息只输出 JSON：{{\"reply\":\"对操作者说的话，直接用‘你’称呼\",\"done\":[完成的步骤序号],\"line\":\"可选的一句话摘要\"}}。\n\
              步骤从 1 开始：1. 读消息，2. 处理，3. 回复。只报告确实完成的步骤。\n",
             job.name,
@@ -121,7 +124,7 @@ pub(super) fn prompt(home: &Path, job: &Job, share_group_memory: bool) -> Result
         )
     };
     prompt.push_str(
-        "独占一行的 ⟦附件：files/…⟧ 指向群文件夹内的文件；当前目录就是 files/，读取时去掉前缀 files/。\n\
+        "独占一行的 ⟦附件：files/…⟧ 指向群文件夹内的文件；当前目录就是 files/，读取时去掉前缀 files/。只有本条消息需要时才打开附件，聊天记录里旧的附件不要主动去看。\n\
          要交给星衍的文件放在 files/ 下，并在 result（直接回复时为 reply）末尾每个文件单独标一行，例如 ⟦附件：files/报告.pdf⟧。\n",
     );
     prompt.push_str(REMEMBER_INSTRUCTION);
