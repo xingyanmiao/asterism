@@ -1,10 +1,16 @@
 import type { BotActor } from "./bot-actor";
 import type { BotForm } from "./bot-form";
-import type { ClawdSheet } from "./clawd-sheet";
+import { canonicalClawdFrame, type ClawdSheet } from "./clawd-sheet";
+import { standing } from "./clawd-clips";
 import type { ClawdActorFrame } from "./clawd-actor";
 import { drawsClawdSprites } from "./clawd";
 import { stillSign } from "./bot-state";
-import { botRenderLook, renderBot, renderLogo } from "./bot-renderer";
+import {
+  botRenderLook,
+  renderBot,
+  renderLogo,
+  renderStillBot,
+} from "./bot-renderer";
 import { stillSignImage } from "./bot-signs";
 
 export const clock = () => performance.now() / 1000;
@@ -98,6 +104,7 @@ export function paintMark(
       extent = Math.ceil(side * 1.6) + hair * 2 + pad * 2;
     const layout = `${side}:${scale}:${hair}:${extent}`;
     const still = media.matches || !input.enabled || !form;
+    const stillBot = still && Boolean(form) && actor.motion.staysBot;
     const sprites = Boolean(
       key === "claude" && sheet && drawsClawdSprites(input.size, scale),
     );
@@ -125,8 +132,13 @@ export function paintMark(
       ? null
       : actor.step(now, aim, sprites ? "clawd" : "procedural");
     const frame = result?.frame ?? null;
+    const sign = stillSign(actor.state);
     const look = still
-      ? `still:${stillSign(actor.state)}`
+      ? stillBot
+        ? sprites
+          ? `still-clawd:${sign ?? ""}`
+          : `still-bot:${sign ?? ""}`
+        : `still:${sign}`
       : sprites && frame
         ? `clawd:${JSON.stringify([frame.front, frame.back, frame.frontOpacity, frame.backOpacity, frame.opacity])}`
         : `body:${botRenderLook(actor.motion)}`;
@@ -176,7 +188,35 @@ export function paintMark(
           }
         }
       };
-      if (still) drawLogo(stillSign(actor.state));
+      const drawStillBot = (badge: ReturnType<typeof stillSign>) => {
+        if (!form) {
+          drawLogo(badge);
+          return;
+        }
+        const cacheKey = `bot:${badge ?? "idle"}`;
+        let bot = logos.get(cacheKey);
+        if (!bot) {
+          bot = renderStillBot(form, badge, side, hair);
+          logos.set(cacheKey, bot);
+        }
+        ctx.drawImage(bot, pad, pad);
+      };
+      if (stillBot) {
+        if (sprites && sheet) {
+          const rest = canonicalClawdFrame(sheet, standing);
+          const picture = sign ? { ...rest, sign } : rest;
+          const baked = actor.clawd.baker?.image(
+            picture,
+            input.size,
+            scale,
+            extent,
+            light,
+            hair,
+          );
+          if (baked) ctx.drawImage(baked, 0, 0);
+          else drawStillBot(sign);
+        } else drawStillBot(sign);
+      } else if (still) drawLogo(sign);
       else if (sprites && frame) {
         const draw = (seen: ClawdActorFrame["front"], alpha: number) => {
           if (alpha <= 0) return;

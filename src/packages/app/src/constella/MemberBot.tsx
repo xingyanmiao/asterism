@@ -31,30 +31,34 @@ export function useBotAnimation(active: boolean) {
 
 export function MemberBot({
   member,
-  enabled,
+  enabled = true,
   light,
   size = 28,
+  still = false,
 }: {
   member: AgentProgress;
-  enabled: boolean;
+  enabled?: boolean;
   light: boolean;
   size?: number;
+  still?: boolean;
 }) {
   const kind =
     member.kind === "other"
       ? inferBotKind(member.memberId, { name: member.name, kind: member.kind })
       : member.kind;
   if (kind === "other") return <span>{Array.from(member.name)[0] ?? "?"}</span>;
+  const state = still
+    ? "idle"
+    : member.status === "error" || member.status === "partial"
+      ? "idle"
+      : member.status;
   return (
     <BotMark
       source={sources[kind]}
       size={size}
-      state={
-        member.status === "error" || member.status === "partial"
-          ? "idle"
-          : member.status
-      }
-      enabled={enabled}
+      state={state}
+      enabled={still ? false : enabled}
+      hovered={still ? false : undefined}
       light={light}
       staysBot
       awake

@@ -3,7 +3,8 @@ import * as React from "react";
 import { MemberBot } from "../constella/MemberBot";
 import { HandoffBubble } from "./HandoffBubble";
 import { handoffLine } from "./handoff";
-import { formatClock, formatDayLabel, highlightText, sameDay } from "./format";
+import { formatClock, formatDayLabel, highlightText } from "./format";
+import { groupRuns } from "./runs";
 import {
   inferBotKind,
   isOwnMember,
@@ -36,21 +37,6 @@ export interface MessageListProps {
   searchOpen?: boolean;
   onSearchOpenChange?: (open: boolean) => void;
   emptyLabel?: string;
-}
-
-type ClusterPosition = "single" | "start" | "middle" | "end";
-
-function isSameCluster(
-  a: Message | undefined,
-  b: Message | undefined,
-): boolean {
-  if (!a || !b) return false;
-  if (a.from !== b.from) return false;
-  if (!sameDay(a.sentAt, b.sentAt)) return false;
-  return (
-    Math.abs(new Date(b.sentAt).getTime() - new Date(a.sentAt).getTime()) <
-    5 * 60_000
-  );
 }
 
 export function MessageList({
@@ -183,6 +169,14 @@ export function MessageList({
     [compactHandoffs, sorted, members],
   );
 
+  const runs = React.useMemo(
+    () =>
+      groupRuns(sorted, {
+        isHandoff: (message) => Boolean(lines.get(message.id)),
+      }),
+    [sorted, lines],
+  );
+
   const matchCount = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return 0;
@@ -249,27 +243,9 @@ export function MessageList({
           </div>
         ) : (
           <div className="constella-chat__messages" ref={contentRef}>
-            {sorted.map((msg, index) => {
-              const prev = sorted[index - 1];
-              const next = sorted[index + 1];
-              const showDay = !prev || !sameDay(prev.sentAt, msg.sentAt);
+            {runs.map(({ message: msg, isFirstInRun, showDay, position }) => {
               const mine = isOwnMember(members, msg.from);
               const member = memberById(members, msg.from);
-              const hasPrevInCluster =
-                !showDay &&
-                !lines.get(prev?.id ?? "") &&
-                isSameCluster(prev, msg);
-              const hasNextInCluster =
-                !lines.get(next?.id ?? "") && isSameCluster(msg, next);
-              const clusterPos: ClusterPosition =
-                hasPrevInCluster && hasNextInCluster
-                  ? "middle"
-                  : hasPrevInCluster
-                    ? "end"
-                    : hasNextInCluster
-                      ? "start"
-                      : "single";
-
               const line = lines.get(msg.id);
               const day = showDay && (
                 <div className="constella-chat__day">
@@ -286,13 +262,14 @@ export function MessageList({
                       line={line}
                       searchQuery={searchQuery}
                       light={light}
+                      isFirstInRun={isFirstInRun}
                     />
                   </React.Fragment>
                 );
               }
               const body = msg.body;
               const parts = highlightText(body, searchQuery);
-              const showSender = !mine && !hasPrevInCluster;
+              const showSender = !mine && isFirstInRun;
               const senderName = memberDisplayName(members, msg.from);
               const isToAllAgents =
                 msg.to.length > 0 &&
@@ -387,13 +364,13 @@ export function MessageList({
                   <div
                     className="constella-chat__row"
                     data-mine={mine ? "true" : "false"}
-                    data-cluster={hasPrevInCluster ? "continued" : "start"}
-                    data-pos={clusterPos}
+                    data-cluster={isFirstInRun ? "start" : "continued"}
+                    data-pos={position}
                     data-message-id={msg.id}
                   >
                     {mine ? (
                       <>
-                        {targetNames && !hasPrevInCluster ? (
+                        {targetNames && isFirstInRun ? (
                           <div className="constella-chat__sender-line constella-chat__sender-line--mine">
                             <span className="constella-chat__recipient-tag">
                               {isToAllAgents
@@ -421,7 +398,7 @@ export function MessageList({
                                 kind: botKind,
                                 status: "idle",
                               }}
-                              enabled={false}
+                              still
                               light={light}
                               size={26}
                             />

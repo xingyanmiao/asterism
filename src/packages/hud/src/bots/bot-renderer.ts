@@ -1,6 +1,6 @@
 import type { BotForm } from "./bot-form";
 import type { Box } from "./bot-spec";
-import type { BotMotion } from "./bot-motion";
+import { BotMotion } from "./bot-motion";
 import type { BotSign } from "./bot-state";
 import { paintSign, signBox } from "./bot-signs";
 import { layHairline } from "./bot-hairline";
@@ -104,4 +104,17 @@ export function renderLogo(
   if (sign) paintSign(context, sign, signBox(form, side, outline), form.light);
   if (outline > 0) layHairline(context, outline, form.light);
   return canvas;
+}
+export function renderStillBot(
+  form: BotForm,
+  sign: BotSign | null,
+  side: number,
+  outline = 0,
+  into?: HTMLCanvasElement,
+) {
+  const motion = new BotMotion();
+  motion.fit(form.spec);
+  motion.morph = 1;
+  motion.sign = sign;
+  return renderBot(form, motion, side, outline, into);
 }
