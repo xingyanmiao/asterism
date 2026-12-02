@@ -5,7 +5,7 @@ import type { HUDEdge } from "@agent-hud/hud/model";
 /** What the HUD shows at rest: its strip, the cards out beside it, a bot's
  * bubble, a paper plane in flight. */
 const PARTS =
-  ".hud-resting-strip, .hud-rest-zone, .hud-expanded-surface, .hud-grab-surface, .hud-hover-floor, .hud-dock-end, .hud-envelope, .hud-guide, .hud-agent-peek-bubble, .hud-flight";
+  ".hud-resting-strip, .hud-mark-strip, .hud-rest-zone, .hud-expanded-surface, .hud-grab-surface, .hud-hover-floor, .hud-dock-end, .hud-envelope, .hud-guide, .hud-agent-peek-bubble, .hud-flight";
 /** Room beyond what is measured, for the glow, shadows and a card coming in. */
 const MARGIN = 72;
 /** A growing window rounds up to this, so a card animating in asks once or twice. */
@@ -72,7 +72,9 @@ export function useHUDDepth(
       const open =
         scene.dataset.hover !== "collapsed" ||
         scene.dataset.open === "true" ||
-        scene.dataset.pinned === "true";
+        scene.dataset.pinned === "true" ||
+        scene.dataset.layer === "hover-row" ||
+        scene.dataset.layer === "detail";
       const reach = reachFromEdge(
         edge,
         scene.getBoundingClientRect(),
@@ -113,15 +115,19 @@ export function useHUDDepth(
         attributeFilter: [
           "style",
           "class",
+          "data-layer",
+          "data-folded",
           "data-hover",
           "data-open",
           "data-pinned",
         ],
       });
+    window.addEventListener("resize", queue);
     queue();
     return () => {
       disposed = true;
       observer.disconnect();
+      window.removeEventListener("resize", queue);
       cancelAnimationFrame(frame);
       if (shrink) clearTimeout(shrink);
     };

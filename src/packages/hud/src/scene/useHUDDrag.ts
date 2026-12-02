@@ -53,6 +53,7 @@ export function useHUDDrag({
   setPinned,
   setHovered,
   suppressHover,
+  sideNotch = false,
 }: {
   snapshot: Snapshot;
   sourceConfig: HUDConfig;
@@ -70,6 +71,7 @@ export function useHUDDrag({
   setPinned: (pinned: boolean) => void;
   setHovered: (key: string | null) => void;
   suppressHover: MutableRefObject<boolean>;
+  sideNotch?: boolean;
 }) {
   const [dragOutlined, setDragOutlined] = useState(false);
   const dragCandidate = useRef<DragCandidate | null>(null);
@@ -120,6 +122,7 @@ export function useHUDDrag({
       sourceConfig,
       sourceVendors,
       snapshot.settings.quotaDisplay,
+      { sideNotch },
     );
     const sourceStrip =
       sourceConfig.mode === "notch" && notchFrame
@@ -144,11 +147,13 @@ export function useHUDDrag({
           { ...sourceConfig, mode: targetMode, edge: "top" },
           targetVendors,
           snapshot.settings.quotaDisplay,
+          { sideNotch },
         ).width,
         vertical: stripMetrics(
           { ...sourceConfig, mode: targetMode, edge: "right" },
           targetVendors,
           snapshot.settings.quotaDisplay,
+          { sideNotch },
         ).height,
       },
     };

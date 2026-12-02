@@ -32,6 +32,7 @@ const styleKeys = [
   "offset",
   "simpleSize",
   "simpleGapScale",
+  "simpleStripPad",
   "ringWidth",
   "simpleStyle",
   "showsNumbers",

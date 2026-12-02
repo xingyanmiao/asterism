@@ -7,15 +7,23 @@ import type { HUDRect, StripMetrics } from "../geometry.ts";
 import type { GlowAlert } from "../glow-alert.ts";
 import type { HUDConfig, HUDEdge, HUDVendor, RestStyle } from "../model.ts";
 import { hudGround } from "./hud-ground.ts";
+import {
+  SIDE_NOTCH_ICON_MIN,
+  SIDE_NOTCH_PAD_MIN,
+  SIDE_NOTCH_RADIUS_MAX,
+  sideNotchNarrowStripSpec,
+  type SideNotchNarrowConfig,
+} from "./side-notch-layout.ts";
+export {
+  SIDE_NOTCH_ICON_MIN,
+  SIDE_NOTCH_PAD_MIN,
+  SIDE_NOTCH_RADIUS_MAX,
+} from "./side-notch-layout.ts";
 
 /** How deep the edge stays live where the dock hides, in points. */
 export const REST_EDGE = 4;
 /** How long the dock takes to fold or unfold, in milliseconds (150–200ms target). */
 export const REST_MS = 180;
-/** Side-notch icon strip sizing: ~24px icons with ~8px side padding. */
-export const SIDE_NOTCH_ICON_MIN = 24;
-export const SIDE_NOTCH_PAD_MIN = 8;
-export const SIDE_NOTCH_RADIUS_MAX = 14;
 
 /** The ways a dock rests that fold it. */
 export type FoldStyle = Exclude<RestStyle, "dock">;
@@ -68,19 +76,39 @@ export function mayRest(gate: RestGate): boolean {
   );
 }
 
+export interface LogoStripMetrics {
+  mark: number;
+  pad: number;
+  /** Per-side cross-axis padding (falls back to `pad` when omitted). */
+  crossPad?: number;
+  gap: number;
+  radius: number;
+}
+
 /** A dock resting as its logos: each logo alone, without its ring or
- * figures, at the size it has in the dock (or ~24px with ~8px padding in
- * Constella's side-notch style), the strip drawn close round them. */
+ * figures, at the size it has in the dock (or ~24px with configurable side
+ * padding in Constella's side-notch style), the strip drawn close round them. */
 export function logoStrip(
   metrics: Pick<StripMetrics, "logo" | "gap" | "radius">,
-  options?: { sideNotch?: boolean },
-) {
+  options?: { sideNotch?: boolean; config?: SideNotchNarrowConfig },
+): LogoStripMetrics {
   if (options?.sideNotch) {
+    if (options.config) {
+      const spec = sideNotchNarrowStripSpec(options.config);
+      return {
+        mark: spec.mark,
+        pad: spec.alongPad,
+        crossPad: spec.crossPad,
+        gap: spec.gap,
+        radius: spec.radius,
+      };
+    }
     const mark = Math.max(SIDE_NOTCH_ICON_MIN, metrics.logo);
     const pad = Math.max(SIDE_NOTCH_PAD_MIN, Math.round(mark * 0.33));
     return {
       mark,
       pad,
+      crossPad: pad,
       gap: Math.max(6, Math.round(metrics.gap * 0.85)),
       radius: Math.min(SIDE_NOTCH_RADIUS_MAX, Math.round(mark / 2 + pad)),
     };
@@ -90,6 +118,7 @@ export function logoStrip(
   return {
     mark,
     pad,
+    crossPad: pad,
     gap: Math.max(3, Math.round(metrics.gap * 0.75)),
     radius: Math.min(metrics.radius, Math.round(mark / 2 + pad)),
   };
@@ -160,7 +189,8 @@ const clamp = (value: number, low: number, high: number) =>
  * the bar, or, hidden, a strip of the edge as long as the dock. */
 export function restShape(
   style: FoldStyle,
-  config: Pick<HUDConfig, "restBarLength" | "restBarThickness">,
+  config: Pick<HUDConfig, "restBarLength" | "restBarThickness"> &
+    Partial<SideNotchNarrowConfig>,
   strip: HUDRect,
   edge: HUDEdge,
   screen: { width: number; height: number },
@@ -169,8 +199,21 @@ export function restShape(
   options?: { sideNotch?: boolean },
 ): HUDRect {
   if (style === "logos") {
-    const logos = logoStrip(metrics, options);
-    const deep = logos.mark + logos.pad * 2;
+    const narrowConfig =
+      options?.sideNotch &&
+      config.simpleSize !== undefined &&
+      config.simpleGapScale !== undefined
+        ? {
+            simpleSize: config.simpleSize,
+            simpleGapScale: config.simpleGapScale,
+            simpleStripPad: config.simpleStripPad,
+          }
+        : undefined;
+    const logos = logoStrip(metrics, {
+      sideNotch: options?.sideNotch,
+      config: narrowConfig,
+    });
+    const deep = logos.mark + (logos.crossPad ?? logos.pad) * 2;
     const long =
       count > 0
         ? logos.pad * 2 + count * logos.mark + (count - 1) * logos.gap
@@ -229,10 +272,12 @@ export interface Rest {
   edge: HUDEdge;
   /** Folded now. */
   folded: boolean;
+  /** Constella side-notch mode active on this resting strip. */
+  sideNotch?: boolean;
   /** What it shows folded, and where the pointer finds it. */
   shape: HUDRect;
   zone: HUDRect;
-  logos: ReturnType<typeof logoStrip>;
+  logos: LogoStripMetrics;
   /** The bar's paint, for a dock that rests as a bar. */
   bar: ReturnType<typeof barPaint> | null;
   /** The glow round the bar; none with the glow off or hidden. */

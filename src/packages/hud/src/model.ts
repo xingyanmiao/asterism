@@ -69,6 +69,8 @@ export interface HUDConfig {
   hidesInFullScreen: boolean;
   simpleSize: number;
   simpleGapScale: number;
+  /** Per-side cross-axis padding of the folded side-notch logo strip, in points (2–8). */
+  simpleStripPad: number;
   ringWidth: number;
   /** How a Simple mark draws its usage: rings, a segmented ring, bars, or the number alone. */
   simpleStyle: UsageStyle;

@@ -9,14 +9,18 @@ export function useStripMetrics(
   config: HUDConfig,
   vendors: HUDVendor[],
   display?: QuotaDisplay,
+  sideNotch = false,
 ) {
   return useMemo(
-    () => stripMetrics(config, vendors, display),
+    () => stripMetrics(config, vendors, display, { sideNotch }),
     [
       vendors,
       display,
+      sideNotch,
       config.mode,
       config.edge,
+      config.autoHide,
+      config.restStyle,
       config.simpleSize,
       config.simpleGapScale,
       config.ringWidth,

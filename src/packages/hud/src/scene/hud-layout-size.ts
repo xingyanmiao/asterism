@@ -93,3 +93,26 @@ export function resolvePeekSize({
       scale,
   };
 }
+
+/** Detail card width clamped so it never overflows beside the expanded strip. */
+export function constellaDetailWidth(
+  screenWidth: number,
+  stripWidth: number,
+  isHorizontal: boolean,
+): number {
+  return Math.min(
+    Math.max(240, screenWidth - (isHorizontal ? 16 : stripWidth + 16)),
+    380,
+  );
+}
+
+/** Maximum detached panel height so top/bottom expanded strips never clip the panel. */
+export function maxExpandedPanelHeight(
+  screenHeight: number,
+  stripHeight: number,
+  detachedHorizontal: boolean,
+): number {
+  return detachedHorizontal
+    ? Math.max(120, screenHeight - stripHeight - 16)
+    : screenHeight - 80;
+}

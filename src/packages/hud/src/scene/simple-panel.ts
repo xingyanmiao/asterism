@@ -25,8 +25,14 @@ export function outsideSimplePanel(
   strip: HUDRect,
   edge: HUDEdge,
   radius: number,
+  flush = false,
 ): string {
-  const { x, y, width: w, height: h } = simplePanelRect(strip, edge);
+  const {
+    x,
+    y,
+    width: w,
+    height: h,
+  } = flush ? strip : simplePanelRect(strip, edge);
   const r = Math.max(0, Math.min(radius, w / 2, h / 2));
   const arc = (toX: number, toY: number) => `A${r} ${r} 0 0 1 ${toX} ${toY}`;
   const panel =

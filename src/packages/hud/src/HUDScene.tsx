@@ -254,6 +254,7 @@ export function HUDScene({
     setPinned,
     setHovered,
     suppressHover,
+    sideNotch: constella.enabled,
   });
 
   useEffect(() => {
@@ -270,6 +271,7 @@ export function HUDScene({
     config,
     vendors,
     snapshot.settings.quotaDisplay,
+    constella.enabled,
   );
   const alerts = useSceneAlerts({
     snapshot,
@@ -522,6 +524,7 @@ export function HUDScene({
             dragging={dragging}
             frame={frame}
             strip={strip}
+            flush={metrics.sideNotch}
             flared={layout.flared}
             surfaceFlare={layout.surfaceFlare}
             metricsRadius={metrics.radius}

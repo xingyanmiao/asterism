@@ -56,6 +56,7 @@ const PRESENCE: &[&str] = &[
     "restBarLength",
     "restBarThickness",
     "restBarColor",
+    "simpleStripPad",
 ];
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]

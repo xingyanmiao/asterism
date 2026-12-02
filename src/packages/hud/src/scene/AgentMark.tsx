@@ -76,10 +76,13 @@ export function AgentMark({
   const { quotaDisplay } = format;
   // A ring's figure is text: on a see-through ground, its level's see-through shade.
   const figureColor = useMarkLevelText(light);
+  const stacked = Boolean(metrics.sideNotch && horizontal(edge));
   const parts =
     compact === undefined
       ? null
-      : compactMark(compact, metrics, reduceMotion, compactLogoSize);
+      : compactMark(compact, metrics, reduceMotion, compactLogoSize, {
+          stacked,
+        });
   const renderLogoSize =
     compact === undefined
       ? metrics.logo
@@ -87,9 +90,9 @@ export function AgentMark({
   const bars = config.mode === "simple" && metrics.bar > 0 && (
     <MarkBars
       items={markItems(vendor, quotaDisplay, config.panelLayout)}
-      length={metrics.bar}
-      height={metrics.mark}
-      size={clampedSize(config.simpleSize)}
+      length={stacked ? Math.min(metrics.bar, 36) : metrics.bar}
+      height={stacked ? 12 : metrics.mark}
+      size={metrics.sideNotch ? metrics.mark : clampedSize(config.simpleSize)}
       ringWidth={config.ringWidth}
       light={light}
       reduceMotion={reduceMotion}
@@ -101,10 +104,11 @@ export function AgentMark({
         style={{
           color: simpleNumberColor(config, light, figureColor(vendor.level)),
           fontSize: metrics.font,
-          fontWeight: 400,
+          fontWeight: metrics.sideNotch ? 500 : 400,
+          lineHeight: stacked ? 1.25 : undefined,
           fontVariantNumeric: "tabular-nums",
           whiteSpace: "nowrap",
-          textAlign: "right",
+          textAlign: stacked ? "center" : "right",
           minWidth: horizontal(edge) ? undefined : metrics.label,
         }}
       >
@@ -134,7 +138,9 @@ export function AgentMark({
         color: "inherit",
         background: "transparent",
         display: "flex",
+        flexDirection: stacked ? "column" : "row",
         alignItems: "center",
+        justifyContent: stacked ? "center" : undefined,
         gap: metrics.labelGap,
         flexShrink: 0,
         cursor: dragVisual

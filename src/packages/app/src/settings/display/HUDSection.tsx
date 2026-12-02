@@ -2,7 +2,13 @@
  * own rows, then its look. */
 import { modePatch } from "../../lib/mode-patch";
 import type { Snapshot } from "@agent-hud/protocol";
+import {
+  SIDE_NOTCH_STRIP_PAD_MAX,
+  SIDE_NOTCH_STRIP_PAD_MIN,
+  sideNotchIconSize,
+} from "@agent-hud/hud/geometry";
 import type { HUDConfig } from "@agent-hud/hud/model";
+import { useFormat } from "@agent-hud/ui/format-context";
 import { Row, Section } from "../SettingsPrimitives";
 import { Segments } from "../SettingsControls";
 import { SmallHUDPreview } from "../SmallHUDPreview";
@@ -33,6 +39,8 @@ export function HUDSection({
   update,
   t,
 }: DisplayProps & { snapshot: Snapshot; active: boolean }) {
+  const { language } = useFormat();
+  const zh = language.startsWith("zh");
   const { slider, toggle, pt, percent } = displayControls({
     config,
     update,
@@ -79,6 +87,14 @@ export function HUDSection({
             0.6,
             0.05,
             (value) => pt(value * config.simpleSize),
+          )}
+          {slider(
+            "simpleStripPad",
+            zh ? "窄条宽度" : "Strip width",
+            SIDE_NOTCH_STRIP_PAD_MIN,
+            SIDE_NOTCH_STRIP_PAD_MAX,
+            1,
+            (value) => pt(sideNotchIconSize(config.simpleSize) + value * 2),
           )}
           <Row
             title={t("Usage style")}

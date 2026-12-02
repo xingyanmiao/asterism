@@ -11,11 +11,14 @@ import {
   type HUDVendor,
 } from "../model";
 import {
+  constellaDetailWidth,
+  maxExpandedPanelHeight,
   resolveFocusedVendor,
   resolvePeekSize,
   type ConstellaLayoutInput,
 } from "./hud-layout-size";
 import { SIMPLE_EDGE_MARGIN, surfaceBorder } from "./simple-panel";
+import { SIDE_NOTCH_PEEK_SCALE } from "./side-notch-layout";
 import { useNotchGeometry } from "./NotchSurface";
 import { useRequestDelivery } from "./request-delivery";
 import { snapshotLanguage } from "@agent-hud/ui/format";
@@ -111,10 +114,9 @@ export function useHUDLayout({
     !envelopeOpen &&
     focusedVendor,
   );
-  const scale = Math.max(
-    1,
-    (config.mode === "simple" ? config.simpleSize : 26) / 26,
-  );
+  const scale = metrics.sideNotch
+    ? SIDE_NOTCH_PEEK_SCALE
+    : Math.max(1, (config.mode === "simple" ? config.simpleSize : 26) / 26);
   const simplePeek = Boolean(peek && config.mode === "simple");
   const surfaceFlare = open
     ? HUD_METRICS.expandedFlare
@@ -130,7 +132,7 @@ export function useHUDLayout({
     : standaloneAlert
       ? 470
       : focusedVendor && constellaOn && !envelopeOpen
-        ? Math.min(screen.width - 16, 380)
+        ? constellaDetailWidth(screen.width, strip.width, horizontal(edge))
         : focusedVendor
           ? Math.max(440, config.panelWidth - 100)
           : !horizontal(edge) && !detached
@@ -208,7 +210,14 @@ export function useHUDLayout({
             width: fullWidth,
             height: Math.max(
               80,
-              Math.min(panelHeight + 2 * border, screen.height - 80),
+              Math.min(
+                panelHeight + 2 * border,
+                maxExpandedPanelHeight(
+                  screen.height,
+                  strip.height,
+                  detached && horizontal(edge),
+                ),
+              ),
             ),
           };
 

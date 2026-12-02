@@ -80,6 +80,10 @@ export function restingDockStyle(
     const drop = light
       ? `0 4px 16px rgba(0,0,0,${(0.14 * alpha).toFixed(3)})`
       : `0 4px 18px rgba(0,0,0,${(0.32 * alpha).toFixed(3)})`;
+    const crossPad = logos.crossPad ?? logos.pad;
+    const isHorizontal = edge === "top" || edge === "bottom";
+    const padY = isHorizontal ? crossPad : logos.pad;
+    const padX = isHorizontal ? logos.pad : crossPad;
     return {
       width: shape.width,
       height: shape.height,
@@ -89,10 +93,10 @@ export function restingDockStyle(
       marginRight: 0,
       marginBottom: 0,
       marginLeft: 0,
-      paddingTop: logos.pad,
-      paddingRight: logos.pad,
-      paddingBottom: logos.pad,
-      paddingLeft: logos.pad,
+      paddingTop: padY,
+      paddingRight: padX,
+      paddingBottom: padY,
+      paddingLeft: padX,
       gap: logos.gap,
       borderRadius: innerCorners(edge, logos.radius),
       ...(options ? { boxShadow: `inset 0 0 0 1px ${outline}, ${drop}` } : {}),
@@ -135,10 +139,11 @@ export function compactMark(
   compact: boolean,
   metrics: Pick<
     StripMetrics,
-    "mark" | "logo" | "labelGap" | "bar" | "label" | "font"
+    "mark" | "logo" | "labelGap" | "bar" | "label" | "font" | "cellWidth"
   >,
   reduceMotion: boolean,
   compactSize?: number,
+  options?: { stacked?: boolean },
 ): Record<"button" | "mark" | "logo" | "ring" | "figures", CSSProperties> {
   const motion = (properties: string[]) =>
     restTransition(properties, reduceMotion);
@@ -147,11 +152,20 @@ export function compactMark(
   const renderLogo = Math.max(metrics.logo, foldedSide);
   const logoScale =
     renderLogo > 0 ? (compact ? foldedSide : metrics.logo) / renderLogo : 1;
+  const stacked = Boolean(options?.stacked);
   return {
-    button: {
-      gap: compact ? 0 : metrics.labelGap,
-      transition: motion(["gap"]),
-    },
+    button: stacked
+      ? {
+          flexDirection: "column",
+          justifyContent: "center",
+          width: compact ? foldedSide : (metrics.cellWidth ?? metrics.mark),
+          gap: compact ? 0 : metrics.labelGap,
+          transition: motion(["width", "gap"]),
+        }
+      : {
+          gap: compact ? 0 : metrics.labelGap,
+          transition: motion(["gap"]),
+        },
     mark: {
       width: side,
       height: side,
@@ -173,17 +187,33 @@ export function compactMark(
       transform: `translate(-50%, -50%) scale(${compact ? 0.5 : 1})`,
       transition: motion(["opacity", "transform"]),
     },
-    figures: {
-      display: "inline-flex",
-      alignItems: "center",
-      gap: metrics.labelGap,
-      flexShrink: 0,
-      overflow: "hidden",
-      maxWidth: compact
-        ? 0
-        : metrics.bar + metrics.labelGap + metrics.label + metrics.font,
-      opacity: compact ? 0 : 1,
-      transition: motion(["max-width", "opacity"]),
-    },
+    figures: stacked
+      ? {
+          display: "inline-flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 3,
+          flexShrink: 0,
+          overflow: "hidden",
+          maxWidth: compact ? 0 : (metrics.cellWidth ?? 56) + 8,
+          maxHeight: compact
+            ? 0
+            : Math.ceil(metrics.font * 1.4) + (metrics.bar ? 16 : 0) + 4,
+          opacity: compact ? 0 : 1,
+          transition: motion(["max-width", "max-height", "opacity"]),
+        }
+      : {
+          display: "inline-flex",
+          alignItems: "center",
+          gap: metrics.labelGap,
+          flexShrink: 0,
+          overflow: "hidden",
+          maxWidth: compact
+            ? 0
+            : metrics.bar + metrics.labelGap + metrics.label + metrics.font,
+          opacity: compact ? 0 : 1,
+          transition: motion(["max-width", "opacity"]),
+        },
   };
 }

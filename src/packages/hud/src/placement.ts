@@ -105,12 +105,32 @@ export function cardRect(
   const y = clamp(Math.round(center - height / 2), 0, screen.height - height);
   if (detached)
     return edge === "top"
-      ? { x, y: strip.y + strip.height + gap, width, height }
+      ? {
+          x,
+          y: clamp(strip.y + strip.height + gap, 0, screen.height - height),
+          width,
+          height,
+        }
       : edge === "bottom"
-        ? { x, y: strip.y - gap - height, width, height }
+        ? {
+            x,
+            y: clamp(strip.y - gap - height, 0, screen.height - height),
+            width,
+            height,
+          }
         : edge === "left"
-          ? { x: strip.x + strip.width + gap, y, width, height }
-          : { x: strip.x - gap - width, y, width, height };
+          ? {
+              x: clamp(strip.x + strip.width + gap, 0, screen.width - width),
+              y,
+              width,
+              height,
+            }
+          : {
+              x: clamp(strip.x - gap - width, 0, screen.width - width),
+              y,
+              width,
+              height,
+            };
   return edge === "top"
     ? {
         x: clamp(

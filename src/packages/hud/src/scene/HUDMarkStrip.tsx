@@ -4,7 +4,7 @@ import { horizontal, type HUDRect, type stripMetrics } from "../geometry";
 import type { HUDConfig, HUDEdge, HUDVendor } from "../model";
 import { Silhouette } from "./NotchSurface";
 import type { Rest } from "./rest";
-import { restingDockStyle } from "./rest-style";
+import { innerCorners, restingDockStyle } from "./rest-style";
 import type { HUDNativePointer } from "./useHUDInteraction";
 import { useT } from "@agent-hud/ui/format-context";
 import { AgentMark } from "./AgentMark";
@@ -104,21 +104,34 @@ export function HUDMarkStrip({
           className="hud-mark-strip"
           style={{
             position: "relative",
+            boxSizing: "border-box",
             display: "flex",
             flexDirection: horizontal(edge) ? "row" : "column",
             alignItems: horizontal(edge) ? "center" : "flex-start",
-            justifyContent: "flex-start",
+            justifyContent: metrics.sideNotch ? "center" : "flex-start",
             gap: metrics.gap,
             ...(config.mode === "simple"
               ? {
-                  ...marginStyle,
-                  width: metrics.width - (horizontal(edge) ? 0 : 3),
-                  height: metrics.height - (horizontal(edge) ? 3 : 0),
+                  ...(metrics.sideNotch
+                    ? {
+                        marginTop: 0,
+                        marginRight: 0,
+                        marginBottom: 0,
+                        marginLeft: 0,
+                        width: metrics.width,
+                        height: metrics.height,
+                        borderRadius: innerCorners(edge, metrics.radius),
+                      }
+                    : {
+                        ...marginStyle,
+                        width: metrics.width - (horizontal(edge) ? 0 : 3),
+                        height: metrics.height - (horizontal(edge) ? 3 : 0),
+                        borderRadius: metrics.radius,
+                      }),
                   paddingTop: metrics.padding.top,
                   paddingRight: metrics.padding.right,
                   paddingBottom: metrics.padding.bottom,
                   paddingLeft: metrics.padding.left,
-                  borderRadius: metrics.radius,
                   // The dock keeps its own ground while a panel or card is
                   // open; what opens is cut where the dock is.
                   background: fill,

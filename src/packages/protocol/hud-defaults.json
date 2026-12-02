@@ -25,6 +25,7 @@
   "glowGridDensity": 1,
   "simpleSize": 22,
   "simpleGapScale": 0.45,
+  "simpleStripPad": 4,
   "ringWidth": 1.5,
   "simpleStyle": "segments",
   "showsNumbers": true,

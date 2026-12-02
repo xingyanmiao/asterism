@@ -19,6 +19,7 @@ export function HUDExpandedSurface({
   dragging,
   frame,
   strip,
+  flush = false,
   flared,
   surfaceFlare,
   metricsRadius,
@@ -38,6 +39,7 @@ export function HUDExpandedSurface({
   simplePeek: boolean;
   dragging: boolean;
   strip: HUDRect;
+  flush?: boolean;
   flared: boolean;
   metricsRadius: number;
   targetSize: { width: number; height: number };
@@ -95,7 +97,7 @@ export function HUDExpandedSurface({
   // IslandRootView.outsidePanel). The usage panel too: it can be shorter than the dock, which then reaches past it.
   const cut =
     config.mode === "simple"
-      ? outsideSimplePanel(strip, edge, metricsRadius)
+      ? outsideSimplePanel(strip, edge, metricsRadius, flush)
       : undefined;
 
   return (

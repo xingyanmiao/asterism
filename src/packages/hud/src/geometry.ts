@@ -14,6 +14,16 @@ import {
   usageArcs,
 } from "./usage-meter/arcs";
 import { markWindows } from "./usage-meter/mark-windows";
+import { sideNotchExpandedMetrics } from "./scene/side-notch-layout";
+export {
+  SIDE_NOTCH_STRIP_PAD_DEFAULT,
+  SIDE_NOTCH_STRIP_PAD_MAX,
+  SIDE_NOTCH_STRIP_PAD_MIN,
+  sideNotchExpandedSize,
+  sideNotchIconSize,
+  sideNotchMaxStripLength,
+  sideNotchNarrowStripSize,
+} from "./scene/side-notch-layout";
 
 /** Whether a HUD on `edge` runs across the screen. */
 export const horizontal = (edge: HUDEdge) =>
@@ -48,6 +58,10 @@ export interface StripMetrics {
   padding: { top: number; right: number; bottom: number; left: number };
   radius: number;
   centers: number[];
+  /** Fixed-size side-notch expanded panel (flush against screen edge). */
+  sideNotch?: boolean;
+  /** Fixed column width per item when `sideNotch` runs horizontally. */
+  cellWidth?: number;
 }
 export const clamp = (n: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, n));
@@ -72,7 +86,16 @@ export function stripMetrics(
   config: HUDConfig,
   vendors: HUDVendor[],
   display?: QuotaDisplay,
+  options?: { sideNotch?: boolean },
 ): StripMetrics {
+  if (
+    options?.sideNotch &&
+    config.mode === "simple" &&
+    config.autoHide &&
+    config.restStyle === "logos"
+  ) {
+    return sideNotchExpandedMetrics(config, vendors, display, labelWidth);
+  }
   const horizontal = config.edge === "top" || config.edge === "bottom";
   const n = vendors.length;
   if (config.mode === "notch")
