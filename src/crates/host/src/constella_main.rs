@@ -85,6 +85,27 @@ pub(crate) fn show(app: &AppHandle, page: Page) {
     });
 }
 
+/// Bring the window back as it was left: closing only hides it, so the page
+/// the person was on stays until the app quits. A first open shows the chat.
+pub(crate) fn reopen(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let result = match app.get_webview_window(LABEL) {
+            Some(window) => (|| {
+                shell::window_opened(&window);
+                window.unminimize().map_err(|e| e.to_string())?;
+                window.show().map_err(|e| e.to_string())?;
+                crate::activity::notify(&app, LABEL);
+                window.set_focus().map_err(|e| e.to_string())
+            })(),
+            None => open(&app, Page::Chat),
+        };
+        if let Err(error) = result {
+            eprintln!("星汇主窗口: {error}");
+        }
+    });
+}
+
 pub(crate) fn open(app: &AppHandle, page: Page) -> Result<(), String> {
     let state = app.state::<MainWindow>();
     let _guard = state.open.lock().unwrap_or_else(PoisonError::into_inner);

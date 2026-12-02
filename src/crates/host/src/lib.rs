@@ -288,7 +288,7 @@ pub fn run_with_options(
 
 fn show_primary(app: &tauri::AppHandle) {
     if app.state::<AppState>().constella {
-        constella_main::show(app, constella_main::Page::Chat);
+        constella_main::reopen(app);
     } else {
         auxiliary::show(app);
     }
