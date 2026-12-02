@@ -24,6 +24,8 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
         constella_agents::constella_agent_models,
         constella_main::constella_page,
         constella_settings::constella_agent_settings,
+        constella_settings::account_readers::constella_account_readers,
+        constella_hud::constella_hud_data,
         constella_profile::constella_profile_get,
         constella_profile::constella_profile_save,
         constella_profile::constella_profile_set_avatar,
@@ -80,6 +82,8 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
                     | "constella_agent_models"
                     | "constella_page"
                     | "constella_agent_settings"
+                    | "constella_account_readers"
+                    | "constella_hud_data"
                     | "constella_profile_get"
                     | "constella_profile_save"
                     | "constella_profile_set_avatar"

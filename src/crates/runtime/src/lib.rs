@@ -26,7 +26,6 @@ pub use agent_hud_core::replies;
 pub use agent_hud_core::requests::Requests;
 pub use agent_hud_platform::app_ancestors;
 pub use agent_hud_platform::claude_plugin;
-pub use agent_hud_platform::{client_executable, constella_client_executable};
 pub use agent_hud_platform::deepseek_plugin;
 pub use agent_hud_platform::delivery;
 pub use agent_hud_platform::hooks;
@@ -40,6 +39,10 @@ pub use agent_hud_platform::registered_applications;
 #[cfg(target_os = "windows")]
 pub use agent_hud_platform::windows_session;
 pub use agent_hud_platform::CollectionGate;
+pub use agent_hud_platform::{
+    client_executable, constella_accounts, constella_client_executable, constella_installed,
+    CONSTELLA_HUD_SOURCES,
+};
 pub use open::{open_cached_session, CachedOpen};
 pub use startup::{
     claim_collector, home_directory, legacy_preferences, local_tools_directory, move_data,
@@ -135,18 +138,12 @@ impl Runtime {
     /// The desktop edition collects read-only CLI transcripts and local usage.
     pub fn constella(data_dir: PathBuf) -> Result<Self, String> {
         let platform = NativePlatform::new()?;
-        let home = platform.home_dir();
-        let roots = [
-            ("claude", ".claude/projects"),
-            ("codex", ".codex/sessions"),
-            ("codex", ".codex/archived_sessions"),
-        ]
-        .into_iter()
-        .map(|(provider, path)| SourceRoot {
-            provider,
-            path: home.join(path),
-        })
-        .collect();
+        let mut roots = platform.constella_source_roots();
+        // Cursor's turn logs belong to this edition's own data directory.
+        roots.push(SourceRoot {
+            provider: "cursor",
+            path: data_dir.join("clients/cursor"),
+        });
         Self::with_sources(roots, data_dir)
     }
 

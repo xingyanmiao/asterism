@@ -2,7 +2,7 @@
 // 界面组件只通过 props 读取数据、通过回调发出动作；
 // 配置文件读写、本机 CLI 探测与 macOS 钥匙串存取全部由宿主（Codex 后端）负责。
 
-/** 本机自动发现的官方 CLI 工具标识（合规红线：只调原版 CLI，绝不读取订阅令牌） */
+/** 本机自动发现的官方 CLI 工具标识（合规红线：只调原版 CLI；登录凭证仅在用户按厂商开启额度读取后于本机查询额度） */
 export type LocalToolKind =
   "claude-code" | "codex" | "cursor" | "antigravity" | "opencode";
 

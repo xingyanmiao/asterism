@@ -1,6 +1,7 @@
 use std::sync::Mutex;
 use tauri::{Manager, WebviewWindow};
 
+pub(crate) mod account_readers;
 mod store;
 use store::{read, write, AgentSettings, VERSION};
 

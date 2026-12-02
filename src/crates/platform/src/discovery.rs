@@ -397,3 +397,30 @@ mod tests {
         );
     }
 }
+
+/// Constella's HUD needs installation evidence only. Keep configuration and
+/// credential readers out of discovery.
+pub fn constella_installed(home: &Path, id: &str) -> bool {
+    let Some(agent) = agent_hud_agents::by_id(id) else {
+        return false;
+    };
+    let discovery = agent.discovery;
+    let env = ["APPDATA", "LOCALAPPDATA", "PATH"]
+        .into_iter()
+        .filter_map(|name| Some((name.into(), std::env::var(name).ok()?)))
+        .collect();
+    (id == "antigravity" && crate::os::application_installed(home, &env, "Gemini"))
+        || discovery
+            .commands
+            .iter()
+            .any(|name| crate::os::find_engine(home, &env, name).is_some())
+        || discovery
+            .apps
+            .iter()
+            .filter(|name| **name != "ChatGPT")
+            .any(|name| crate::os::application_installed(home, &env, name))
+        || discovery
+            .bundles
+            .iter()
+            .any(|id| crate::os::registered_bundle(id))
+}

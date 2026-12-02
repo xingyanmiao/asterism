@@ -134,7 +134,7 @@ pub(super) fn read(path: &Path) -> io::Result<AgentSettings> {
     }
 }
 
-pub(super) fn write(path: &Path, settings: &AgentSettings) -> io::Result<()> {
+pub(super) fn write(path: &Path, settings: &impl Serialize) -> io::Result<()> {
     let bytes = serde_json::to_vec_pretty(settings)?;
     let parent = path.parent().expect("settings file has a data directory");
     fs::create_dir_all(parent)?;

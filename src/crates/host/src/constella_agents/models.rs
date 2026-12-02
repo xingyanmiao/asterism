@@ -156,13 +156,13 @@ fn query(agent: &str) -> Result<Vec<Model>, String> {
     }
 
     let command = crate::constella_chat::dispatch::model_command(agent, &home)?;
-    let output = run(command)?;
+    let output = run_cli(command)?;
     let output = std::str::from_utf8(&output).map_err(|_| "模型列表不是有效的 UTF-8。")?;
     Ok(parse_cli(agent, output))
 }
 
 #[cfg(target_os = "macos")]
-fn run(mut command: std::process::Command) -> Result<Vec<u8>, String> {
+pub(crate) fn run_cli(mut command: std::process::Command) -> Result<Vec<u8>, String> {
     use std::{
         io::{ErrorKind, Read},
         os::{fd::AsRawFd, unix::process::CommandExt},

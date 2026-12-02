@@ -48,7 +48,13 @@ fn bsd_info(pid: i32) -> Option<(i32, u64)> {
     let mut info = std::mem::MaybeUninit::<libc::proc_bsdinfo>::zeroed();
     let size = std::mem::size_of::<libc::proc_bsdinfo>() as i32;
     let read = unsafe {
-        libc::proc_pidinfo(pid, libc::PROC_PIDTBSDINFO, 0, info.as_mut_ptr().cast(), size)
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            info.as_mut_ptr().cast(),
+            size,
+        )
     };
     if read != size {
         return None;
@@ -231,7 +237,9 @@ pub(super) fn wait(
             };
             if let Some(outcome) = status {
                 // Catch children started since the last scan, then end them all.
-                worker.tree.extend(descendants(child.id(), &process_table()));
+                worker
+                    .tree
+                    .extend(descendants(child.id(), &process_table()));
                 kill_group(child.id());
                 kill_tree(&worker.tree);
                 worker.pid = None;

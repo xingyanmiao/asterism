@@ -14,6 +14,7 @@ mod cli;
 mod client_cli;
 mod constella_agents;
 mod constella_chat;
+mod constella_hud;
 mod constella_main;
 mod constella_profile;
 mod constella_settings;

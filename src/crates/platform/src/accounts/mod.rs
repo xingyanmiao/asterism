@@ -23,6 +23,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+pub mod constella;
 mod credentials;
 mod engine;
 mod homes;
@@ -43,6 +44,7 @@ use worker::run;
 
 #[derive(Clone)]
 pub(super) struct AccountContext {
+    pub constella_reader: Option<&'static str>,
     pub home: PathBuf,
     pub data_dir: PathBuf,
     pub env: HashMap<String, String>,
@@ -177,6 +179,7 @@ impl AccountService {
             })
             .collect();
         let context = AccountContext {
+            constella_reader: None,
             home,
             data_dir,
             env: std::env::vars().collect(),

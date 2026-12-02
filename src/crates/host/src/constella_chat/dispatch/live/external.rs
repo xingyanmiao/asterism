@@ -11,7 +11,11 @@ const AGY: &str = "/Applications/Gemini.app/Contents/Helpers/agy";
 const CURSOR_VERSIONS: &str = ".local/share/cursor-agent/versions";
 const OPENCODE: &str = ".opencode/bin/opencode";
 
-const AGY_WRITES: &[&str] = &[".gemini/antigravity-cli", ".gemini/sandbox", ".gemini/config"];
+const AGY_WRITES: &[&str] = &[
+    ".gemini/antigravity-cli",
+    ".gemini/sandbox",
+    ".gemini/config",
+];
 const CURSOR_WRITES: &[&str] = &[".cursor"];
 const OPENCODE_WRITES: &[&str] = &[
     ".config/opencode",
@@ -292,7 +296,10 @@ pub(crate) fn model_command(agent: &str, home: &Path) -> Result<Command, String>
             let _access = super::super::ACCESS
                 .lock()
                 .map_err(|_| "无法读取星汇刹车设置。")?;
-            super::super::config::read(&path)?.settings.antigravity.proxy
+            super::super::config::read(&path)?
+                .settings
+                .antigravity
+                .proxy
         };
         configure_proxy(&mut command, &proxy)?;
     }
@@ -353,11 +360,21 @@ mod tests {
     #[test]
     fn follows_the_system_https_proxy_then_http() {
         let both = "<dictionary> {\n  HTTPEnable : 1\n  HTTPPort : 8080\n  HTTPProxy : 10.0.0.2\n  HTTPSEnable : 1\n  HTTPSPort : 7897\n  HTTPSProxy : 127.0.0.1\n}";
-        assert_eq!(super::parse_system_proxy(both).as_deref(), Some("http://127.0.0.1:7897"));
-        let http = "  HTTPEnable : 1\n  HTTPPort : 8080\n  HTTPProxy : proxy.lan\n  HTTPSEnable : 0";
-        assert_eq!(super::parse_system_proxy(http).as_deref(), Some("http://proxy.lan:8080"));
+        assert_eq!(
+            super::parse_system_proxy(both).as_deref(),
+            Some("http://127.0.0.1:7897")
+        );
+        let http =
+            "  HTTPEnable : 1\n  HTTPPort : 8080\n  HTTPProxy : proxy.lan\n  HTTPSEnable : 0";
+        assert_eq!(
+            super::parse_system_proxy(http).as_deref(),
+            Some("http://proxy.lan:8080")
+        );
         assert_eq!(super::parse_system_proxy("  HTTPSEnable : 0\n"), None);
-        assert_eq!(super::parse_system_proxy("  HTTPSEnable : 1\n  HTTPSPort : 1\n  HTTPSProxy : a;rm\n"), None);
+        assert_eq!(
+            super::parse_system_proxy("  HTTPSEnable : 1\n  HTTPSPort : 1\n  HTTPSProxy : a;rm\n"),
+            None
+        );
     }
 
     use super::*;
@@ -484,4 +501,43 @@ mod tests {
         assert!(parse("opencode", br#"{"type":"error"}"#, true).is_err());
         assert!(parse("antigravity", b"{bad json}", true).is_err());
     }
+}
+
+/// A home-scoped CLI query with the same binary validation as live dispatch.
+pub(crate) fn hud_usage_command(agent: &str, home: &Path) -> Result<Command, String> {
+    let mut command = if agent == "opencode" {
+        let mut command = Command::new("/usr/bin/sandbox-exec");
+        let binary = official_binary(agent, home)
+            .ok()
+            .or_else(|| agent_hud_runtime::constella_client_executable("opencode"))
+            .ok_or("未找到 OpenCode CLI。")?;
+        // Standalone starts its own local server.
+        command
+            .args([
+                "-p",
+                r#"(version 1)
+            (allow default)
+            (deny network*)
+            (allow network-bind)
+            (allow network-inbound (remote ip "localhost:*"))
+            (allow network-outbound (remote ip "localhost:*"))"#,
+            ])
+            .arg(binary);
+        command
+    } else {
+        Command::new(official_binary(agent, home)?)
+    };
+    minimal_environment(&mut command, home);
+    command.current_dir(home);
+    match agent {
+        "antigravity" => {
+            configure_proxy(&mut command, "")?;
+            command.arg("usage");
+        }
+        "opencode" => {
+            command.args(["stats", "--standalone"]);
+        }
+        _ => return Err("未知的用量查询。".into()),
+    }
+    Ok(command)
 }

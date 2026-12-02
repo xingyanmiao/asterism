@@ -8,7 +8,7 @@ mod codex;
 #[cfg(target_os = "macos")]
 mod external;
 #[cfg(target_os = "macos")]
-pub(crate) use external::model_command;
+pub(crate) use external::{hud_usage_command, model_command};
 #[cfg(target_os = "macos")]
 mod handoff;
 #[cfg(target_os = "macos")]

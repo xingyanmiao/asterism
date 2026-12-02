@@ -103,6 +103,11 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     Ok(reading)
 }
 
+/// Read Harness’s own balance without inspecting other clients’ settings.
+pub fn read_harness(host: &dyn Host) -> Result<Reading, Unread> {
+    read_text(host, &mut Vec::new())
+}
+
 /// The clients' names, as they call themselves.
 fn client_names(clients: &[&str]) -> String {
     clients

@@ -30,6 +30,19 @@ pub mod repo;
 #[cfg(target_os = "windows")]
 #[path = "windows/session.rs"]
 pub mod windows_session;
+pub use accounts::constella as constella_accounts;
+pub use discovery::constella_installed;
+pub const CONSTELLA_HUD_SOURCES: &[&str] = &[
+    "claude",
+    "codex",
+    "antigravity",
+    "cursor",
+    "grok-bot",
+    "grok-cli",
+    "deepseek",
+    "opencode",
+];
+
 pub use accounts::{AccountService, CollectionGate, WebSignInDesk};
 pub use navigation::session_url;
 #[cfg(target_os = "macos")]
@@ -144,6 +157,47 @@ impl NativePlatform {
     pub fn capabilities(&self) -> serde_json::Value {
         os::capabilities()
     }
+    /// Collect the supported local transcripts using only path variables.
+    pub fn constella_source_roots(&self) -> Vec<SourceRoot> {
+        let sources: Vec<_> = agent_hud_agents::ALL
+            .iter()
+            .flat_map(|agent| {
+                agent
+                    .sources
+                    .on(os::OS)
+                    .value()
+                    .copied()
+                    .unwrap_or_default()
+            })
+            .filter(|source| {
+                CONSTELLA_HUD_SOURCES.contains(&source.reads_as)
+                    && !matches!(source.reads_as, "grok-bot" | "cursor")
+            })
+            .collect();
+        let env = sources
+            .iter()
+            .flat_map(|source| source.location.env.iter().copied())
+            .chain([
+                "APPDATA",
+                "LOCALAPPDATA",
+                "XDG_CONFIG_HOME",
+                "XDG_DATA_HOME",
+            ])
+            .filter_map(|name| Some((name.to_owned(), std::env::var(name).ok()?)))
+            .collect();
+        sources
+            .into_iter()
+            .flat_map(|source| {
+                os::resolve(&self.home, &env, &source.location)
+                    .into_iter()
+                    .map(move |path| SourceRoot {
+                        provider: source.reads_as,
+                        path,
+                    })
+            })
+            .collect()
+    }
+
     pub fn source_roots(&self) -> Vec<SourceRoot> {
         os::source_roots(&self.home)
     }

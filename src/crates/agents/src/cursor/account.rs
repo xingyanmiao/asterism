@@ -75,7 +75,11 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     };
     // Grok Bot signed in to this account too: xAI merged it into SuperGrok,
     // and one account serves both.
-    let readers = if crate::grok::account::bot_signed_in_to(host, &signed) {
+    let readers = if host
+        .quota_reading("grok-bot")
+        .allows(crate::account::QuotaReading::Full)
+        && crate::grok::account::bot_signed_in_to(host, &signed)
+    {
         json!(["cursor", "grok-bot"])
     } else {
         json!(["cursor"])

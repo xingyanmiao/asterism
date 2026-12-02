@@ -93,6 +93,15 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     }
 }
 
+/// Read the plan windows recorded by Codex's own sessions.
+pub fn read_local_usage(host: &dyn Host) -> Reading {
+    let mut reading = Reading::empty("codex");
+    for recorded in super::session_limits::readings(host, &default_home(host)) {
+        merge(&mut reading, recorded);
+    }
+    reading
+}
+
 /// `CODEX_HOME`, else `~/.codex`.
 fn default_home(host: &dyn Host) -> std::path::PathBuf {
     variable(host, "CODEX_HOME").unwrap_or_else(|| host.home().join(".codex"))

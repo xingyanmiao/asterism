@@ -129,6 +129,9 @@ impl Host for AccountContext {
         crate::os::app_secret(service, account)
     }
     fn saved_credential(&self, agent: &str) -> Result<Option<Value>, String> {
+        if self.constella_reader.is_some() {
+            return Ok(None);
+        }
         if agent == agent_hud_agents::relays::MANUAL {
             return credentials::relay_sources(self).map(Some);
         }
@@ -167,6 +170,11 @@ impl Host for AccountContext {
             .unwrap_or(agent_hud_agents::account::QuotaReading::Full)
     }
     fn http_json(&self, request: &HttpRequest) -> Result<Value, HttpFailure> {
+        if let Some(reader) = self.constella_reader {
+            if !super::constella::official_url(reader, request.url) {
+                return Err(HttpFailure::Unreachable);
+            }
+        }
         let mut builder = match request.body {
             Some(body) => self.http.post(request.url).json(body),
             None => self.http.get(request.url),

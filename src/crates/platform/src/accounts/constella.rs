@@ -1,0 +1,139 @@
+//! Opt-in readers called by Constella. Only presentation facts leave this scope.
+use super::*;
+use agents::account::{QuotaReading, Unread};
+
+pub(super) fn official_url(reader: &str, url: &str) -> bool {
+    let dashboard = url.starts_with("https://api2.cursor.sh/aiserver.v1.DashboardService/");
+    match reader {
+        "cursor" => dashboard || url == "https://cursor.com/api/usage-summary",
+        "grok-bot" => dashboard,
+        "deepseek" => matches!(
+            url,
+            "https://api.deepseek.com/user/balance"
+                | "https://platform.deepseek.com/api/v0/users/get_user_summary"
+        ),
+        _ => false,
+    }
+}
+
+pub fn read(home: PathBuf, reader: &'static str, cursor_consent: bool) -> Value {
+    let result = query(home, reader, cursor_consent);
+    match result {
+        Err(Unread::SignedOut(_)) => json!({"status":"未登录"}),
+        Err(_) => json!({"status":"读取失败"}),
+        Ok(reading) => {
+            let quotas: Vec<_> = reading
+                .quotas
+                .iter()
+                .map(|row| {
+                    json!({
+                        "id":row["id"], "vendor":row["vendor"], "name":row["name"],
+                        "shortLabel":row["shortLabel"].as_str().unwrap_or_default(),
+                        "status":match row["status"].as_str() {
+                            Some(status @ ("normal" | "warning" | "critical")) => status,
+                            _ => "stale",
+                        },
+                        "allModels":row["allModels"].as_bool().unwrap_or(false),
+                        "observedAt":row["observedAt"],
+                        "usedPercent":row["usedPercent"], "resetAt":row["resetAt"],
+                        "windowDurationSeconds":row["windowDurationSeconds"], "account":null,
+                    })
+                })
+                .collect();
+            let balances: Vec<_> = reading.billing.iter().filter_map(|row| {
+                Some(json!({"currency":row["currency"].as_str()?, "amount":row["amount"].as_f64()?}))
+            }).collect();
+            let daily: BTreeMap<i64, u64> =
+                reading
+                    .session_records
+                    .iter()
+                    .fold(BTreeMap::new(), |mut days, row| {
+                        if let (Some(at), Some(tokens)) =
+                            (row["at"].as_i64(), row["input"].as_u64())
+                        {
+                            let total = days.entry(at).or_default();
+                            *total = total.saturating_add(tokens);
+                        }
+                        days
+                    });
+            let daily: Vec<_> = daily
+                .into_iter()
+                .map(|(at, tokens)| json!({"at":at,"tokens":tokens}))
+                .collect();
+            let status = if !quotas.is_empty() || !balances.is_empty() {
+                "已安装"
+            } else if reading.account.is_some()
+                || !daily.is_empty()
+                || matches!(reader, "claude" | "codex")
+            {
+                "暂无额度数据"
+            } else {
+                "未登录"
+            };
+            json!({"status":status,"quotas":quotas,"balances":balances,"daily":daily})
+        }
+    }
+}
+
+fn query(
+    home: PathBuf,
+    reader: &'static str,
+    cursor_consent: bool,
+) -> Result<AccountReading, Unread> {
+    let http = Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
+        .connect_timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs(15))
+        .build()
+        .map_err(|_| Unread::from("Account HTTP client could not start".to_owned()))?;
+    let mut names = vec![
+        "APPDATA",
+        "LOCALAPPDATA",
+        "XDG_DATA_HOME",
+        "XDG_CONFIG_HOME",
+    ];
+    match reader {
+        "claude" => names.push("CLAUDE_CONFIG_DIR"),
+        "codex" => names.push("CODEX_HOME"),
+        "deepseek" => names.extend(["DSH_HOME", "DEEPSEEK_API_KEY", "DEEPSEEK_BASE_URL"]),
+        _ => {}
+    }
+    let context = AccountContext {
+        constella_reader: Some(reader),
+        home,
+        data_dir: PathBuf::new(),
+        env: names
+            .into_iter()
+            .filter_map(|name| Some((name.into(), std::env::var(name).ok()?)))
+            .collect(),
+        account_homes: Default::default(),
+        http,
+        children: Default::default(),
+        cancelled: Default::default(),
+        copilot_consent: Default::default(),
+        relay_consent: Default::default(),
+        quota_levels: Arc::new(Mutex::new(HashMap::from([
+            (
+                "cursor".into(),
+                if cursor_consent {
+                    QuotaReading::Full
+                } else {
+                    QuotaReading::Off
+                },
+            ),
+            ("grok-bot".into(), QuotaReading::Off),
+        ]))),
+        routes: Default::default(),
+        trial_web: None,
+        occasion: Default::default(),
+    };
+    match reader {
+        "claude" => Ok(agents::claude::account::read_local_usage(&context)),
+        "codex" => Ok(agents::codex::account::read_local_usage(&context)),
+        "cursor" => agents::cursor::account::read(&context),
+        "grok-bot" => agents::grok::account::read(&context),
+        "deepseek" => agents::deepseek::account::read_harness(&context),
+        _ => Ok(AccountReading::empty(reader)),
+    }
+}

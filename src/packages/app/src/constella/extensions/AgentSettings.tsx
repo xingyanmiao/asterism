@@ -789,7 +789,7 @@ export function AgentSettings({
               本机官方 CLI 合规说明
             </div>
             <div className="constella-ext__info-text">
-              通过原版命令行工具调用并复用你各自的本机登录，星汇不读取、保存或转发任何订阅令牌。
+              通过原版命令行工具调用并复用你各自的本机登录。默认不读取登录凭证；你在设置里开启某家的额度读取后，星汇只在本机用它查询额度，不保存、不外传。
             </div>
             {agent.source.binaryPath ? (
               <div className="constella-ext__path-line">

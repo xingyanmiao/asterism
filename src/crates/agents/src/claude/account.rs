@@ -53,6 +53,27 @@ fn global_config(host: &dyn Host, folder: &Folder) -> Value {
     .join(".claude.json");
     read_json(host, &path).unwrap_or(Value::Null)
 }
+/// Reuse Claude Code's own quota record without starting an engine or reading
+/// its login store. The profile only identifies whose quota was recorded.
+pub fn read_local_usage(host: &dyn Host) -> Reading {
+    let folder = Folder {
+        path: config_dir(host),
+        added: false,
+    };
+    let config = global_config(host, &folder);
+    let now = chrono::Utc::now().timestamp_millis();
+    let Some(record) = usage_record::read(&config, now) else {
+        return Reading::empty("claude");
+    };
+    let Some(mut reading) = recorded(host, &folder, &config["oauthAccount"], &record) else {
+        return Reading::empty("claude");
+    };
+    if !record.fresh(now) {
+        stale(&mut reading);
+    }
+    reading
+}
+
 /// The account a folder's `.claude.json` names.
 pub(super) fn profile(host: &dyn Host, folder: &Folder) -> Value {
     global_config(host, folder)["oauthAccount"].clone()

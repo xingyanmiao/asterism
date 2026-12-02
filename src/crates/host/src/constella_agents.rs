@@ -1,7 +1,7 @@
 use tauri::{Manager, WebviewWindow};
 
 mod discovery;
-mod models;
+pub(crate) mod models;
 use discovery::{discover, Discovery};
 
 #[cfg(target_os = "macos")]
