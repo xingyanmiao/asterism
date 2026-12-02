@@ -1,6 +1,4 @@
-// Pure sizing and layout geometry for Constella's side-notch narrow strip and
-// fixed-size expanded panel. Zero DOM / React imports so Node tests run it
-// directly.
+// Side-notch strip and fixed expanded panel geometry; zero DOM imports.
 import type { QuotaDisplay } from "@agent-hud/ui/format";
 import type { StripMetrics } from "../geometry.ts";
 import {
@@ -17,6 +15,9 @@ import {
   type UsageStyle,
 } from "../usage-meter/arcs.ts";
 import { markWindows } from "../usage-meter/mark-windows.ts";
+import { estimateLabelWidth } from "./side-notch-label.ts";
+
+export { estimateLabelWidth };
 
 export const SIMPLE_SIZE_MIN = 20;
 export const SIMPLE_SIZE_MAX = 60;
@@ -32,10 +33,10 @@ export const SIDE_NOTCH_STRIP_PAD_MAX = 8;
 export const SIDE_NOTCH_RADIUS_MAX = 14;
 
 /** Fixed expanded panel visual metrics (independent of narrow-strip sliders). */
-export const SIDE_NOTCH_EXPANDED_MARK_V = 38;
-export const SIDE_NOTCH_EXPANDED_FONT_V = 13;
+export const SIDE_NOTCH_EXPANDED_MARK_V = 30;
+export const SIDE_NOTCH_EXPANDED_FONT_V = 12;
 export const SIDE_NOTCH_EXPANDED_MIN_LABEL = 52;
-export const SIDE_NOTCH_EXPANDED_MARK_H = 34;
+export const SIDE_NOTCH_EXPANDED_MARK_H = 28;
 export const SIDE_NOTCH_EXPANDED_FONT_H = 12;
 export const SIDE_NOTCH_EXPANDED_CELL_H = 48;
 export const SIDE_NOTCH_EXPANDED_SINGLE_CELL_H = 45;
@@ -124,21 +125,34 @@ export function sideNotchNarrowStripSize(
     : { width: depth, height: length, length, depth };
 }
 
-/**
- * Fixed expanded panel span along its screen edge: always equals the narrow
- * strip's length when icon size and spacing are pulled to maximum, regardless
- * of the current slider values.
- */
-export function sideNotchMaxStripLength(count: number): number {
+export const SIDE_NOTCH_BASE_SIZE = 22;
+
+function expandedFitLength(edge: HUDEdge, n: number): number {
+  if (isHorizontal(edge))
+    return n <= 1
+      ? SIDE_NOTCH_EXPANDED_SINGLE_CELL_H + 16
+      : 16 + n * SIDE_NOTCH_EXPANDED_CELL_H + (n - 1) * 4;
+  return (
+    22 + Math.max(1, n) * SIDE_NOTCH_EXPANDED_MARK_V + Math.max(0, n - 1) * 8
+  );
+}
+
+/** Fixed expanded span: strip length at default icon size and max spacing,
+ * grown only to fit the icons. Ignores the current sliders. */
+export function sideNotchMaxStripLength(
+  count: number,
+  edge: HUDEdge = "right",
+): number {
   const n = Math.max(0, Math.floor(count));
-  const maxSpec = sideNotchNarrowStripSpec({
-    simpleSize: SIMPLE_SIZE_MAX,
+  const base = sideNotchNarrowStripSpec({
+    simpleSize: SIDE_NOTCH_BASE_SIZE,
     simpleGapScale: SIMPLE_GAP_SCALE_MAX,
-    simpleStripPad: SIDE_NOTCH_STRIP_PAD_MAX,
   });
-  return n > 0
-    ? maxSpec.alongPad * 2 + n * maxSpec.mark + (n - 1) * maxSpec.gap
-    : maxSpec.alongPad * 2 + maxSpec.mark;
+  const strip =
+    n > 0
+      ? base.alongPad * 2 + n * base.mark + (n - 1) * base.gap
+      : base.alongPad * 2 + base.mark;
+  return Math.max(strip, expandedFitLength(edge, n));
 }
 
 export interface SideNotchExpandedSizeOptions {
@@ -160,7 +174,7 @@ export function sideNotchExpandedSize(
   const horizontal = isHorizontal(edge);
   const style = options?.simpleStyle ?? "segments";
   const numbers = style === "numbers" || options?.showsNumbers !== false;
-  const length = sideNotchMaxStripLength(count);
+  const length = sideNotchMaxStripLength(count, edge);
   if (horizontal) {
     const barHeight = style === "bars" ? 12 : 0;
     const textHeight = numbers
@@ -193,18 +207,6 @@ export function sideNotchExpandedSize(
     (numbers ? labelGap + label : 0) +
     padRight;
   return { width: depth, height: length, length, depth };
-}
-
-/** Pure text-width fallback for Node tests when no Canvas context exists. */
-export function estimateLabelWidth(text: string, font: number): number {
-  let sum = 0;
-  for (const char of text) {
-    const code = char.codePointAt(0) ?? 0;
-    if (code >= 0x2e80) sum += font;
-    else if (/[.,:;\-\s]/.test(char)) sum += font * 0.35;
-    else sum += font * 0.65;
-  }
-  return Math.ceil(sum);
 }
 
 /**
@@ -258,11 +260,19 @@ export function sideNotchExpandedMetrics(
       )
     : 0;
   const maxLabel = numbers ? Math.max(sampleMax, ...labels) : 0;
-  const box = sideNotchExpandedSize(config.edge, n, {
+  const fixed = sideNotchExpandedSize(config.edge, n, {
     showsNumbers: config.showsNumbers,
     simpleStyle: style,
     maxLabelWidth: maxLabel,
   });
+  // Never shorter than the folded strip, so expanding never looks shrunk.
+  const length = Math.max(
+    fixed.length,
+    sideNotchNarrowStripSize(config.edge, n, config).length,
+  );
+  const box = horizontal
+    ? { ...fixed, width: length, length }
+    : { ...fixed, height: length, length };
 
   if (horizontal) {
     const cellWidth =

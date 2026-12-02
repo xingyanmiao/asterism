@@ -16,6 +16,7 @@ import {
   sideNotchExpandedSize,
   sideNotchIconSize,
   sideNotchMaxStripLength,
+  SIDE_NOTCH_BASE_SIZE,
   sideNotchNarrowStripSize,
   sideNotchNarrowStripSpec,
 } from "../src/scene/side-notch-layout.ts";
@@ -83,20 +84,26 @@ function parkedStrip(
 test("expanded panel length always equals max-spacing narrow strip length across vertical, horizontal, and icon counts", () => {
   for (const edge of EDGES) {
     for (const count of COUNTS) {
-      const maxNarrow = sideNotchNarrowStripSize(edge, count, {
+      const baseNarrow = sideNotchNarrowStripSize(edge, count, {
+        simpleSize: SIDE_NOTCH_BASE_SIZE,
+        simpleGapScale: SIMPLE_GAP_SCALE_MAX,
+      });
+      const biggest = sideNotchNarrowStripSize(edge, count, {
         simpleSize: SIMPLE_SIZE_MAX,
         simpleGapScale: SIMPLE_GAP_SCALE_MAX,
         simpleStripPad: SIDE_NOTCH_STRIP_PAD_MAX,
       });
       const expanded = sideNotchExpandedSize(edge, count);
-      const expectedLength = sideNotchMaxStripLength(count);
+      const expectedLength = sideNotchMaxStripLength(count, edge);
 
-      assert.equal(expectedLength, maxNarrow.length, `${edge} x${count}`);
-      assert.equal(expanded.length, maxNarrow.length, `${edge} x${count}`);
+      assert.equal(expanded.length, expectedLength, `${edge} x${count}`);
+      assert.ok(expectedLength >= baseNarrow.length, `${edge} x${count}`);
+      if (count > 1 && !isHorizontal(edge))
+        assert.ok(expectedLength < biggest.length, `${edge} x${count}`);
       if (isHorizontal(edge)) {
-        assert.equal(expanded.width, maxNarrow.width, `${edge} x${count}`);
+        assert.equal(expanded.width, expectedLength, `${edge} x${count}`);
       } else {
-        assert.equal(expanded.height, maxNarrow.height, `${edge} x${count}`);
+        assert.equal(expanded.height, expectedLength, `${edge} x${count}`);
       }
     }
   }
@@ -105,15 +112,15 @@ test("expanded panel length always equals max-spacing narrow strip length across
   assert.ok(sideNotchMaxStripLength(0) > 0);
   assert.equal(
     sideNotchExpandedSize("right", 0).height,
-    sideNotchMaxStripLength(0),
+    sideNotchMaxStripLength(0, "right"),
   );
   assert.equal(
     sideNotchExpandedSize("top", 0).width,
-    sideNotchMaxStripLength(0),
+    sideNotchMaxStripLength(0, "top"),
   );
 });
 
-test("expanded panel size is invariant to narrow strip icon size, spacing, and width sliders and never shrinks", () => {
+test("expanded panel is a fixed size unless the strip is longer, and never shrinks", () => {
   const sizes = [20, 22, 36, 48, 60];
   const gaps = [0.1, 0.25, 0.45, 0.6];
   const pads = [
@@ -139,8 +146,13 @@ test("expanded panel size is invariant to narrow strip icon size, spacing, and w
             const expanded = sideNotchExpandedMetrics(cfg, vendors);
             const narrow = sideNotchNarrowStripSize(edge, count, cfg);
 
-            assert.equal(expanded.width, baseline.width);
-            assert.equal(expanded.height, baseline.height);
+            const along = isHorizontal(edge) ? "width" : "height";
+            const across = isHorizontal(edge) ? "height" : "width";
+            assert.equal(expanded[across], baseline[across]);
+            assert.equal(
+              expanded[along],
+              Math.max(baseline[along], narrow.length),
+            );
             assert.ok(
               (isHorizontal(edge) ? expanded.width : expanded.height) >=
                 narrow.length,
@@ -251,7 +263,7 @@ test("expanded rows/columns distribute evenly across fixed length and leave room
       if (!isHorizontal(edge)) {
         // Enough horizontal room for enlarged icon + "-¥0.02" / "免费" + margins.
         assert.ok(metrics.label >= 52);
-        assert.ok(metrics.width >= 120);
+        assert.ok(metrics.width >= 110);
       }
     }
   }
