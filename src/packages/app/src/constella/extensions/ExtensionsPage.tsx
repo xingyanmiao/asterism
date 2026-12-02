@@ -10,6 +10,7 @@ import {
   Terminal,
 } from "lucide-react";
 import * as React from "react";
+import { displayNameForId } from "../../chat/members";
 import { AddApiKeyDialog } from "./AddApiKeyDialog";
 import { AgentSettings } from "./AgentSettings";
 import {
@@ -465,7 +466,10 @@ export function ExtensionsPage({
                         (a) => a.id === supervisor.agentId,
                       ) && (
                         <option value={supervisor.agentId} disabled>
-                          {activeSupervisor?.name ?? supervisor.agentId}
+                          {displayNameForId(
+                            supervisor.agentId,
+                            activeSupervisor?.name,
+                          )}
                           （未检测到）
                         </option>
                       )}

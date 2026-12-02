@@ -12,7 +12,12 @@ import {
 } from "lucide-react";
 import * as React from "react";
 import { formatClock, stripFlowActorPrefix } from "./format";
-import { kindAccentVar, kindColorClass, memberById } from "./members";
+import {
+  kindAccentVar,
+  kindColorClass,
+  memberById,
+  memberDisplayName,
+} from "./members";
 import type { FlowNode, FlowNodeState, Member } from "./types";
 
 export type FlowViewMode = "main" | "all";
@@ -56,7 +61,7 @@ const STATE_META: Record<
 };
 
 function cleanNodeText(node: FlowNode, members: readonly Member[]): string {
-  const actorName = memberById(members, node.actor)?.name ?? node.actor;
+  const actorName = memberDisplayName(members, node.actor);
   return stripFlowActorPrefix(node.text, actorName, node.actor);
 }
 
@@ -286,7 +291,7 @@ function buildStatusCapsule(
 ): StatusCapsuleInfo {
   const blocked = nodes.find((n) => n.state === "blocked");
   if (blocked) {
-    const actor = memberById(members, blocked.actor)?.name ?? blocked.actor;
+    const actor = memberDisplayName(members, blocked.actor);
     const text = cleanNodeText(blocked, members);
     return {
       severity: "blocked",
@@ -298,7 +303,7 @@ function buildStatusCapsule(
 
   const need = nodes.find((n) => n.state === "needs-approval");
   if (need) {
-    const actor = memberById(members, need.actor)?.name ?? need.actor;
+    const actor = memberDisplayName(members, need.actor);
     const text = cleanNodeText(need, members);
     return {
       severity: "needs-approval",
@@ -312,7 +317,7 @@ function buildStatusCapsule(
   const firstRunning = running[0];
   if (firstRunning) {
     const actors = running
-      .map((n) => memberById(members, n.actor)?.name ?? n.actor)
+      .map((n) => memberDisplayName(members, n.actor))
       .filter((v, i, arr) => arr.indexOf(v) === i);
     return {
       severity: "running",
@@ -325,8 +330,7 @@ function buildStatusCapsule(
   const waiting = nodes.filter((n) => n.state === "waiting");
   const firstWaiting = waiting[0];
   if (firstWaiting) {
-    const actor =
-      memberById(members, firstWaiting.actor)?.name ?? firstWaiting.actor;
+    const actor = memberDisplayName(members, firstWaiting.actor);
     return {
       severity: "waiting",
       badge: "等待中",
@@ -678,7 +682,7 @@ export function FlowPanel({
               const targetText =
                 node.targets.length > 0
                   ? node.targets
-                      .map((id) => memberById(members, id)?.name ?? id)
+                      .map((id) => memberDisplayName(members, id))
                       .join("、")
                   : "全员";
 
@@ -729,7 +733,7 @@ export function FlowPanel({
                         <span
                           className={`constella-chat__flow-actor ${kindColorClass(kind)}`}
                         >
-                          {actor?.name ?? node.actor}
+                          {memberDisplayName(members, node.actor)}
                         </span>
                         <span
                           className="constella-chat__flow-arrow"

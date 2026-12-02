@@ -1,4 +1,5 @@
 import * as React from "react";
+import { displayNameForId } from "../../chat/members";
 import { agentAccentVar } from "./helpers";
 import type { AgentProgress, Stage } from "./types";
 
@@ -400,7 +401,9 @@ export function BusView({
                             />
                           )}
                           <span className="constella-ov__stage-actor-name">
-                            {agent?.name ?? stage.actor}
+                            {agent
+                              ? displayNameForId(agent.memberId, agent.name)
+                              : displayNameForId(stage.actor)}
                           </span>
                         </span>
                         <StageStateMark state={stage.state} />

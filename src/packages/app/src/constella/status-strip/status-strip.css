@@ -35,13 +35,14 @@
 
   position: relative;
   z-index: 25;
-  height: 46px;
-  min-height: 46px;
+  height: 58px;
+  min-height: 58px;
+  flex-shrink: 0;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
-  padding: 4px 10px 0;
+  padding: 6px 16px 14px;
   background: var(--ss-bg);
   color: var(--ss-ink);
   font-family: var(--ss-font);
@@ -92,7 +93,7 @@
 
 .constella-ss__items {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 10px;
   min-width: 0;
 }
@@ -107,13 +108,14 @@
 .constella-ss__btn {
   position: relative;
   width: 36px;
-  height: 36px;
+  height: 34px;
   padding: 0;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   transition: transform 130ms ease, background 130ms ease;
 }
@@ -132,8 +134,9 @@
   position: relative;
   width: 34px;
   height: 34px;
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .constella-ss__mini-ring {
@@ -143,11 +146,12 @@
 }
 
 .constella-ss__icon-inner {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   transition: opacity 150ms ease, transform 150ms ease;
 }
 
@@ -160,33 +164,59 @@
   opacity: 1;
 }
 
-/* status=idle：图标上方小小的「闲」字 */
+/* status=idle：图标上方居中对齐的「闲」字 */
 .constella-ss__idle-tag {
   position: absolute;
-  top: -5px;
+  top: -11px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 3;
-  padding: 0 4px;
-  height: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 14px;
+  padding: 0 3.5px;
   border-radius: 999px;
   background: var(--ss-surface-chip);
   border: 1px solid var(--ss-line);
   color: var(--ss-muted);
   font-size: 9px;
   font-weight: 600;
-  line-height: 11px;
+  line-height: 1;
   letter-spacing: 0;
   white-space: nowrap;
   pointer-events: none;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
+/* 悬停小机器人时在下方出现的名字 */
+.constella-ss__hover-name {
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-2px);
+  z-index: 5;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 12px;
+  color: var(--ss-ink-secondary);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 130ms ease, transform 130ms ease;
+}
+
+.constella-ss__hover-name[data-visible="true"] {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
 /* ── 独立悬停/完成弹出卡片 ─────────────────────────────────────────────── */
 
 .constella-ss__card {
   position: absolute;
-  bottom: calc(100% + 11px);
+  bottom: calc(100% + 14px);
   z-index: 60;
   width: 248px;
   padding: 11px 13px 12px;
@@ -234,6 +264,10 @@
   border-color: color-mix(in srgb, var(--ss-ok) 32%, var(--ss-card-border));
 }
 
+.constella-ss__card[data-status="partial"] {
+  border-color: color-mix(in srgb, var(--ss-warn) 34%, var(--ss-card-border));
+}
+
 .constella-ss__card[data-status="error"] {
   border-color: color-mix(in srgb, var(--ss-danger) 36%, var(--ss-card-border));
 }
@@ -252,6 +286,16 @@
 .constella-ss__card[data-status="done"] .constella-ss__card-caret {
   border-right-color: color-mix(in srgb, var(--ss-ok) 32%, var(--ss-card-border));
   border-bottom-color: color-mix(in srgb, var(--ss-ok) 32%, var(--ss-card-border));
+}
+
+.constella-ss__card[data-status="partial"] .constella-ss__card-caret {
+  border-right-color: color-mix(in srgb, var(--ss-warn) 34%, var(--ss-card-border));
+  border-bottom-color: color-mix(in srgb, var(--ss-warn) 34%, var(--ss-card-border));
+}
+
+.constella-ss__card[data-status="error"] .constella-ss__card-caret {
+  border-right-color: color-mix(in srgb, var(--ss-danger) 36%, var(--ss-card-border));
+  border-bottom-color: color-mix(in srgb, var(--ss-danger) 36%, var(--ss-card-border));
 }
 
 .constella-ss__card[data-align="center"] .constella-ss__card-caret {
@@ -321,6 +365,11 @@
 .constella-ss__card-status[data-status="done"] {
   background: color-mix(in srgb, var(--ss-ok) 14%, transparent);
   color: var(--ss-ok);
+}
+
+.constella-ss__card-status[data-status="partial"] {
+  background: color-mix(in srgb, var(--ss-warn) 14%, transparent);
+  color: var(--ss-warn);
 }
 
 .constella-ss__card-status[data-status="error"] {
@@ -448,9 +497,11 @@
   }
 }
 
-/* 右侧克制的状态汇总 */
+/* 右侧克制的状态汇总（与机器人基线对齐） */
 .constella-ss__summary {
   font-size: 11.5px;
+  line-height: 1;
+  padding-bottom: 4px;
   color: var(--ss-muted);
   white-space: nowrap;
   flex-shrink: 0;
@@ -465,6 +516,7 @@
 @media (prefers-reduced-motion: reduce) {
   .constella-ss__btn,
   .constella-ss__icon-inner,
+  .constella-ss__hover-name,
   .constella-ss__card {
     transition: none;
   }
@@ -492,13 +544,27 @@
 .constella-ss__card[role="group"]::after {
   position: absolute;
   inset: 100% 0 auto;
-  height: 12px;
+  height: 16px;
   content: "";
 }
 
 .constella-ss__address {
   position: relative;
   z-index: 1;
-  margin-top: 8px;
+  margin-top: 9px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--ss-accent) 28%, transparent);
+  background: color-mix(in srgb, var(--ss-accent) 11%, transparent);
   color: var(--ss-accent);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.constella-ss__address:hover {
+  background: color-mix(in srgb, var(--ss-accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--ss-accent) 44%, transparent);
 }

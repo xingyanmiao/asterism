@@ -27,6 +27,8 @@ export interface ChatLayoutProps {
   renderComposer?: (group: Group) => React.ReactNode;
   /** Force chat dark tokens regardless of host theme. */
   dark?: boolean;
+  /** Whether host UI is in light mode (for inline bot marks). */
+  light?: boolean;
   /** External highlight (optional); flow clicks also drive internal highlight. */
   highlightMessageId?: string | null;
 }
@@ -46,6 +48,7 @@ export function ChatLayout({
   onCreateGroup,
   renderComposer,
   dark = false,
+  light,
   highlightMessageId = null,
 }: ChatLayoutProps) {
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -196,6 +199,9 @@ export function ChatLayout({
             <>
               <MessageList
                 compactHandoffs
+                groupId={activeGroupId}
+                groupMembers={activeGroup?.members}
+                light={light ?? !dark}
                 messages={messages}
                 members={members}
                 searchQuery={searchQuery}

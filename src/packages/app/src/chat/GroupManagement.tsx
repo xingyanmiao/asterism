@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { displayNameForId } from "./members";
 import type { Group } from "./types";
 
 export type GroupAction =
@@ -104,7 +105,7 @@ export function GroupManagement({
                           )
                         }
                       />
-                      {agent.name}
+                      {displayNameForId(agent.id, agent.name)}
                     </label>
                   ))}
                   {!agents && <span>正在读取拓展页的 Agent…</span>}
@@ -127,7 +128,7 @@ export function GroupManagement({
                 <span>群成员</span>
                 {group.members.map((member) => (
                   <div key={member.id}>
-                    {member.name}{" "}
+                    {displayNameForId(member.id, member.name)}{" "}
                     {!member.isMe && (
                       <button
                         type="button"
@@ -146,7 +147,7 @@ export function GroupManagement({
                 ))}
                 {choices?.map((agent) => (
                   <div key={agent.id}>
-                    {agent.name}{" "}
+                    {displayNameForId(agent.id, agent.name)}{" "}
                     <button
                       type="button"
                       onClick={() =>

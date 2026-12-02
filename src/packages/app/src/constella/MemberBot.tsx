@@ -32,16 +32,18 @@ export function MemberBot({
   member,
   enabled,
   light,
+  size = 28,
 }: {
   member: AgentProgress;
   enabled: boolean;
   light: boolean;
+  size?: number;
 }) {
   if (member.kind === "other") return <span>{Array.from(member.name)[0]}</span>;
   return (
     <BotMark
       source={sources[member.kind]}
-      size={28}
+      size={size}
       state={
         member.status === "error" || member.status === "partial"
           ? "idle"

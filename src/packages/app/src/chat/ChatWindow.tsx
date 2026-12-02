@@ -14,6 +14,7 @@ import {
   type GroupMutation,
 } from "./GroupManagement";
 import { SendComposer, type Draft } from "./SendComposer";
+import { displayNameForId } from "./members";
 
 import {
   recipientMembers,
@@ -133,10 +134,14 @@ export function ChatWindow({
         updateDraft(group.id, EMPTY_DRAFT);
       } else {
         const lines = [
-          result.sent.length ? `已发出：${result.sent.join("、")}` : "",
-          ...pending.map(([name, reason]) => `未发给 ${name}：${reason}`),
+          result.sent.length
+            ? `已发出：${result.sent.map((id) => displayNameForId(id)).join("、")}`
+            : "",
+          ...pending.map(
+            ([name, reason]) => `未发给 ${displayNameForId(name)}：${reason}`,
+          ),
           result.uncertain.length
-            ? `无法确认是否已发给 ${result.uncertain.join("、")}，本批次不会再次发给这些成员。`
+            ? `无法确认是否已发给 ${result.uncertain.map((id) => displayNameForId(id)).join("、")}，本批次不会再次发给这些成员。`
             : "",
         ];
         updateDraft(group.id, {
@@ -237,6 +242,7 @@ export function ChatWindow({
       )}
       <div style={{ flex: 1, minHeight: 0 }}>
         <ChatLayout
+          light={light}
           groups={snapshot?.groups ?? []}
           activeGroupId={groupId}
           members={loading ? [] : (snapshot?.participants ?? [])}

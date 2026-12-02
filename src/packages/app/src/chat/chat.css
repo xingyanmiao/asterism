@@ -461,7 +461,7 @@
 }
 
 .constella-chat__messages {
-  padding: 16px 20px 12px;
+  padding: 16px 20px 20px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -732,7 +732,8 @@
 /* ── Composer ──────────────────────────────────────────────────────────── */
 
 .constella-chat__composer-wrap {
-  padding: 8px 16px 14px;
+  flex-shrink: 0;
+  padding: 8px 16px 8px;
   background: transparent;
 }
 
@@ -881,7 +882,7 @@
   line-height: 1.48;
 }
 
-.constella-chat__textarea:focus-visible {
+.constella-chat .constella-chat__textarea:focus-visible {
   outline: none;
 }
 
@@ -1696,24 +1697,29 @@
   gap: 6px;
   max-width: min(90%, 580px);
   width: fit-content;
-  padding: 3px 9px 3px 4px;
+  padding: 4px 10px 4px 5px;
   margin-block: 4px;
-  border-radius: 12px;
-  background: color-mix(in srgb, currentColor 6%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--chat-card) 78%, var(--chat-canvas));
+  border: 1px solid var(--chat-line);
+  color: var(--chat-ink-secondary);
   font-size: 12px;
+  line-height: 1.35;
 }
 
 .constella-chat__handoff > span:last-child {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .constella-chat__handoff-avatar {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
   flex: none;
 }
 
@@ -1733,15 +1739,23 @@
 .constella-chat__recipient-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 5px;
+  margin-bottom: 4px;
 }
 
 .constella-chat__recipient-chips button {
-  padding: 2px 8px;
-  border: 1px solid var(--chat-line-strong);
-  border-radius: 12px;
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--chat-brand) 30%, var(--chat-line-strong));
+  border-radius: 999px;
   background: var(--chat-brand-soft);
   color: var(--chat-ink);
+  font-size: 12px;
+  line-height: 1.45;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.constella-chat__recipient-chips button:hover {
+  border-color: color-mix(in srgb, var(--chat-brand) 48%, var(--chat-line-strong));
 }
 
 .constella-chat__address-hint {
@@ -1752,20 +1766,32 @@
 .constella-chat__mentions {
   position: absolute;
   z-index: 65;
-  bottom: 100%;
+  left: 0;
+  bottom: calc(100% + 12px);
+  min-width: 168px;
+  max-height: 220px;
+  overflow-y: auto;
   margin: 0;
-  padding: 4px;
+  padding: 5px;
   list-style: none;
   border: 1px solid var(--chat-line-strong);
-  border-radius: 8px;
-  background: var(--chat-card);
-  box-shadow: var(--chat-shadow-composer);
+  border-radius: 11px;
+  background: var(--chat-card-elevated);
+  color: var(--chat-ink);
+  box-shadow: var(--chat-shadow-pop);
 }
 
 .constella-chat__mentions li {
-  padding: 4px 10px;
-  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  white-space: nowrap;
   cursor: pointer;
+  transition: background 100ms ease;
 }
 
 .constella-chat__mentions li[aria-selected="true"],

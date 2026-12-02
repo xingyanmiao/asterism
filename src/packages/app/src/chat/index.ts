@@ -2,6 +2,7 @@ export { ChatLayout, type ChatLayoutProps } from "./ChatLayout";
 export { GroupList, type GroupListProps } from "./GroupList";
 export { MessageList, type MessageListProps } from "./MessageList";
 export { Composer, type ComposerProps } from "./Composer";
+export { displayNameForId, memberDisplayName } from "./members";
 export {
   FlowPanel,
   selectMainline,

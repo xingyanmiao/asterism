@@ -1,3 +1,4 @@
+import { displayNameForId } from "../chat/members.ts";
 import type {
   AgentOverrideFields,
   AgentProfile,
@@ -87,7 +88,7 @@ export function agentProfiles(
     );
     return {
       id,
-      name,
+      name: displayNameForId(id, name),
       source: {
         kind: "local",
         tool: id,

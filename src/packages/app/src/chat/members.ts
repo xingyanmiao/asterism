@@ -4,6 +4,24 @@ export function kindColorClass(kind: MemberKind): string {
   return `constella-chat__kind-${kind}`;
 }
 
+const DISPLAY_NAMES: Readonly<Record<string, string>> = {
+  "claude-code": "Claude",
+  codex: "Codex",
+  antigravity: "Neon",
+  cursor: "Cursor",
+  opencode: "OpenCode",
+  xingyan: "星衍",
+};
+
+/** 将内部成员 ID 转为面向用户的显示名；未知 ID 原样返回。 */
+export function displayNameForId(id: string, fallback?: string): string {
+  if (Object.hasOwn(DISPLAY_NAMES, id)) return DISPLAY_NAMES[id] ?? id;
+  if (fallback && Object.hasOwn(DISPLAY_NAMES, fallback)) {
+    return DISPLAY_NAMES[fallback] ?? fallback;
+  }
+  return fallback || id;
+}
+
 export function memberById(
   members: readonly Member[],
   id: string,
@@ -15,7 +33,7 @@ export function memberDisplayName(
   members: readonly Member[],
   id: string,
 ): string {
-  return memberById(members, id)?.name ?? id;
+  return displayNameForId(id, memberById(members, id)?.name);
 }
 
 export function isOwnMember(

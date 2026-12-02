@@ -1,4 +1,5 @@
 import * as React from "react";
+import { displayNameForId } from "../../chat/members";
 import {
   agentAccentVar,
   agentInitials,
@@ -42,7 +43,7 @@ function DefaultAgentAvatar({ agent }: { agent: AgentProgress }) {
       style={{ "--lane-accent": accent } as React.CSSProperties}
       aria-hidden="true"
     >
-      {agentInitials(agent.name)}
+      {agentInitials(displayNameForId(agent.memberId, agent.name))}
     </span>
   );
 }
@@ -126,7 +127,7 @@ export function LaneView({
         knownIds.add(ev.actor);
         agentList.push({
           memberId: ev.actor,
-          name: ev.actor,
+          name: displayNameForId(ev.actor),
           kind: "other",
           status: "idle",
         });
@@ -203,6 +204,10 @@ export function LaneView({
       {/* 各 Agent 泳道 */}
       <div className="constella-ov__lane-body">
         {rows.map((row, rowIndex) => {
+          const agentName = displayNameForId(
+            row.agent.memberId,
+            row.agent.name,
+          );
           const accent = agentAccentVar(row.agent.kind);
           const isFirstRow = rowIndex === 0;
           return (
@@ -221,7 +226,7 @@ export function LaneView({
                 </span>
                 <span className="constella-ov__lane-agent-meta">
                   <span className="constella-ov__lane-agent-name">
-                    {row.agent.name}
+                    {agentName}
                   </span>
                   {row.agent.isSupervisor ? (
                     <span className="constella-ov__lane-role">主管</span>
@@ -261,7 +266,7 @@ export function LaneView({
                         type="button"
                         className="constella-ov__lane-dot-btn"
                         data-kind={kind}
-                        aria-label={`${row.agent.name} ${formatClock(event.at)}：${event.oneLine}${
+                        aria-label={`${agentName} ${formatClock(event.at)}：${event.oneLine}${
                           hasTokens
                             ? `（${formatTokens(event.tokens)} tokens）`
                             : ""
@@ -322,8 +327,8 @@ export function LaneView({
                 className="constella-ov__lane-tokens"
                 title={
                   row.tokensTotal > 0
-                    ? `${row.agent.name} 本任务累计 ${row.tokensTotal.toLocaleString("en-US")} tokens`
-                    : `${row.agent.name} 暂无 token 记录`
+                    ? `${agentName} 本任务累计 ${row.tokensTotal.toLocaleString("en-US")} tokens`
+                    : `${agentName} 暂无 token 记录`
                 }
               >
                 <span className="constella-ov__lane-tokens-val">

@@ -1,5 +1,6 @@
 import { MemberBot } from "../constella/MemberBot";
 import { highlightText } from "./format";
+import { displayNameForId } from "./members";
 import type { Member, Message } from "./types";
 
 export function HandoffBubble({
@@ -7,13 +8,15 @@ export function HandoffBubble({
   member,
   line,
   searchQuery,
+  light = false,
 }: {
   message: Message;
   member?: Member;
   line: string;
   searchQuery: string;
+  light?: boolean;
 }) {
-  const name = member?.name ?? message.from;
+  const name = displayNameForId(message.from, member?.name);
   return (
     <div className="constella-chat__handoff" data-message-id={message.id}>
       <span className="constella-chat__handoff-avatar" aria-label={name}>
@@ -25,7 +28,8 @@ export function HandoffBubble({
             status: "idle",
           }}
           enabled={false}
-          light={false}
+          light={light}
+          size={18}
         />
       </span>
       <span>

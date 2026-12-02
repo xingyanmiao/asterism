@@ -1,4 +1,5 @@
 import { handoffLine } from "../chat/handoff.ts";
+import { displayNameForId } from "../chat/members.ts";
 import type { Member, Message } from "../chat/types";
 import type { AgentProgress, LaneEvent, Task } from "./overview/types";
 
@@ -42,7 +43,7 @@ export function memberProgress(
     const activity = activities.find((entry) => entry.agent === member.id);
     return {
       memberId: member.id,
-      name: member.name,
+      name: displayNameForId(member.id, member.name),
       kind: member.kind === "human" ? "other" : member.kind,
       isSupervisor: member.id === supervisorId,
       status: activity?.status ?? "idle",

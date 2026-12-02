@@ -1,6 +1,6 @@
 import { Check, ChevronDown, Send } from "lucide-react";
 import * as React from "react";
-import { kindAccentVar } from "./members";
+import { displayNameForId, kindAccentVar, memberDisplayName } from "./members";
 import type { Member } from "./types";
 
 export interface ComposerProps {
@@ -32,7 +32,7 @@ export function Composer({
   const toLabel = React.useMemo(() => {
     if (to.length === 0) return "全部";
     const names = to
-      .map((id) => recipients.find((m) => m.id === id)?.name ?? id)
+      .map((id) => memberDisplayName(recipients, id))
       .slice(0, 2);
     const extra = to.length > 2 ? ` +${to.length - 2}` : "";
     return names.join("、") + extra;
@@ -150,7 +150,9 @@ export function Composer({
                       style={{ background: kindAccentVar(m.kind) }}
                       aria-hidden="true"
                     />
-                    <span className="constella-chat__to-name">{m.name}</span>
+                    <span className="constella-chat__to-name">
+                      {displayNameForId(m.id, m.name)}
+                    </span>
                   </button>
                 );
               })}

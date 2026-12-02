@@ -5,6 +5,7 @@ import {
   type ProgressRingStatus,
 } from "../overview";
 import type { AgentProgress } from "../overview/types";
+import { displayNameForId } from "../../chat/members";
 import { RECIPIENT_DRAG_TYPE } from "../../chat/recipients";
 import "./status-strip.css";
 
@@ -371,6 +372,7 @@ export const StatusStrip = React.forwardRef<
     >
       <div className="constella-ss__items">
         {members.map((member, index) => {
+          const displayName = displayNameForId(member.memberId, member.name);
           const accent = memberAccentVar(member.kind);
           const ringStatus = statusToRing(member.status);
           const pct =
@@ -440,7 +442,7 @@ export const StatusStrip = React.forwardRef<
                 data-member-id={member.memberId}
                 data-status={member.status}
                 data-supervisor={member.isSupervisor ? "true" : "false"}
-                aria-label={`${member.name}${
+                aria-label={`${displayName}${
                   member.isSupervisor ? "（主管）" : ""
                 }，${statusBadgeLabel(member.status)}${
                   member.taskTitle ? `：${member.taskTitle}` : ""
@@ -512,12 +514,22 @@ export const StatusStrip = React.forwardRef<
                 ) : null}
               </button>
 
+              <span
+                className="constella-ss__hover-name"
+                data-visible={
+                  isInteractiveHover || isPinnedOpen ? "true" : "false"
+                }
+                aria-hidden="true"
+              >
+                {displayName}
+              </span>
+
               {/* 仅在当前图标上方弹出的独立卡片 */}
               <div
                 className="constella-ss__card"
                 role={onAddressMember ? "group" : "tooltip"}
                 aria-label={
-                  onAddressMember ? `${member.name} 的成员卡片` : undefined
+                  onAddressMember ? `${displayName} 的成员卡片` : undefined
                 }
                 data-visible={isExpanded ? "true" : "false"}
                 data-align={cardAlign}
@@ -526,7 +538,7 @@ export const StatusStrip = React.forwardRef<
                 <div className="constella-ss__card-head">
                   <span className="constella-ss__card-name-group">
                     <span className="constella-ss__card-name">
-                      {member.name}
+                      {displayName}
                     </span>
                     {member.isSupervisor ? (
                       <span className="constella-ss__supervisor-tag">主管</span>
@@ -597,7 +609,7 @@ export const StatusStrip = React.forwardRef<
                   <button
                     type="button"
                     className="constella-ss__address"
-                    aria-label={`发给 ${member.name}`}
+                    aria-label={`发给 ${displayName}`}
                     onClick={() => onAddressMember(member.memberId)}
                   >
                     发给 TA

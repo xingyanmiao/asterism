@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { displayNameForId } from "../chat/members";
 import type { Group } from "../chat/types";
 import type { LocalToolKind } from "./extensions/types";
 import type { DispatchActivity } from "./rehearsal";
@@ -25,13 +26,9 @@ type ConfigView = {
   circuitNotice: string | null;
 };
 
-const agents = [
-  ["claude-code", "Claude"],
-  ["codex", "Codex"],
-  ["cursor", "Cursor"],
-  ["opencode", "OpenCode"],
-  ["antigravity", "Gemini"],
-] as const;
+const agents = (
+  ["claude-code", "codex", "cursor", "opencode", "antigravity"] as const
+).map((id) => [id, displayNameForId(id)] as const);
 const totals = [
   ["globalHourly", "全局每小时上限"],
   ["concurrent", "同时运行上限"],

@@ -1,3 +1,4 @@
+import { displayNameForId } from "./members.ts";
 import type { Member } from "./types";
 
 export const RECIPIENT_DRAG_TYPE = "application/x-constella-recipient";
@@ -37,8 +38,8 @@ export function mentionChoices(
   return recipientMembers(members).filter(
     (member) =>
       !selected.includes(member.id) &&
-      [member.name, member.id].some((name) =>
-        name.toLowerCase().includes(search),
+      [displayNameForId(member.id, member.name), member.name, member.id].some(
+        (name) => name.toLowerCase().includes(search),
       ),
   );
 }

@@ -3,13 +3,27 @@ import * as React from "react";
 import { HandoffBubble } from "./HandoffBubble";
 import { handoffLine } from "./handoff";
 import { formatClock, formatDayLabel, highlightText, sameDay } from "./format";
-import { isOwnMember, kindColorClass, memberById } from "./members";
+import {
+  isOwnMember,
+  kindColorClass,
+  memberById,
+  memberDisplayName,
+} from "./members";
+import { recipientMembers } from "./recipients";
 import type { Member, Message } from "./types";
+
+const NEAR_BOTTOM_PX = 40;
 
 export interface MessageListProps {
   messages: readonly Message[];
   compactHandoffs?: boolean;
   members: readonly Member[];
+  /** Active group id (resets sticky-bottom scroll on group switch). */
+  groupId?: string | null;
+  /** Current active group's members for "all agents" detection. */
+  groupMembers?: readonly Member[];
+  /** Whether host UI is in light mode (for inline bot marks). */
+  light?: boolean;
   /** Controlled search query for ⌘F highlight. */
   searchQuery?: string;
   onSearchQueryChange?: (query: string) => void;
@@ -41,6 +55,9 @@ export function MessageList({
   messages,
   compactHandoffs = false,
   members,
+  groupId = null,
+  groupMembers,
+  light = false,
   searchQuery = "",
   onSearchQueryChange,
   highlightMessageId = null,
@@ -50,8 +67,42 @@ export function MessageList({
   emptyLabel = "还没有消息，打个招呼吧",
 }: MessageListProps) {
   const scrollerRef = React.useRef<HTMLDivElement>(null);
+  const contentRef = React.useRef<HTMLDivElement>(null);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const stickToBottomRef = React.useRef(true);
+  const lastScrollTopRef = React.useRef(0);
+  const lastClientHeightRef = React.useRef(0);
+  const lastScrollHeightRef = React.useRef(0);
+  const prevGroupIdRef = React.useRef(groupId);
   const [pulsingId, setPulsingId] = React.useState<string | null>(null);
+
+  const scrollToBottom = React.useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    lastScrollTopRef.current = el.scrollTop;
+    lastClientHeightRef.current = el.clientHeight;
+    lastScrollHeightRef.current = el.scrollHeight;
+  }, []);
+
+  const handleScroll = React.useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const { scrollTop, clientHeight, scrollHeight } = el;
+    const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
+    if (distanceFromBottom <= NEAR_BOTTOM_PX) {
+      stickToBottomRef.current = true;
+    } else if (
+      scrollTop < lastScrollTopRef.current - 1 ||
+      (clientHeight === lastClientHeightRef.current &&
+        scrollHeight === lastScrollHeightRef.current)
+    ) {
+      stickToBottomRef.current = false;
+    }
+    lastScrollTopRef.current = scrollTop;
+    lastClientHeightRef.current = clientHeight;
+    lastScrollHeightRef.current = scrollHeight;
+  }, []);
 
   React.useEffect(() => {
     if (!highlightMessageId) return;
@@ -59,6 +110,7 @@ export function MessageList({
       `[data-message-id="${CSS.escape(highlightMessageId)}"]`,
     );
     if (el instanceof HTMLElement) {
+      stickToBottomRef.current = false;
       el.scrollIntoView({ behavior: "smooth", block: "center" });
       setPulsingId(highlightMessageId);
       const t = window.setTimeout(() => {
@@ -84,6 +136,39 @@ export function MessageList({
         (a, b) => new Date(a.sentAt).getTime() - new Date(b.sentAt).getTime(),
       ),
     [messages],
+  );
+
+  const hasMessages = sorted.length > 0;
+
+  React.useLayoutEffect(() => {
+    if (groupId !== prevGroupIdRef.current) {
+      prevGroupIdRef.current = groupId;
+      stickToBottomRef.current = true;
+    }
+    if (stickToBottomRef.current && !highlightMessageId) {
+      scrollToBottom();
+    }
+  }, [sorted, groupId, highlightMessageId, scrollToBottom]);
+
+  React.useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      if (stickToBottomRef.current) {
+        scrollToBottom();
+      } else {
+        lastClientHeightRef.current = scroller.clientHeight;
+        lastScrollHeightRef.current = scroller.scrollHeight;
+      }
+    });
+    ro.observe(scroller);
+    if (contentRef.current) ro.observe(contentRef.current);
+    return () => ro.disconnect();
+  }, [hasMessages, scrollToBottom]);
+
+  const allAgentIds = React.useMemo(
+    () => recipientMembers(groupMembers ?? members).map((m) => m.id),
+    [groupMembers, members],
   );
 
   const lines = React.useMemo(
@@ -145,7 +230,11 @@ export function MessageList({
         </div>
       ) : null}
 
-      <div className="constella-chat__scroll" ref={scrollerRef}>
+      <div
+        className="constella-chat__scroll"
+        ref={scrollerRef}
+        onScroll={handleScroll}
+      >
         {sorted.length === 0 ? (
           <div className="constella-chat__empty constella-chat__empty--full">
             <div className="constella-chat__empty-icon" aria-hidden="true">
@@ -157,7 +246,7 @@ export function MessageList({
             </div>
           </div>
         ) : (
-          <div className="constella-chat__messages">
+          <div className="constella-chat__messages" ref={contentRef}>
             {sorted.map((msg, index) => {
               const prev = sorted[index - 1];
               const next = sorted[index + 1];
@@ -194,6 +283,7 @@ export function MessageList({
                       member={member}
                       line={line}
                       searchQuery={searchQuery}
+                      light={light}
                     />
                   </React.Fragment>
                 );
@@ -201,10 +291,22 @@ export function MessageList({
               const body = msg.body;
               const parts = highlightText(body, searchQuery);
               const showSender = !mine && !hasPrevInCluster;
+              const senderName = memberDisplayName(members, msg.from);
+              const isToAllAgents =
+                msg.to.length > 0 &&
+                allAgentIds.length > 1 &&
+                allAgentIds.every((id) => msg.to.includes(id));
+              const otherAgentIds = allAgentIds.filter((id) => id !== msg.from);
+              const isAgentToAll =
+                !mine &&
+                msg.to.length > 0 &&
+                otherAgentIds.length > 0 &&
+                otherAgentIds.every((id) => msg.to.includes(id)) &&
+                msg.to.some((id) => isOwnMember(members, id));
               const targetNames =
                 msg.to.length > 0
                   ? msg.to
-                      .map((id) => memberById(members, id)?.name ?? id)
+                      .map((id) => memberDisplayName(members, id))
                       .join("、")
                   : null;
               const isFailed = msg.status === "failed";
@@ -225,18 +327,18 @@ export function MessageList({
                         <span
                           className={`constella-chat__sender ${kindColorClass(member?.kind ?? "other")}`}
                         >
-                          {member?.name ?? msg.from}
+                          {senderName}
                         </span>
                         {targetNames ? (
                           <span className="constella-chat__recipient-tag">
-                            → {targetNames}
+                            → {isAgentToAll ? "全体" : targetNames}
                           </span>
                         ) : null}
                       </div>
                     ) : mine && targetNames && !hasPrevInCluster ? (
                       <div className="constella-chat__sender-line constella-chat__sender-line--mine">
                         <span className="constella-chat__recipient-tag">
-                          发给 {targetNames}
+                          {isToAllAgents ? "发给全体" : `发给 ${targetNames}`}
                         </span>
                       </div>
                     ) : null}

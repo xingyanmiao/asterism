@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
+import { kindAccentVar, memberDisplayName } from "./members";
 import type { Group } from "./types";
 import {
   droppedRecipient,
@@ -56,6 +57,13 @@ export function SendComposer({
     !!draft.body.trim() &&
     recipients.length > 0;
 
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  }, [draft.body]);
+
   function scan(body: string, cursor: number) {
     setMention(mentionAt(body, cursor));
     setHighlight(0);
@@ -111,7 +119,11 @@ export function SendComposer({
         }}
       >
         <div className="constella-chat__editor">
-          {dragged && <span role="status">松开发给 {dragged.name}</span>}
+          {dragged && (
+            <span role="status">
+              松开发给 {memberDisplayName(group.members, dragged.id)}
+            </span>
+          )}
           {draft.recipients.length > 0 && (
             <div
               className="constella-chat__recipient-chips"
@@ -119,9 +131,9 @@ export function SendComposer({
               aria-label="收件人"
             >
               {draft.recipients.map((id) => {
-                const name =
-                  recipients.find((member) => member.id === id)?.name ??
-                  `${id}（已离群）`;
+                const exists = recipients.some((member) => member.id === id);
+                const displayName = memberDisplayName(group.members, id);
+                const name = exists ? displayName : `${displayName}（已离群）`;
                 return (
                   <button
                     key={id}
@@ -222,7 +234,12 @@ export function SendComposer({
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => address(member.id, mention ?? undefined)}
                 >
-                  {member.name}
+                  <span
+                    className="constella-chat__to-dot"
+                    style={{ background: kindAccentVar(member.kind) }}
+                    aria-hidden="true"
+                  />
+                  <span>{memberDisplayName(group.members, member.id)}</span>
                 </li>
               ))}
             </ul>
