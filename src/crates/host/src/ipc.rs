@@ -17,6 +17,20 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
         #[cfg(target_os = "macos")]
         constella_chat::attachments::constella_attachment_reveal,
         constella_chat::constella_chat_snapshot,
+        #[cfg(target_os = "macos")]
+        constella_remote::commands::constella_remote_status,
+        #[cfg(target_os = "macos")]
+        constella_remote::commands::constella_remote_set_enabled,
+        #[cfg(target_os = "macos")]
+        constella_remote::commands::constella_remote_save_credentials,
+        #[cfg(target_os = "macos")]
+        constella_remote::commands::constella_remote_clear_credentials,
+        #[cfg(target_os = "macos")]
+        constella_remote::commands::constella_remote_new_pairing_code,
+        #[cfg(target_os = "macos")]
+        constella_remote::commands::constella_remote_unpair,
+        #[cfg(target_os = "macos")]
+        constella_remote::commands::constella_remote_set_target_group,
         constella_chat::dispatch::config::constella_dispatch_config,
         constella_chat::dispatch::constella_rehearsal,
         constella_chat::mutate::constella_chat_mutate,
@@ -76,6 +90,13 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
                     | "constella_attachment_inspect"
                     | "constella_attachment_reveal"
                     | "constella_chat_mutate"
+                    | "constella_remote_status"
+                    | "constella_remote_set_enabled"
+                    | "constella_remote_save_credentials"
+                    | "constella_remote_clear_credentials"
+                    | "constella_remote_new_pairing_code"
+                    | "constella_remote_unpair"
+                    | "constella_remote_set_target_group"
                     | "constella_dispatch_config"
                     | "constella_rehearsal"
                     | "constella_discover_agents"

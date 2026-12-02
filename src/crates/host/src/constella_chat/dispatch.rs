@@ -110,6 +110,19 @@ impl PollClock {
     }
 }
 
+#[cfg(target_os = "macos")]
+pub(crate) use rules::agent_name;
+
+#[cfg(target_os = "macos")]
+pub(crate) fn working(group: &str) -> Vec<String> {
+    live::view()
+        .0
+        .iter()
+        .filter(|activity| activity.group == group && activity.status == "working")
+        .map(|activity| rules::agent_name(&activity.agent).to_owned())
+        .collect()
+}
+
 pub(crate) fn shutdown() {
     live::shutdown();
 }
@@ -211,6 +224,14 @@ fn poll(app: &tauri::AppHandle, clock: &mut PollClock) -> Result<(), String> {
         }
     }
     messages.sort_by_key(|(at, _, _)| *at);
+    #[cfg(target_os = "macos")]
+    crate::constella_remote::observe_replies(app, &messages, |group, agent| {
+        chat.groups[group]
+            .group
+            .members
+            .iter()
+            .any(|member| member == agent)
+    });
     for (at, group, row) in &messages {
         if let Some(flight) =
             clock

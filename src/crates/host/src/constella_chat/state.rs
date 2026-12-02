@@ -49,12 +49,20 @@ impl State {
 
 #[derive(Deserialize, Serialize)]
 pub(super) struct Batch {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<Via>,
     pub group: String,
     pub body_hash: String,
     pub recipient: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub explicit_multiple: bool,
     pub recipients: BTreeMap<String, Delivery>,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum Via {
+    Phone,
 }
 
 #[derive(Deserialize, Serialize)]

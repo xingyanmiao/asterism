@@ -13,11 +13,11 @@ pub(super) struct Seat {
 }
 
 #[derive(Deserialize)]
-pub(super) struct Row {
-    pub(super) id: String,
-    pub(super) from: String,
-    pub(super) to: String,
-    pub(super) body: String,
+pub(crate) struct Row {
+    pub(crate) id: String,
+    pub(crate) from: String,
+    pub(crate) to: String,
+    pub(crate) body: String,
     pub(super) at: String,
 }
 
@@ -73,6 +73,8 @@ pub(crate) struct Message {
     #[serde(skip_serializing_if = "Option::is_none")]
     summary: Option<String>,
     sent_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    via: Option<super::state::Via>,
 }
 
 #[derive(Clone, Serialize)]
@@ -103,7 +105,7 @@ pub(super) fn parse_jsonl<T: serde::de::DeserializeOwned>(output: &str) -> Resul
     }
 }
 
-pub(super) fn split_summary(body: &str) -> (&str, Option<&str>) {
+pub(crate) fn split_summary(body: &str) -> (&str, Option<&str>) {
     let trimmed = body.trim_end();
     let (rest, last) = trimmed.rsplit_once('\n').unwrap_or(("", trimmed));
     match last
@@ -130,11 +132,16 @@ impl Message {
             body: body.into(),
             summary: summary.map(str::to_owned),
             sent_at: row.at,
+            via: None,
         }
     }
 
     pub(super) fn set_batch_id(&mut self, token: &str) {
         self.id = format!("batch-{token}");
+    }
+
+    pub(super) fn set_via(&mut self, via: Option<super::state::Via>) {
+        self.via = via;
     }
 
     pub(super) fn merge_recipients(&mut self, other: Message) {

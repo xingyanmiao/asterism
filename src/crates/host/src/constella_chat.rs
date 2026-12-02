@@ -10,7 +10,7 @@ mod attachment_files;
 mod attachment_thumbnail;
 #[cfg(target_os = "macos")]
 pub(crate) mod attachments;
-mod data;
+pub(crate) mod data;
 pub(crate) mod dispatch;
 mod gate;
 pub(crate) mod projects;
@@ -94,11 +94,8 @@ fn group(id: String, name: String, managed: bool, archived: bool) -> Group {
     }
 }
 
-fn snapshot(selected: Option<String>) -> Result<Snapshot, String> {
-    let home = agent_hud_runtime::home_directory().map_err(|_| READ_ERROR.to_owned())?;
-    let path = mutate::state_path()?;
-    let state: state::State = state::read(&path)?;
-    let mut groups: Vec<Group> = parse_jsonl::<Team>(&get(&home, &[])?)?
+fn list_groups(home: &std::path::Path, state: &state::State) -> Result<Vec<Group>, String> {
+    let mut groups: Vec<Group> = parse_jsonl::<Team>(&get(home, &[])?)?
         .into_iter()
         .filter(|team| {
             !state.groups.values().any(|entry| {
@@ -123,6 +120,70 @@ fn snapshot(selected: Option<String>) -> Result<Snapshot, String> {
         )
     }));
     groups.sort_by(|left, right| left.name.cmp(&right.name).then(left.id.cmp(&right.id)));
+    Ok(groups)
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) struct RemoteGroup {
+    pub id: String,
+    pub name: String,
+    pub sendable: bool,
+    latest: Option<chrono::DateTime<chrono::FixedOffset>>,
+    created: Option<chrono::DateTime<chrono::FixedOffset>>,
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn remote_groups() -> Result<Vec<RemoteGroup>, String> {
+    let home = agent_hud_runtime::home_directory()?;
+    let state: state::State = state::read(&mutate::state_path()?)?;
+    Ok(list_groups(&home, &state)?
+        .into_iter()
+        .map(|group| {
+            let entry = state.groups.get(&group.id);
+            let sendable = !group.archived
+                && entry.is_some_and(|entry| !entry.creating && entry.pending_rename.is_none());
+            let latest = if sendable {
+                get(&home, &[&group.name, "messages", "--limit", "1"])
+                    .ok()
+                    .and_then(|output| parse_jsonl::<data::Row>(&output).ok())
+                    .and_then(|rows| rows.into_iter().last())
+                    .and_then(|row| chrono::DateTime::parse_from_rfc3339(&row.at).ok())
+            } else {
+                None
+            };
+            RemoteGroup {
+                id: group.id,
+                name: group.name,
+                sendable,
+                latest,
+                created: entry.and_then(|entry| {
+                    chrono::DateTime::parse_from_rfc3339(&entry.group.created_at).ok()
+                }),
+            }
+        })
+        .collect())
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn remote_target<'a>(
+    groups: &'a [RemoteGroup],
+    target: Option<&str>,
+) -> Option<&'a RemoteGroup> {
+    if let Some(id) = target {
+        groups.iter().find(|group| group.id == id)
+    } else {
+        groups
+            .iter()
+            .filter(|group| group.sendable)
+            .max_by_key(|group| (group.latest, group.created))
+    }
+}
+
+fn snapshot(selected: Option<String>) -> Result<Snapshot, String> {
+    let home = agent_hud_runtime::home_directory().map_err(|_| READ_ERROR.to_owned())?;
+    let path = mutate::state_path()?;
+    let state: state::State = state::read(&path)?;
+    let mut groups = list_groups(&home, &state)?;
     let index = selected
         .and_then(|id| groups.iter().position(|g| g.id == id))
         .or_else(|| groups.iter().position(|g| !g.archived));
@@ -182,6 +243,7 @@ fn snapshot(selected: Option<String>) -> Result<Snapshot, String> {
                             continue;
                         }
                         message.set_batch_id(token);
+                        message.set_via(state.batches[token].via);
                         merged.insert(token, result.messages.len());
                     }
                     result.messages.push(message);

@@ -110,6 +110,7 @@ fn explicit_multiple_wakes_each_live_recipient_once_under_the_brakes() {
     settings["agents"]["claude-code"]["live"] = true.into();
     settings["agents"]["codex"]["live"] = true.into();
     let batch = Batch {
+        via: None,
         group: "group".into(),
         body_hash: "test".into(),
         recipient: None,

@@ -3,7 +3,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-pub(super) fn agent_name(id: &str) -> &str {
+pub(crate) fn agent_name(id: &str) -> &str {
     match id {
         "xingyan" => "星衍",
         "claude-code" => "Claude",

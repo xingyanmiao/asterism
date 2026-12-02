@@ -96,7 +96,7 @@ impl Storage {
         token: uuid::Uuid,
         body: String,
         selected: BTreeSet<String>,
-        retry: bool,
+        (retry, via): (bool, Option<state::Via>),
     ) -> Result<ResultView, String> {
         let name = self.active_name(&id)?;
         if body.trim().is_empty() || body.len() > 64 * 1024 || body.contains('\0') {
@@ -143,6 +143,7 @@ impl Storage {
             .collect::<BTreeSet<_>>();
         if let Some(existing) = self.state.batches.get(&token) {
             if existing.group != id
+                || existing.via != via
                 || existing.body_hash != body_hash
                 || !existing.matches_recipients(&selected)
             {
@@ -168,6 +169,7 @@ impl Storage {
             self.state.batches.insert(
                 token.clone(),
                 Batch {
+                    via,
                     group: id.clone(),
                     body_hash,
                     recipient,
@@ -299,6 +301,7 @@ mod tests {
     #[test]
     fn retry_targets_pending_only() {
         let mut batch = Batch {
+            via: None,
             group: "g".into(),
             body_hash: "hash".into(),
             recipient: None,

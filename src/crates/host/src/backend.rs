@@ -23,6 +23,8 @@ pub(crate) struct Backend {
 }
 impl Backend {
     fn install_snapshot(&mut self, app: &tauri::AppHandle, mut value: Value) {
+        #[cfg(target_os = "macos")]
+        crate::constella_remote::observe_approvals(app, &value["approvals"]);
         let owner = app.state::<presentation::Presentation>();
         owner.project_snapshot(&mut value);
         self.projected = Some(owner.revision());
@@ -68,6 +70,10 @@ impl Backend {
     /// A pass that changed nothing the snapshot shows: the cached one stays,
     /// and the windows and the menu bar get only the time.
     pub(crate) fn keep_snapshot(&mut self, app: &tauri::AppHandle) {
+        #[cfg(target_os = "macos")]
+        if let Some(snapshot) = &self.snapshot {
+            crate::constella_remote::observe_approvals(app, &snapshot["approvals"]);
+        }
         if self.error.take().is_some() {
             self.publish_snapshot(app);
         } else if let Some(snapshot) = &self.snapshot {

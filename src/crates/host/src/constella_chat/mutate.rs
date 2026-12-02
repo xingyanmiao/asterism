@@ -11,9 +11,9 @@ mod send;
 #[cfg(target_os = "macos")]
 pub(super) use send::send_agent_message;
 
-const HUMAN: &str = "xingyan";
+pub(crate) const HUMAN: &str = "xingyan";
 const GROUP_ERROR: &str = "只能操作星汇创建的群。";
-pub(super) const AVAILABLE_AGENTS: &[&str] =
+pub(crate) const AVAILABLE_AGENTS: &[&str] =
     &["claude-code", "codex", "cursor", "antigravity", "opencode"];
 pub(super) static ACCESS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -108,6 +108,46 @@ fn mutate(request: Request) -> Result<ResultView, String> {
             return Err("请先打开要发送消息的群。".into());
         }
     }
+    apply(request, None)
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn send_from_phone(
+    id: String,
+    batch: uuid::Uuid,
+    body: String,
+) -> Result<Option<String>, String> {
+    let result = apply(
+        Request::Send {
+            id,
+            batch,
+            body,
+            recipient: None,
+            recipients: Vec::new(),
+            retry: false,
+        },
+        Some(state::Via::Phone),
+    )?;
+    if result.unsent.is_empty() && result.uncertain.is_empty() {
+        return Ok(None);
+    }
+    let mut lines = Vec::new();
+    if !result.sent.is_empty() {
+        lines.push(format!("已发送给 {}。", result.sent.join("、")));
+    }
+    for (agent, reason) in result.unsent {
+        lines.push(format!("{agent}：{reason}"));
+    }
+    if !result.uncertain.is_empty() {
+        lines.push(format!(
+            "无法确认是否已发送给 {}。",
+            result.uncertain.join("、")
+        ));
+    }
+    Ok(Some(lines.join("\n")))
+}
+
+fn apply(request: Request, via: Option<state::Via>) -> Result<ResultView, String> {
     let _guard = ACCESS.lock().map_err(|_| state::STATE_ERROR)?;
     let path = state_path()?;
     let home = agent_hud_runtime::home_directory().map_err(|_| FAILED)?;
@@ -156,7 +196,7 @@ fn mutate(request: Request) -> Result<ResultView, String> {
                 batch,
                 body,
                 recipients.into_iter().chain(recipient).collect(),
-                retry,
+                (retry, via),
             )
         }
     };
