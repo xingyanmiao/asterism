@@ -5,6 +5,11 @@
 export const MIN_TIMELINE_SPAN_MS = 5_000; // 最小视野 5 秒（约 1s 一格）
 export const MAX_TIMELINE_SPAN_MS = 48 * 60 * 60 * 1000; // 最大视野 48 小时
 export const SINGLE_EVENT_SPAN_MS = 60_000; // 单点默认视野 1 分钟
+export const ZOOM_STEP_FACTOR = 1.6; // 「−」「+」单次阶梯缩放倍率
+
+const LN_MIN_SPAN = Math.log(MIN_TIMELINE_SPAN_MS);
+const LN_MAX_SPAN = Math.log(MAX_TIMELINE_SPAN_MS);
+const LN_SPAN_RANGE = LN_MAX_SPAN - LN_MIN_SPAN;
 
 const FIT_PADDING_RATIO = 0.08;
 const MIN_DOT_GAP_PX = 16;
@@ -146,6 +151,55 @@ export function zoomViewportAt(
   const nextSpan = Math.max(
     MIN_TIMELINE_SPAN_MS,
     Math.min(MAX_TIMELINE_SPAN_MS, curSpan * zoomFactor),
+  );
+  const anchorMs = viewport.startMs + curSpan * ratio;
+  const nextStart = anchorMs - nextSpan * ratio;
+  return clampViewport(
+    { startMs: nextStart, endMs: nextStart + nextSpan },
+    bounds,
+  );
+}
+
+/**
+ * 将当前视野跨度对数映射到 [0, 1]（0 = 最左 48 小时，1 = 最右 5 秒）。
+ */
+export function spanMsToSlider(spanMs: number): number {
+  if (!Number.isFinite(spanMs) || spanMs <= 0) return 0;
+  if (spanMs >= MAX_TIMELINE_SPAN_MS) return 0;
+  if (spanMs <= MIN_TIMELINE_SPAN_MS) return 1;
+  const ratio = (LN_MAX_SPAN - Math.log(spanMs)) / LN_SPAN_RANGE;
+  return Math.max(0, Math.min(1, ratio));
+}
+
+/**
+ * 将滑杆位置 [0, 1] 反向对数映射到视野跨度（毫秒）。
+ */
+export function sliderToSpanMs(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return MAX_TIMELINE_SPAN_MS;
+  if (value >= 1) return MIN_TIMELINE_SPAN_MS;
+  const span = Math.exp(LN_MAX_SPAN - value * LN_SPAN_RANGE);
+  return Math.max(MIN_TIMELINE_SPAN_MS, Math.min(MAX_TIMELINE_SPAN_MS, span));
+}
+
+/**
+ * 缩放到指定视野跨度，默认以当前视野中心（0.5）为锚点。
+ */
+export function zoomViewportToSpan(
+  viewport: TimeViewport,
+  bounds: TimelineBounds,
+  targetSpanMs: number,
+  anchorRatio = 0.5,
+): TimeViewport {
+  const ratio = Math.max(0, Math.min(1, anchorRatio));
+  const curSpan = Math.max(1, viewport.endMs - viewport.startMs);
+  const nextSpan = Math.max(
+    MIN_TIMELINE_SPAN_MS,
+    Math.min(
+      MAX_TIMELINE_SPAN_MS,
+      Number.isFinite(targetSpanMs) && targetSpanMs > 0
+        ? targetSpanMs
+        : curSpan,
+    ),
   );
   const anchorMs = viewport.startMs + curSpan * ratio;
   const nextStart = anchorMs - nextSpan * ratio;
@@ -401,4 +455,30 @@ export function formatEventTime(iso: string, includeDate: boolean): string {
   const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
   if (!includeDate) return time;
   return `${d.getMonth() + 1}月${d.getDate()}日 ${time}`;
+}
+
+/**
+ * 格式化当前视野跨度（如「约 15 分钟」「约 6 小时」）。
+ */
+export function formatViewportSpan(spanMs: number): string {
+  if (!Number.isFinite(spanMs) || spanMs <= 0) return "";
+  const totalSec = Math.max(1, Math.round(spanMs / 1_000));
+  if (totalSec < 60) {
+    return `约 ${totalSec} 秒`;
+  }
+  const totalMin = Math.round(spanMs / 60_000);
+  if (totalMin < 60) {
+    return `约 ${totalMin} 分钟`;
+  }
+  const hours = spanMs / 3_600_000;
+  if (hours < 10) {
+    const roundedHalf = Math.round(hours * 2) / 2;
+    if (roundedHalf >= 10) {
+      return `约 ${Math.round(roundedHalf)} 小时`;
+    }
+    return Number.isInteger(roundedHalf)
+      ? `约 ${roundedHalf} 小时`
+      : `约 ${roundedHalf.toFixed(1)} 小时`;
+  }
+  return `约 ${Math.round(hours)} 小时`;
 }

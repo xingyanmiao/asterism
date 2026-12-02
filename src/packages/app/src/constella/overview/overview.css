@@ -36,6 +36,9 @@
   --ov-edge: rgba(100, 116, 139, 0.36);
   --ov-edge-done: color-mix(in srgb, var(--ov-brand) 42%, rgba(100, 116, 139, 0.45));
   --ov-ring-track: rgba(15, 23, 42, 0.1);
+  --ov-zoom-track: rgba(15, 23, 42, 0.13);
+  --ov-zoom-thumb-bg: #ffffff;
+  --ov-zoom-thumb-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
 
   --ov-tip-bg: #0f172a;
   --ov-tip-ink: #f8fafc;
@@ -94,6 +97,9 @@
   --ov-edge: rgba(148, 163, 184, 0.34);
   --ov-edge-done: color-mix(in srgb, var(--ov-brand) 48%, rgba(148, 163, 184, 0.4));
   --ov-ring-track: rgba(255, 255, 255, 0.12);
+  --ov-zoom-track: rgba(255, 255, 255, 0.16);
+  --ov-zoom-thumb-bg: #edf2fa;
+  --ov-zoom-thumb-shadow: 0 1px 4px rgba(0, 0, 0, 0.52);
 
   --ov-tip-bg: #20293d;
   --ov-tip-ink: #edf2fa;
@@ -359,15 +365,19 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 31px;
-  padding: 0 10px;
+  min-height: 34px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0 11px;
   border-radius: 8px;
   border: 1px solid var(--ov-line);
   background: var(--ov-card);
+  box-shadow: var(--ov-shadow-card);
   color: var(--ov-muted);
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
+  touch-action: manipulation;
   transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
@@ -727,9 +737,143 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 10px;
   max-width: 1040px;
   width: 100%;
   margin: 0 auto 10px;
+}
+
+.constella-ov__zoom-span {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ov-muted);
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.constella-ov__zoom-control {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 1px;
+  border-radius: 8px;
+  background: var(--ov-card);
+  border: 1px solid var(--ov-line);
+  box-shadow: var(--ov-shadow-card);
+}
+
+.constella-ov__zoom-btn {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  display: inline-grid;
+  place-items: center;
+  background: transparent;
+  color: var(--ov-muted);
+  touch-action: manipulation;
+  transition: background 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.constella-ov__zoom-btn:hover:not(:disabled) {
+  background: var(--ov-hover);
+  color: var(--ov-ink);
+}
+
+.constella-ov__zoom-btn:active:not(:disabled) {
+  background: color-mix(in srgb, var(--ov-muted) 15%, transparent);
+  color: var(--ov-ink);
+}
+
+.constella-ov__zoom-btn:disabled {
+  opacity: 0.34;
+  cursor: default;
+}
+
+.constella-ov__zoom-slider {
+  position: relative;
+  width: 116px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.constella-ov__zoom-slider:focus-visible {
+  outline: 2px solid var(--ov-brand-ring);
+  outline-offset: -1px;
+}
+
+.constella-ov__zoom-slider[data-sliding="true"] {
+  cursor: grabbing;
+}
+
+.constella-ov__zoom-slider[data-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.constella-ov__zoom-track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--ov-zoom-track);
+}
+
+.constella-ov__zoom-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: var(--ov-brand);
+  pointer-events: none;
+}
+
+.constella-ov__zoom-thumb-hit {
+  position: absolute;
+  top: 50%;
+  width: 32px;
+  height: 32px;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.constella-ov__zoom-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--ov-zoom-thumb-bg);
+  border: 2px solid var(--ov-brand);
+  box-shadow: var(--ov-zoom-thumb-shadow);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.constella-ov__zoom-slider:hover:not([data-disabled="true"]) .constella-ov__zoom-thumb {
+  transform: scale(1.12);
+  box-shadow: var(--ov-zoom-thumb-shadow), 0 0 0 4px var(--ov-brand-soft);
+}
+
+.constella-ov__zoom-slider[data-sliding="true"] .constella-ov__zoom-thumb,
+.constella-ov__zoom-slider:focus-visible .constella-ov__zoom-thumb {
+  transform: scale(1.18);
+  box-shadow: var(--ov-zoom-thumb-shadow), 0 0 0 5px var(--ov-brand-ring);
 }
 
 .constella-ov__lane-axis-row,
@@ -1183,6 +1327,8 @@
   .constella-ring__mask-arc,
   .constella-ring__tip-group,
   .constella-ov__fit-btn,
+  .constella-ov__zoom-btn,
+  .constella-ov__zoom-thumb,
   .constella-ov__seg-btn,
   .constella-ov__close-btn,
   .constella-ov__stage-card,

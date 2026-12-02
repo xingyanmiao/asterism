@@ -2,14 +2,21 @@ import * as React from "react";
 import { displayNameForId } from "../../chat/members";
 import { agentAccentVar, agentInitials, formatTokens } from "./helpers";
 import {
+  MAX_TIMELINE_SPAN_MS,
+  MIN_TIMELINE_SPAN_MS,
+  ZOOM_STEP_FACTOR,
   computeFitViewport,
   extractTimelineBounds,
   formatEventTime,
+  formatViewportSpan,
   generateTimelineTicks,
   isSameLocalDay,
   panViewportByPx,
+  sliderToSpanMs,
+  spanMsToSlider,
   spreadVisibleDots,
   zoomViewportAt,
+  zoomViewportToSpan,
   type RawPositionedEvent,
   type SpreadPositionedEvent,
   type TimeViewport,
@@ -27,7 +34,7 @@ export interface LaneViewProps {
   resetKey?: string;
   /** 外部递增此计数以触发「适应全部」 */
   fitRequestKey?: number;
-  /** 是否在泳道组件右上角自带「适应全部」按钮（默认 true；OverviewPanel 顶栏已放按钮时传 false） */
+  /** 是否在泳道右上角缩放工具条并排显示「适应全部」按钮（默认 true） */
   showFitButton?: boolean;
   /** 通知父级当前是否处于手动缩放/平移状态 */
   onZoomStateChange?: (isZoomed: boolean) => void;
@@ -88,11 +95,14 @@ export function LaneView({
     DEFAULT_TRACK_WIDTH_PX,
   );
   const [isDragging, setIsDragging] = React.useState(false);
+  const [isSliding, setIsSliding] = React.useState(false);
 
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const axisRef = React.useRef<HTMLDivElement | null>(null);
   const bodyRef = React.useRef<HTMLDivElement | null>(null);
   const dragRef = React.useRef<DragState | null>(null);
+  const sliderTrackRef = React.useRef<HTMLDivElement | null>(null);
+  const sliderPointerIdRef = React.useRef<number | null>(null);
 
   // 解析所有事件时间戳与边界
   const { parsedEvents, timelineBounds, fitViewport } = React.useMemo(() => {
@@ -111,6 +121,20 @@ export function LaneView({
   const effectiveViewport = customViewport ?? fitViewport;
   const isZoomed = customViewport !== null;
   const hasTimeline = timelineBounds !== null && effectiveViewport !== null;
+  const currentSpanMs = effectiveViewport
+    ? Math.max(0, effectiveViewport.endMs - effectiveViewport.startMs)
+    : null;
+  const sliderPos = currentSpanMs !== null ? spanMsToSlider(currentSpanMs) : 0;
+  const spanLabel =
+    currentSpanMs !== null ? formatViewportSpan(currentSpanMs) : "";
+  const atMinZoom =
+    !hasTimeline ||
+    currentSpanMs === null ||
+    currentSpanMs >= MAX_TIMELINE_SPAN_MS - 1;
+  const atMaxZoom =
+    !hasTimeline ||
+    currentSpanMs === null ||
+    currentSpanMs <= MIN_TIMELINE_SPAN_MS + 1;
 
   // 同步最新数据到 ref，供原生 wheel/gesture 监听安全读取，无需频繁解绑重绑
   const boundsRef = React.useRef<TimelineBounds | null>(timelineBounds);
@@ -134,6 +158,8 @@ export function LaneView({
   React.useEffect(() => {
     if (!timelineBounds) {
       setCustomViewport(null);
+      sliderPointerIdRef.current = null;
+      setIsSliding(false);
     }
   }, [timelineBounds]);
 
@@ -157,6 +183,119 @@ export function LaneView({
   const handleFitAll = React.useCallback(() => {
     setCustomViewport(null);
   }, []);
+
+  const applySliderPosition = React.useCallback((ratio: number) => {
+    const bounds = boundsRef.current;
+    if (!bounds) return;
+    const clamped = Math.max(0, Math.min(1, ratio));
+    const targetSpan = sliderToSpanMs(clamped);
+    setCustomViewport((prev) => {
+      const cur = prev ?? fitViewportRef.current;
+      if (!cur) return prev;
+      return zoomViewportToSpan(cur, bounds, targetSpan, 0.5);
+    });
+  }, []);
+
+  const handleStepZoom = React.useCallback(
+    (direction: "in" | "out", steps = 1) => {
+      const bounds = boundsRef.current;
+      if (!bounds) return;
+      const stepMultiplier = Math.pow(ZOOM_STEP_FACTOR, steps);
+      const factor = direction === "in" ? 1 / stepMultiplier : stepMultiplier;
+      setActiveEventId(null);
+      setCustomViewport((prev) => {
+        const cur = prev ?? fitViewportRef.current;
+        if (!cur) return prev;
+        return zoomViewportAt(cur, bounds, 0.5, factor);
+      });
+    },
+    [],
+  );
+
+  const updateSliderFromClientX = React.useCallback(
+    (clientX: number) => {
+      const trackEl = sliderTrackRef.current;
+      if (!trackEl) return;
+      const rect = trackEl.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const ratio = (clientX - rect.left) / rect.width;
+      applySliderPosition(ratio);
+    },
+    [applySliderPosition],
+  );
+
+  const handleSliderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (!hasTimeline) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault();
+    e.currentTarget.focus({ preventScroll: true });
+    sliderPointerIdRef.current = e.pointerId;
+    setIsSliding(true);
+    setActiveEventId(null);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // 忽略不支持指针捕获的环境
+    }
+    updateSliderFromClientX(e.clientX);
+  };
+
+  const handleSliderPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (sliderPointerIdRef.current !== e.pointerId) return;
+    updateSliderFromClientX(e.clientX);
+  };
+
+  const finishSliderDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (sliderPointerIdRef.current !== e.pointerId) return;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // 忽略释放失败
+    }
+    sliderPointerIdRef.current = null;
+    setIsSliding(false);
+  };
+
+  const handleSliderKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!hasTimeline) return;
+    switch (e.key) {
+      case "ArrowRight":
+      case "ArrowUp":
+        e.preventDefault();
+        handleStepZoom("in", 1);
+        break;
+      case "ArrowLeft":
+      case "ArrowDown":
+        e.preventDefault();
+        handleStepZoom("out", 1);
+        break;
+      case "PageUp":
+        e.preventDefault();
+        handleStepZoom("in", 2);
+        break;
+      case "PageDown":
+        e.preventDefault();
+        handleStepZoom("out", 2);
+        break;
+      case "Home":
+        e.preventDefault();
+        setActiveEventId(null);
+        applySliderPosition(0);
+        break;
+      case "End":
+        e.preventDefault();
+        setActiveEventId(null);
+        applySliderPosition(1);
+        break;
+      default:
+        break;
+    }
+  };
 
   const getTimeRegionHit = React.useCallback(
     (clientX: number, clientY: number): { ratio: number; width: number } | null => {
@@ -377,7 +516,9 @@ export function LaneView({
     if (!boundsRef.current) return;
     if (
       e.target instanceof Element &&
-      e.target.closest(".constella-ov__lane-dot-btn")
+      e.target.closest(
+        ".constella-ov__lane-dot-btn, .constella-ov__lane-toolbar",
+      )
     ) {
       return;
     }
@@ -438,7 +579,9 @@ export function LaneView({
     if (!boundsRef.current) return;
     if (
       e.target instanceof Element &&
-      e.target.closest(".constella-ov__lane-dot-btn")
+      e.target.closest(
+        ".constella-ov__lane-dot-btn, .constella-ov__lane-toolbar",
+      )
     ) {
       return;
     }
@@ -476,9 +619,114 @@ export function LaneView({
       onLostPointerCapture={finishDrag}
       onDoubleClick={handleDoubleClick}
     >
-      {/* 独立挂载 LaneView 时在右上角提供「适应全部」按钮 */}
-      {showFitButton ? (
-        <div className="constella-ov__lane-toolbar">
+      {/* 泳道右上角缩放工具条：视野跨度 + 对数缩放滑杆 + 适应全部 */}
+      <div
+        className="constella-ov__lane-toolbar"
+        onPointerDown={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+      >
+        {spanLabel ? (
+          <span
+            className="constella-ov__zoom-span"
+            title={`当前时间轴视野跨度${spanLabel}`}
+          >
+            {spanLabel}
+          </span>
+        ) : null}
+
+        <div
+          className="constella-ov__zoom-control"
+          role="group"
+          aria-label="时间轴缩放控制"
+        >
+          <button
+            type="button"
+            className="constella-ov__zoom-btn"
+            disabled={atMinZoom}
+            aria-label="缩小时间轴（扩大视野）"
+            title="缩小（视野扩大，最宽 48 小时）"
+            onClick={() => handleStepZoom("out", 1)}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 16 16"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M3.5 8H12.5"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+
+          <div
+            className="constella-ov__zoom-slider"
+            role="slider"
+            tabIndex={hasTimeline ? 0 : -1}
+            aria-label="时间轴缩放"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(sliderPos * 100)}
+            aria-valuetext={
+              spanLabel ? `当前视野${spanLabel}` : "暂无时间记录"
+            }
+            aria-disabled={!hasTimeline ? "true" : undefined}
+            data-disabled={!hasTimeline ? "true" : "false"}
+            data-sliding={isSliding ? "true" : "false"}
+            title="拖动调节时间轴视野（最左 48 小时，最右 5 秒）"
+            onPointerDown={handleSliderPointerDown}
+            onPointerMove={handleSliderPointerMove}
+            onPointerUp={finishSliderDrag}
+            onPointerCancel={finishSliderDrag}
+            onLostPointerCapture={finishSliderDrag}
+            onKeyDown={handleSliderKeyDown}
+          >
+            <div ref={sliderTrackRef} className="constella-ov__zoom-track">
+              <span
+                className="constella-ov__zoom-fill"
+                style={{ width: `${sliderPos * 100}%` }}
+                aria-hidden="true"
+              />
+              <span
+                className="constella-ov__zoom-thumb-hit"
+                style={{ left: `${sliderPos * 100}%` }}
+                aria-hidden="true"
+              >
+                <span className="constella-ov__zoom-thumb" />
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="constella-ov__zoom-btn"
+            disabled={atMaxZoom}
+            aria-label="放大时间轴（缩小视野）"
+            title="放大（视野缩小，最细 5 秒）"
+            onClick={() => handleStepZoom("in", 1)}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 16 16"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M3.5 8H12.5M8 3.5V12.5"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+
+        {showFitButton ? (
           <button
             type="button"
             className="constella-ov__fit-btn"
@@ -504,8 +752,8 @@ export function LaneView({
             </svg>
             <span>适应全部</span>
           </button>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
 
       {/* 顶部时间刻度 */}
       <div className="constella-ov__lane-axis-row" aria-hidden="true">
