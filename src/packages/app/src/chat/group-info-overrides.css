@@ -1,0 +1,283 @@
+/* 星汇 Constella · 群信息抽屉（规则、记忆笔记、确认条、本群覆盖行） */
+
+.constella-info__empty-box {
+  padding: 11px 12px;
+  border-radius: 9px;
+  border: 1px dashed var(--chat-line-strong);
+  background: var(--chat-side);
+  color: var(--chat-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.constella-info__rules-path {
+  margin: 0;
+  font-family: var(--chat-mono);
+  font-size: 11px;
+  color: var(--chat-ink-secondary);
+  word-break: break-all;
+}
+
+.constella-info__callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--chat-danger) 9%, var(--chat-card));
+  border: 1px solid color-mix(in srgb, var(--chat-danger) 30%, var(--chat-line));
+  color: var(--chat-danger);
+  font-size: 12px;
+}
+
+.constella-info__callout-body {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.constella-info__memory-body,
+.constella-info__danger-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.constella-info__notes-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--chat-line);
+}
+
+.constella-info__sub-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--chat-brand);
+}
+
+.constella-info__notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.constella-info__note {
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: var(--chat-side);
+  border: 1px solid var(--chat-line);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.constella-info__note[data-confirming="true"] {
+  border-color: color-mix(in srgb, var(--chat-danger) 42%, var(--chat-line));
+}
+
+.constella-info__note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.constella-info__note-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.constella-info__note-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.constella-info__note-author {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--chat-ink);
+}
+
+.constella-info__note-time {
+  font-size: 11px;
+  color: var(--chat-muted);
+}
+
+.constella-info__note-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.52;
+  color: var(--chat-ink-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.constella-info__confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid
+    color-mix(in srgb, var(--chat-danger) 24%, var(--chat-line));
+  font-size: 12px;
+  color: var(--chat-danger);
+}
+
+.constella-info__confirm-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.constella-info__member-danger {
+  padding-top: 6px;
+  border-top: 1px solid var(--chat-line);
+}
+
+/* ── Per-Group Override Rows ───────────────────────────────────────────── */
+
+.constella-info__ov-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.constella-info__ov-row {
+  border-radius: 10px;
+  border: 1px solid var(--chat-line);
+  background: var(--chat-side);
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.constella-info__ov-row[data-overridden="true"] {
+  border-color: color-mix(in srgb, var(--chat-brand) 34%, var(--chat-line));
+}
+
+.constella-info__ov-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.constella-info__ov-toggle {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--chat-ink);
+  text-align: left;
+}
+
+.constella-info__ov-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.constella-info__ov-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.constella-info__ov-chevron {
+  color: var(--chat-muted);
+  flex-shrink: 0;
+  transition: transform 140ms ease;
+}
+
+.constella-info__ov-row[data-expanded="true"] .constella-info__ov-chevron {
+  transform: rotate(180deg);
+}
+
+.constella-info__ov-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.constella-info__ov-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.constella-info__ov-chip {
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--chat-brand-soft);
+  color: var(--chat-brand);
+}
+
+.constella-info__ov-chip[data-inherited="true"] {
+  background: var(--chat-hover);
+  color: var(--chat-muted);
+}
+
+.constella-info__ov-body {
+  padding-top: 9px;
+  border-top: 1px solid var(--chat-line);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.constella-info__limits-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.constella-info__limits-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.constella-info__limit-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--chat-muted);
+}

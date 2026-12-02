@@ -56,7 +56,7 @@ export function ChatWindow({
   agents?: readonly GroupAgent[];
 }) {
   useProfile();
-  const animateBots = useBotAnimation(active && !renderSettings);
+  const animateBots = useBotAnimation(active);
   const renderBot = (member: AgentProgress, animate = true) => (
     <MemberBot member={member} enabled={animateBots && animate} light={light} />
   );
@@ -182,11 +182,10 @@ export function ChatWindow({
   const groupId = loading ? null : (snapshot?.activeGroupId ?? null);
   const draft =
     groupId && Object.hasOwn(drafts, groupId) ? drafts[groupId] : EMPTY_DRAFT;
-
-  if (renderSettings) {
-    const current = snapshot?.groups.find((group) => group.id === groupId);
-    return renderSettings(loading || error ? undefined : current, mutate);
-  }
+  const activeGroup = snapshot?.groups.find((group) => group.id === groupId);
+  const groupInfo = renderSettings
+    ? renderSettings(loading || error ? undefined : activeGroup, mutate)
+    : undefined;
 
   return (
     <main style={{ height: "100%", display: "flex", flexDirection: "column" }}>
@@ -206,6 +205,8 @@ export function ChatWindow({
           members={loading ? [] : (snapshot?.participants ?? [])}
           messages={loading ? [] : (snapshot?.messages ?? [])}
           onOpenGroupInfo={onOpenGroupInfo}
+          groupInfoOpen={Boolean(renderSettings)}
+          groupInfo={groupInfo}
           headerAction={headerAction}
           renderOverview={(group) => (
             <RehearsalOverview

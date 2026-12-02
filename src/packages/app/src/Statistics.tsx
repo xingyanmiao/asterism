@@ -46,6 +46,7 @@ interface StatisticsProps {
   /** The window's look (App's theme): with Match screen on, the look of the screen the window is on. */
   light: boolean;
   active?: boolean;
+  coveredLiveQuotas?: ReadonlySet<string>;
   action: (
     method: NativeMethod,
     params?: Record<string, unknown>,
@@ -63,6 +64,7 @@ export default function Statistics({
   light,
   action,
   active = true,
+  coveredLiveQuotas,
 }: StatisticsProps) {
   const [range, setRange] = useSavedRange();
   const [providers, setProviders] = useState<string[] | null>(null);
@@ -277,7 +279,7 @@ export default function Statistics({
             light={light}
             highlightedVendor={highlightedVendor}
             billing={snapshot.billing}
-            quota={{ rows, live }}
+            quota={{ rows, live, coveredLiveQuotas }}
             names={names}
             pending={pending}
           />

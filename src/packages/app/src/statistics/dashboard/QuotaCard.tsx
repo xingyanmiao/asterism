@@ -29,6 +29,7 @@ export function QuotaCard({
   name,
   rows,
   live,
+  coveredLiveQuotas,
   pending,
   theme,
   light,
@@ -37,6 +38,7 @@ export function QuotaCard({
   name: string;
   rows: QuotaRow[];
   live: Map<string, Quota>;
+  coveredLiveQuotas?: ReadonlySet<string>;
   /** The quota's answer, while a filter change waits for it. */
   pending?: Pending | null;
   theme: StatsTheme;
@@ -72,6 +74,7 @@ export function QuotaCard({
         <QuotaRows
           rows={rows}
           live={live}
+          coveredLiveQuotas={coveredLiveQuotas}
           label={64}
           vendors={null}
           theme={theme}

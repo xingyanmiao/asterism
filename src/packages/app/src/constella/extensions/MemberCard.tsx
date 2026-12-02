@@ -9,6 +9,16 @@ import {
   type useAccountReaders,
 } from "../AccountReaders";
 import type { DispatchSettingsState } from "../DispatchSettings";
+import type { ComponentProps } from "react";
+import { TooltipProvider } from "@agent-hud/ui/components/tooltip";
+import { useT } from "@agent-hud/ui/format-context";
+import {
+  AgentAccountPaths,
+  AgentAccounts,
+} from "../../settings/agents/AgentAccounts";
+import { usePerform } from "../../settings/agents/use-perform";
+import { Notice } from "../../settings/SettingsPrimitives";
+import type { UsageTarget } from "../UsageOverview";
 import { AgentDetails } from "./AgentDetails";
 import { AgentSettings } from "./AgentSettings";
 import {
@@ -23,6 +33,11 @@ import type {
   ExtensionsCallbacks,
   GroupOverride,
 } from "./types";
+
+export type MemberAccountSettings = Pick<
+  ComponentProps<typeof AgentAccounts>,
+  "action" | "layout" | "onLayout"
+>;
 
 type HudData = ReturnType<typeof useConstellaHudData>["data"];
 type HudAgent = NonNullable<HudData>["agents"][number];
@@ -100,19 +115,6 @@ function quotaLabel(
   return labels.join(" · ");
 }
 
-function configuredAccountPaths(snapshot: Snapshot | null, id: string) {
-  switch (id) {
-    case "claude-code":
-      return snapshot?.settings.claudeHomes?.length;
-    case "codex":
-      return snapshot?.settings.codexHomes?.length;
-    case "antigravity":
-      return snapshot?.settings.antigravityCliSettings?.length;
-    default:
-      return undefined;
-  }
-}
-
 export function MemberCard({
   member,
   apiKeyEntry,
@@ -124,6 +126,8 @@ export function MemberCard({
   snapshot,
   hud,
   onOpenUsage,
+  memberAccounts,
+  active,
 }: {
   member: AgentProfile | ReaderMember;
   apiKeyEntry?: ApiKeyEntry;
@@ -134,8 +138,12 @@ export function MemberCard({
   readers: ReturnType<typeof useAccountReaders>;
   snapshot: Snapshot | null;
   hud: HudData;
-  onOpenUsage: () => void;
+  onOpenUsage: (target: UsageTarget) => void;
+  memberAccounts: MemberAccountSettings;
+  active: boolean;
 }) {
+  const t = useT();
+  const { pending, error, perform } = usePerform();
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   const agent = typeof member === "string" ? undefined : member;
@@ -146,7 +154,8 @@ export function MemberCard({
   const name =
     agent?.name ??
     (id === "grok-bot" ? readerNames.grokBot : readerNames.deepseek);
-  const providerId = id === "claude-code" ? "claude" : id;
+  const providerId =
+    id === "claude-code" ? "claude" : id === "grok-cli" ? "grok-bot" : id;
   const hudAgent = !api
     ? hud?.agents.find((candidate) => candidate.id === providerId)
     : undefined;
@@ -154,7 +163,9 @@ export function MemberCard({
     reader && reader !== "claude" && !readers.settings?.[reader]
       ? undefined
       : hudAgent;
-  const provider = snapshot?.providers.find((item) => item.id === providerId);
+  const provider = snapshot?.providers.find(
+    (item) => item.id === providerId || item.id === id,
+  );
   const client = snapshot?.clients?.find((item) => item.id === id);
   const status = agent
     ? AGENT_STATUS_META[agent.status].label
@@ -168,7 +179,6 @@ export function MemberCard({
     : signInLabel(snapshot, providerId, reading);
   const quota = api ? "" : quotaLabel(snapshot, providerId, reading);
   const overrideGroups = countGroupsOverridingAgent(groupOverrides, id);
-  const accountPaths = local ? configuredAccountPaths(snapshot, id) : undefined;
   const live = local
     ? dispatch.view?.settings.agents[local.tool]?.live
     : undefined;
@@ -224,7 +234,7 @@ export function MemberCard({
         type="button"
         className="constella-ext__link-btn constella-members__usage"
         aria-label={`${name} ${quota ? `已用额度 ${quota}` : "暂无额度数据"}，查看用量`}
-        onClick={onOpenUsage}
+        onClick={() => onOpenUsage({ id: providerId, name })}
       >
         {quota ? `已用额度 ${quota}` : "暂无额度数据 · 查看用量"}
       </button>
@@ -259,7 +269,6 @@ export function MemberCard({
         <div id={detailsId} className="constella-members__details">
           {agent ? (
             <>
-              {!!accountPaths && <p>已配置 {accountPaths} 个账号路径</p>}
               <AgentSettings
                 agent={agent}
                 onUpdateGlobal={callbacks.onUpdateAgentGlobal}
@@ -274,6 +283,31 @@ export function MemberCard({
             <p className="constella-ext__info-text">
               开启额度读取后，星汇使用本机登录信息查询额度，凭据仅在本机使用。
             </p>
+          )}
+          {!api && snapshot && !provider && (
+            <AgentAccountPaths
+              t={t}
+              snapshot={snapshot}
+              providerId={providerId}
+              action={memberAccounts.action}
+              readOnly
+            />
+          )}
+          {!api && snapshot && provider && (
+            <TooltipProvider>
+              {error && <Notice tone="error">{error}</Notice>}
+              <AgentAccounts
+                constella
+                className="constella-members__accounts"
+                t={t}
+                snapshot={snapshot}
+                source={provider}
+                active={active}
+                perform={perform}
+                pending={pending}
+                {...memberAccounts}
+              />
+            </TooltipProvider>
           )}
         </div>
       )}

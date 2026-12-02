@@ -1,12 +1,11 @@
-import { useState } from "react";
-import { GroupManagement, type GroupMutation } from "../chat/GroupManagement";
+import type { useConstellaHudData } from "../lib/use-constella-hud-data";
+import { GroupInfoDrawer } from "../chat/GroupInfoDrawer";
+import type { GroupMutation } from "../chat/GroupManagement";
 import type { Group } from "../chat/types";
-import {
-  DispatchSettings,
-  type DispatchSettingsState,
-} from "./DispatchSettings";
+import type { DispatchSettingsState } from "./DispatchSettings";
 import type { Snapshot } from "@agent-hud/protocol";
-import { GroupAgentSettings } from "./extensions/GroupAgentSettings";
+import type { UsageTarget } from "./UsageOverview";
+import type { MemberAccountSettings } from "./extensions/MemberCard";
 import { ExtensionsPage } from "./extensions/ExtensionsPage";
 import type { useAgentSettings } from "./use-agent-settings";
 
@@ -46,13 +45,17 @@ export function Extensions({
   snapshot,
   active,
   onOpenUsage,
+  memberAccounts,
+  hud,
   dark,
 }: {
   settings: Settings;
   dispatch: DispatchSettingsState;
   snapshot: Snapshot | null;
   active: boolean;
-  onOpenUsage: () => void;
+  onOpenUsage: (target: UsageTarget) => void;
+  memberAccounts: MemberAccountSettings;
+  hud: ReturnType<typeof useConstellaHudData>;
   dark: boolean;
 }) {
   if (!settings.agents) return <Loading settings={settings} />;
@@ -64,6 +67,8 @@ export function Extensions({
       snapshot={snapshot}
       active={active}
       onOpenUsage={onOpenUsage}
+      memberAccounts={memberAccounts}
+      hud={hud}
       groupOverrides={settings.groupOverrides}
       supervisor={settings.supervisor}
       callbacks={settings.callbacks}
@@ -85,63 +90,13 @@ export function GroupSettings({
   dispatch: DispatchSettingsState;
   settings: Settings;
 }) {
-  const [agentId, setAgentId] = useState("");
-  const installed = settings.agents?.filter(
-    (agent) => agent.status === "installed",
-  );
-  const agent =
-    installed?.find((candidate) => candidate.id === agentId) ?? installed?.[0];
   return (
-    <div className="constella-ext constella-group-settings">
-      <header className="constella-ext__header">
-        <h1 className="constella-ext__header-title">群信息</h1>
-        <button
-          type="button"
-          className="constella-ext__btn constella-ext__btn--ghost"
-          onClick={onClose}
-        >
-          返回群聊
-        </button>
-      </header>
-      <div className="constella-group-settings-content">
-        <GroupManagement group={group} agents={installed} mutate={mutate} />
-        {group.managed && !group.archived && (
-          <DispatchSettings group={group} dispatch={dispatch} />
-        )}
-        {!group.managed || group.archived ? null : !installed ? (
-          <Loading settings={settings} />
-        ) : agent ? (
-          <>
-            <label
-              className="constella-ext__label"
-              htmlFor="constella-group-agent"
-            >
-              配置 Agent
-            </label>
-            <select
-              id="constella-group-agent"
-              className="constella-ext__select"
-              value={agent.id}
-              onChange={(event) => setAgentId(event.target.value)}
-            >
-              {installed.map((candidate) => (
-                <option key={candidate.id} value={candidate.id}>
-                  {candidate.name}
-                </option>
-              ))}
-            </select>
-            <GroupAgentSettings
-              key={agent.id}
-              agent={agent}
-              group={group}
-              groupOverrides={settings.groupOverrides}
-              callbacks={settings.callbacks}
-            />
-          </>
-        ) : (
-          <p>未检测到本机 Agent。</p>
-        )}
-      </div>
-    </div>
+    <GroupInfoDrawer
+      group={group}
+      settings={settings}
+      mutate={mutate}
+      dispatch={dispatch}
+      onClose={onClose}
+    />
   );
 }

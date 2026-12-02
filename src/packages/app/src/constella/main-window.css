@@ -91,3 +91,95 @@
 .constella-settings-page .settings-scroll {
   overflow-wrap: anywhere;
 }
+
+.constella-usage-overview,
+.constella-usage-prices {
+  margin: 12px 22px 24px;
+}
+
+.constella-usage-overview h2,
+.constella-usage-prices summary {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.constella-usage-providers {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.constella-usage-provider {
+  display: grid;
+  grid-template-columns: minmax(112px, 1fr) minmax(0, 5fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  scroll-margin-top: 52px;
+  font-size: 12px;
+}
+
+.constella-usage-provider[data-highlighted] {
+  background: color-mix(in srgb, var(--ring) 14%, var(--background));
+  border-color: var(--ring);
+}
+
+.constella-usage-provider > strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.constella-usage-windows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 8px 14px;
+}
+
+.constella-usage-windows li {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.constella-usage-windows li > span,
+.constella-usage-provider > span,
+.constella-usage-prices p,
+.constella-usage-overview > p {
+  color: var(--muted-foreground);
+}
+
+.constella-usage-windows li > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 6px;
+}
+
+.constella-usage-windows li strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.constella-usage-prices {
+  padding-bottom: 12px;
+  scroll-margin-top: 52px;
+}
+
+.constella-usage-prices summary {
+  cursor: pointer;
+}
+
+.constella-usage-prices > p {
+  margin: 8px 0 12px;
+  font-size: 12px;
+}
+
+.constella-members__accounts {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}

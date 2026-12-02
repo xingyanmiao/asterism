@@ -15,6 +15,10 @@ import { NewsContent } from "../alerts/NewsContent";
 import { useGround } from "../ground";
 import { HUD_METRICS } from "../model";
 import { hudPalette } from "../tokens";
+import type { HUDEdge } from "../model";
+import { envelopeExpiryKey } from "../constella-envelope-shards";
+import { EnvelopeShards } from "./EnvelopeShards";
+import { useEnvelopeExpiry } from "./useEnvelopeExpiry";
 
 function WhiteEnvelopeGlyph({ light }: { light: boolean }) {
   const stroke = light ? "#3a3a3c" : "#1c1c1e";
@@ -59,6 +63,7 @@ function WhiteEnvelopeGlyph({ light }: { light: boolean }) {
 export function ConstellaEnvelopes({
   placements,
   openedVendor,
+  edge,
   dragging,
   light,
   reduceMotion,
@@ -66,11 +71,13 @@ export function ConstellaEnvelopes({
 }: {
   placements: readonly ConstellaEnvelopePlacement[];
   openedVendor: string | null;
+  edge: HUDEdge;
   dragging: boolean;
   light: boolean;
   reduceMotion: boolean;
   onClickEnvelope: (vendorKey: string) => void;
 }) {
+  const expiry = useEnvelopeExpiry(placements, openedVendor);
   if (dragging) return null;
   const transition = {
     duration: reduceMotion ? 0 : HUD_METRICS.duration,
@@ -79,7 +86,20 @@ export function ConstellaEnvelopes({
   return (
     <AnimatePresence initial={false}>
       {placements.map(({ vendorKey, count, rect }) => {
+        const key = envelopeExpiryKey({ vendorKey, count });
+        if (expiry.gone.has(key)) return null;
         const active = openedVendor === vendorKey;
+        if (expiry.shattering.has(key))
+          return (
+            <EnvelopeShards
+              key={`${vendorKey}-shards`}
+              rect={rect}
+              edge={edge}
+              reduceMotion={reduceMotion}
+              glyph={<WhiteEnvelopeGlyph light={light} />}
+              onDone={() => expiry.finish(key)}
+            />
+          );
         return (
           <motion.button
             key={vendorKey}
@@ -93,7 +113,9 @@ export function ConstellaEnvelopes({
             onPointerEnter={(event) => {
               // Hovering an envelope must never open it or trigger a row capsule.
               event.stopPropagation();
+              expiry.pause(key);
             }}
+            onPointerLeave={() => expiry.resume(key, active)}
             onClick={(event) => {
               event.stopPropagation();
               onClickEnvelope(vendorKey);

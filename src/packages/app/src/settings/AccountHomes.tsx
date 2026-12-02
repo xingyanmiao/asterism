@@ -13,6 +13,7 @@ export default function AccountHomes({
   placeholder,
   homes,
   onSave,
+  readOnly = false,
 }: {
   t: Translate;
   label: string;
@@ -20,6 +21,7 @@ export default function AccountHomes({
   variable: string;
   placeholder: string;
   homes: string[];
+  readOnly?: boolean;
   onSave: (homes: string[]) => Promise<unknown>;
 }) {
   const saved = homes.join("\n");
@@ -42,30 +44,37 @@ export default function AccountHomes({
   return (
     <Section
       title={label}
-      footer={t(
-        "One {{variable}} folder per line. Your default account is always read.",
-        { variable },
-      )}
+      footer={
+        readOnly
+          ? "星汇目前仅支持查看已配置的账号路径。"
+          : t(
+              "One {{variable}} folder per line. Your default account is always read.",
+              { variable },
+            )
+      }
     >
       <div className="settings-field">
         <textarea
           aria-label={label}
           value={text}
           onChange={(event) => setText(event.target.value)}
+          readOnly={readOnly}
           disabled={pending}
           rows={3}
           spellCheck={false}
           placeholder={placeholder}
         />
-        <div className="settings-actions">
-          <SmallButton
-            variant="default"
-            disabled={pending || text === saved}
-            onClick={() => void save()}
-          >
-            {pending ? t("Saving…") : t("Save")}
-          </SmallButton>
-        </div>
+        {!readOnly && (
+          <div className="settings-actions">
+            <SmallButton
+              variant="default"
+              disabled={pending || text === saved}
+              onClick={() => void save()}
+            >
+              {pending ? t("Saving…") : t("Save")}
+            </SmallButton>
+          </div>
+        )}
       </div>
       {error && <Notice tone="error">{error}</Notice>}
     </Section>

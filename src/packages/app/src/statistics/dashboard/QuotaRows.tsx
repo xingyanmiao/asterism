@@ -49,6 +49,7 @@ const GAP = 10;
 export function QuotaRows({
   rows,
   live,
+  coveredLiveQuotas,
   label,
   vendors,
   theme,
@@ -56,6 +57,7 @@ export function QuotaRows({
 }: {
   rows: QuotaRow[];
   live: Map<string, Quota>;
+  coveredLiveQuotas?: ReadonlySet<string>;
   /** The label column's width, points. */
   label: number;
   /** Agents' names, to name each row's agent; null where the card does. */
@@ -72,10 +74,13 @@ export function QuotaRows({
     null,
   );
   const count = rows[0]?.days.length ?? 0;
-  const plot = Math.max(0, width - label - NOW - GAP * 2);
+  const showLive = rows.some(
+    ({ window }) => !coveredLiveQuotas?.has(window.id),
+  );
+  const plot = Math.max(0, width - label - GAP - (showLive ? NOW + GAP : 0));
   const slot = count ? plot / count : 0;
   const bar = Math.max(2, Math.min(24, slot * 0.6));
-  const columns = `${label}px ${plot}px ${NOW}px`;
+  const columns = `${label}px ${plot}px${showLive ? ` ${NOW}px` : ""}`;
   const day = (at: number, weekday = false) =>
     new Date(at).toLocaleDateString(language, {
       month: "short",
@@ -174,20 +179,22 @@ export function QuotaRows({
                 theme={theme}
                 onHover={(column) => setHovered({ row: index, day: column })}
               />
-              <span
-                style={{
-                  ...number,
-                  fontSize: 12,
-                  fontWeight: 600,
-                  textAlign: "right",
-                  color:
-                    used !== null && used >= 70
-                      ? levelFill(used, theme)
-                      : theme.text,
-                }}
-              >
-                {used !== null ? quotaPercentLabel(used, display) : "—"}
-              </span>
+              {!coveredLiveQuotas?.has(entry.window.id) && (
+                <span
+                  style={{
+                    ...number,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    textAlign: "right",
+                    color:
+                      used !== null && used >= 70
+                        ? levelFill(used, theme)
+                        : theme.text,
+                  }}
+                >
+                  {used !== null ? quotaPercentLabel(used, display) : "—"}
+                </span>
+              )}
             </div>
           );
         })}
@@ -227,7 +234,7 @@ export function QuotaRows({
               </text>
             ))}
           </svg>
-          <span style={{ textAlign: "right" }}>{t("now")}</span>
+          {showLive && <span style={{ textAlign: "right" }}>{t("now")}</span>}
         </div>
       )}
       {hovered && rows[hovered.row] && (

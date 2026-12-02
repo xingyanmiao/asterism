@@ -1,11 +1,12 @@
 import type { Snapshot } from "@agent-hud/protocol";
 import { useState } from "react";
-import { useConstellaHudData } from "../../lib/use-constella-hud-data";
+import type { useConstellaHudData } from "../../lib/use-constella-hud-data";
 import { useAccountReaders } from "../AccountReaders";
 import type { DispatchSettingsState } from "../DispatchSettings";
 import { AddApiKeyDialog } from "./AddApiKeyDialog";
 import { DefaultSupervisor } from "./DefaultSupervisor";
-import { MemberCard } from "./MemberCard";
+import type { UsageTarget } from "../UsageOverview";
+import { MemberCard, type MemberAccountSettings } from "./MemberCard";
 import { resolveActiveSupervisor } from "./helpers";
 import type {
   AgentProfile,
@@ -26,6 +27,8 @@ export function ExtensionsPage({
   snapshot,
   active,
   onOpenUsage,
+  memberAccounts,
+  hud,
   dark,
 }: {
   agents: readonly AgentProfile[];
@@ -36,12 +39,13 @@ export function ExtensionsPage({
   dispatch: DispatchSettingsState;
   snapshot: Snapshot | null;
   active: boolean;
-  onOpenUsage: () => void;
+  onOpenUsage: (target: UsageTarget) => void;
+  memberAccounts: MemberAccountSettings;
+  hud: ReturnType<typeof useConstellaHudData>;
   dark: boolean;
 }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const hud = useConstellaHudData(active);
   const readers = useAccountReaders(hud.refresh);
   const activeSupervisor = resolveActiveSupervisor(supervisor, agents);
 
@@ -99,7 +103,11 @@ export function ExtensionsPage({
             activeSupervisor={activeSupervisor}
             onChange={callbacks.onChangeSupervisor}
           />
-          <section className="constella-members__list" aria-label="成员列表">
+          <section
+            className="constella-members__list"
+            aria-label="成员列表"
+            data-guide="agents-list"
+          >
             {readers.error && <p role="alert">{readers.error}</p>}
             {members.map((member) => {
               const source =
@@ -124,6 +132,8 @@ export function ExtensionsPage({
                   snapshot={snapshot}
                   hud={hud.data}
                   onOpenUsage={onOpenUsage}
+                  memberAccounts={memberAccounts}
+                  active={active}
                 />
               );
             })}

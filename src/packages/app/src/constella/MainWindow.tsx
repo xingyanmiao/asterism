@@ -4,9 +4,13 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentProps,
 } from "react";
+import { GuideLayer } from "../guide/GuideLayer";
+import { openSettingsSteps } from "../guide/steps";
+import type { SettingsStep } from "../guide/plan";
 import { StatisticsWindow } from "../StatisticsWindow";
 import { ChatWindow } from "../chat/ChatWindow";
 import type { Group } from "../chat/types";
@@ -17,13 +21,45 @@ import { PauseDispatch, useDispatchSettings } from "./DispatchSettings";
 import { Extensions, GroupSettings, SaveError } from "./Extensions";
 import { createDefaultRailItems, IconRail } from "./icons/IconRail";
 import { ConstellaSettings, type SettingsGroup } from "./ConstellaSettings";
+import { useConstellaHudData } from "../lib/use-constella-hud-data";
+import { ConstellaUsage, type UsageTarget } from "./UsageOverview";
+import type { MemberAccountSettings } from "./extensions/MemberCard";
 import { useAgentSettings } from "./use-agent-settings";
 import "./main-window.css";
 
 type Page = "hud" | "chat" | "extensions" | "settings" | "profile";
 type Destination = Page | "hud-settings";
 
-type MainWindowProps = ComponentProps<typeof StatisticsWindow> & {
+const guideSteps: SettingsStep[] = [
+  ...openSettingsSteps.filter((step) => step.page === "display"),
+  {
+    id: "agents-page",
+    page: "extensions",
+    anchor: "agents-list",
+    title: ["Members", "成员"],
+    body: [
+      "Open a member’s details to view its accounts and settings.",
+      "打开成员卡片的详情，查看账号和设置。",
+    ],
+  },
+  {
+    id: "valuation-prices",
+    page: "prices",
+    anchor: "valuation-prices",
+    title: ["Valuation prices", "估值单价"],
+    body: [
+      "Expand this section to see the prices used for estimates.",
+      "展开这里查看用量估算所用的单价。",
+    ],
+  },
+];
+
+type MainWindowProps = Omit<
+  ComponentProps<typeof StatisticsWindow>,
+  "overview" | "footer" | "coveredLiveQuotas"
+> & {
+  version: string;
+  memberAccounts: MemberAccountSettings;
   settings: Omit<
     ComponentProps<typeof ConstellaSettings>,
     "group" | "onGroupChange" | "onOpenMembers" | "dispatch"
@@ -38,11 +74,18 @@ export default function MainWindow(props: MainWindowProps) {
   );
 }
 
-function MainWindowContent({ settings, ...props }: MainWindowProps) {
+function MainWindowContent({
+  settings,
+  memberAccounts,
+  version,
+  ...props
+}: MainWindowProps) {
   const { profile } = useProfile();
   const [page, setPage] = useState<Page | null>(() =>
     isTauri() ? null : "chat",
   );
+  const hasSelectedPage = useRef(false);
+  const [usageTarget, setUsageTarget] = useState<UsageTarget | null>(null);
   const [settingsGroup, setSettingsGroup] = useState<SettingsGroup>("general");
   const [groupInfoOpen, setGroupInfoOpen] = useState(false);
   const [chatGroups, setChatGroups] = useState<{
@@ -75,10 +118,18 @@ function MainWindowContent({ settings, ...props }: MainWindowProps) {
   const dispatch = useDispatchSettings();
   const agentSettings = useAgentSettings(needsAgentSettings);
   const selectPage = useCallback((id: Page) => {
+    hasSelectedPage.current = true;
     setGroupInfoOpen(false);
+    if (id !== "hud") setUsageTarget(null);
     setPage(id);
   }, []);
 
+  const usageActive = props.windowActive && page === "hud";
+  const hud = useConstellaHudData(
+    props.windowActive &&
+      !props.demo &&
+      (page === "extensions" || page === "hud"),
+  );
   useEffect(() => {
     if (!isTauri()) return;
     let stopped = false;
@@ -104,7 +155,8 @@ function MainWindowContent({ settings, ...props }: MainWindowProps) {
         if (stopped) return;
         const before = revision;
         const initial = await invoke<Destination>("constella_page");
-        if (!stopped && before === revision) applyDestination(initial);
+        if (!stopped && before === revision && !hasSelectedPage.current)
+          applyDestination(initial);
       })
       .catch(() => {
         if (!stopped) setPage((current) => current ?? "chat");
@@ -117,6 +169,20 @@ function MainWindowContent({ settings, ...props }: MainWindowProps) {
       );
     };
   }, [selectPage]);
+
+  const navigateGuide = useCallback(
+    (destination: string) => {
+      if (destination === "general" || destination === "display") {
+        setSettingsGroup(destination);
+        selectPage("settings");
+      } else if (destination === "extensions" || destination === "agents") {
+        selectPage("extensions");
+      } else if (destination === "prices") {
+        selectPage("hud");
+      }
+    },
+    [selectPage],
+  );
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -187,9 +253,12 @@ function MainWindowContent({ settings, ...props }: MainWindowProps) {
           hidden={page !== "hud"}
           aria-label="用量"
         >
-          <StatisticsWindow
+          <ConstellaUsage
             {...props}
-            windowActive={props.windowActive && page === "hud"}
+            windowActive={usageActive}
+            hud={props.demo ? null : hud.data}
+            prices={settings.settingsProps}
+            target={usageTarget}
           />
         </section>
         {page === "settings" && (
@@ -252,7 +321,12 @@ function MainWindowContent({ settings, ...props }: MainWindowProps) {
               dispatch={dispatch}
               snapshot={props.snapshot}
               active={props.windowActive && !props.demo}
-              onOpenUsage={() => selectPage("hud")}
+              memberAccounts={memberAccounts}
+              hud={hud}
+              onOpenUsage={(target) => {
+                setUsageTarget(target);
+                selectPage("hud");
+              }}
               dark={props.theme === "dark"}
             />
           </section>
@@ -267,6 +341,15 @@ function MainWindowContent({ settings, ...props }: MainWindowProps) {
           </section>
         )}
       </div>
+      {!props.demo && (
+        <GuideLayer
+          snapshot={props.snapshot}
+          settingsProps={settings.settingsProps}
+          version={version}
+          steps={guideSteps}
+          setPage={navigateGuide}
+        />
+      )}
     </div>
   );
 }

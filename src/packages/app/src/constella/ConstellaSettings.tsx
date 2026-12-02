@@ -5,8 +5,6 @@ import {
   type PanelServices,
 } from "@agent-hud/hud/PanelContext";
 import { Toaster } from "sonner";
-import { GuideLayer } from "../guide/GuideLayer";
-import { openSettingsSteps } from "../guide/steps";
 import type { NativeHUDMonitor } from "../lib/use-hud-geometry";
 import { LoadingState } from "../LoadingState";
 import { DisplayPane } from "../settings/DisplayPane";
@@ -33,7 +31,6 @@ const groups = {
 
 export type SettingsGroup = keyof typeof groups;
 const groupIds = Object.keys(groups) as SettingsGroup[];
-const guideSteps = openSettingsSteps.filter((step) => step.page === "display");
 
 export function ConstellaSettings({
   group,
@@ -164,18 +161,6 @@ export function ConstellaSettings({
               </div>
             </div>
           </div>
-          {!localOnly && (
-            <GuideLayer
-              snapshot={settingsProps?.snapshot ?? null}
-              settingsProps={settingsProps}
-              version={null}
-              steps={guideSteps}
-              setPage={(page) => {
-                if (page === "general" || page === "display")
-                  onGroupChange(page);
-              }}
-            />
-          )}
           <Toaster theme={theme} position="bottom-right" />
         </div>
       </TooltipProvider>

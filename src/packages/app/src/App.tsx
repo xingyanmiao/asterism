@@ -286,6 +286,12 @@ function AppContent({
       constellaMain ? (
         <ConstellaMain
           {...statisticsView}
+          version={version}
+          memberAccounts={{
+            action: act,
+            layout: config.panelLayout,
+            onLayout: setLayout,
+          }}
           settings={{
             theme,
             error,

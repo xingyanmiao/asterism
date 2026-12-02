@@ -472,179 +472,25 @@
   color: var(--prof-danger);
 }
 
-/* ── Group Picker ──────────────────────────────────────────────────────── */
+/* ── Group Memory Moved Note ───────────────────────────────────────────── */
 
-.constella-profile__group-picker {
-  min-width: 200px;
-  max-width: 300px;
-  flex: 0 1 240px;
-}
-
-.constella-profile__select-wrap {
-  position: relative;
-  width: 100%;
-}
-
-.constella-profile__select-wrap::after {
-  content: "";
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid var(--prof-muted);
-  border-bottom: 1.5px solid var(--prof-muted);
-  transform: translateY(-65%) rotate(45deg);
-  pointer-events: none;
-}
-
-.constella-profile__select {
-  appearance: none;
-  -webkit-appearance: none;
-  height: 36px;
-  padding: 0 32px 0 11px;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-/* ── Group Memory Sub-blocks & AI Notes ────────────────────────────────── */
-
-.constella-profile__group-body {
+.constella-profile__moved-note {
   display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.constella-profile__subblock {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.constella-profile__subblock--notes {
-  padding-top: 16px;
-  border-top: 1px solid var(--prof-line);
-}
-
-.constella-profile__sub-title-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--prof-brand);
-}
-
-.constella-profile__sub-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--prof-ink);
-}
-
-.constella-profile__empty {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--prof-muted);
-}
-
-.constella-profile__empty-box {
-  padding: 18px 16px;
-  border-radius: 11px;
-  border: 1px dashed var(--prof-line-strong);
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 14px;
+  border-radius: 12px;
   background: var(--prof-subtle);
+  border: 1px solid var(--prof-line);
   color: var(--prof-muted);
   font-size: 12.5px;
   line-height: 1.55;
-  text-align: center;
 }
 
-.constella-profile__notes {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.constella-profile__note {
-  padding: 11px 13px;
-  border-radius: 11px;
-  background: var(--prof-subtle);
-  border: 1px solid var(--prof-line);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  transition: border-color 120ms ease;
-}
-
-.constella-profile__note[data-confirming="true"] {
-  border-color: color-mix(in srgb, var(--prof-danger) 42%, var(--prof-line));
-}
-
-.constella-profile__note-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 32px;
-}
-
-.constella-profile__note-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-  min-width: 0;
-}
-
-.constella-profile__note-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
+.constella-profile__moved-note svg {
   flex-shrink: 0;
-}
-
-.constella-profile__note-author {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--prof-ink);
-}
-
-.constella-profile__note-time {
-  font-size: 11.5px;
-  color: var(--prof-muted);
-}
-
-.constella-profile__note-text {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.58;
-  color: var(--prof-ink-secondary);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.constella-profile__confirm-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin-top: 4px;
-  padding-top: 9px;
-  border-top: 1px solid color-mix(in srgb, var(--prof-danger) 24%, var(--prof-line));
-}
-
-.constella-profile__confirm-msg {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--prof-danger);
-}
-
-.constella-profile__confirm-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  margin-top: 2px;
+  color: var(--prof-brand);
 }
 
 /* ── Action Bar & Buttons (All targets >= 32×32) ───────────────────────── */

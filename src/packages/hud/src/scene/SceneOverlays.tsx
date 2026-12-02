@@ -98,6 +98,7 @@ export function SceneOverlays({
       <ConstellaEnvelopes
         placements={envelopePlacements}
         openedVendor={openedEnvelopeVendor}
+        edge={edge}
         dragging={dragging}
         light={light}
         reduceMotion={reduceMotion}

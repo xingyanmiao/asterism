@@ -17,9 +17,11 @@ export default function AntigravityAccounts({
   t,
   settings,
   action,
+  readOnly = false,
 }: {
   t: Translate;
   settings: string[];
+  readOnly?: boolean;
   action: (
     method: NativeMethod,
     params?: Record<string, unknown>,
@@ -33,6 +35,7 @@ export default function AntigravityAccounts({
   latestAction.current = action;
   useEffect(() => setText(saved), [saved]);
   useEffect(() => {
+    if (readOnly) return;
     let active = true;
     void latestAction.current("antigravity_cli_status").then(
       (value) => {
@@ -45,7 +48,7 @@ export default function AntigravityAccounts({
     return () => {
       active = false;
     };
-  }, []);
+  }, [readOnly]);
   const paths = () => [
     ...new Set(
       text
@@ -83,43 +86,50 @@ export default function AntigravityAccounts({
   return (
     <Section
       title={label}
-      footer={t(
-        "One settings.json per line. Restart the CLI after connecting; removing a path undoes the change.",
-      )}
+      footer={
+        readOnly
+          ? "星汇目前仅支持查看已配置的账号路径。"
+          : t(
+              "One settings.json per line. Restart the CLI after connecting; removing a path undoes the change.",
+            )
+      }
     >
       <div className="settings-field">
         <textarea
           aria-label={label}
           value={text}
           onChange={(event) => setText(event.target.value)}
-          disabled={pending || !ready}
+          readOnly={readOnly}
+          disabled={!readOnly && (pending || !ready)}
           rows={3}
           spellCheck={false}
           placeholder="~/.gemini/antigravity-cli/settings.json"
         />
-        <div className="settings-actions">
-          {gate(
-            <SmallButton
-              disabled={addDefaultOff}
-              onClick={() =>
-                setText([...paths(), status!.defaultSettings].join("\n"))
-              }
-            >
-              {t("Add default")}
-            </SmallButton>,
-            addDefaultOff,
-          )}
-          {gate(
-            <SmallButton
-              variant="default"
-              disabled={connectOff}
-              onClick={() => void save()}
-            >
-              {pending ? t("Saving…") : t("Connect")}
-            </SmallButton>,
-            connectOff,
-          )}
-        </div>
+        {!readOnly && (
+          <div className="settings-actions">
+            {gate(
+              <SmallButton
+                disabled={addDefaultOff}
+                onClick={() =>
+                  setText([...paths(), status!.defaultSettings].join("\n"))
+                }
+              >
+                {t("Add default")}
+              </SmallButton>,
+              addDefaultOff,
+            )}
+            {gate(
+              <SmallButton
+                variant="default"
+                disabled={connectOff}
+                onClick={() => void save()}
+              >
+                {pending ? t("Saving…") : t("Connect")}
+              </SmallButton>,
+              connectOff,
+            )}
+          </div>
+        )}
       </div>
       {status?.notice && <Notice>{status.notice}</Notice>}
       {error && <Notice tone="error">{error}</Notice>}

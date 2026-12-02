@@ -33,6 +33,9 @@ export function StatisticsWindow({
   error,
   refresh,
   sourceMenu,
+  overview,
+  footer,
+  coveredLiveQuotas,
 }: {
   snapshot: Snapshot | null;
   theme: "dark" | "light";
@@ -45,6 +48,9 @@ export function StatisticsWindow({
   error: string | null;
   refresh: () => Promise<unknown>;
   sourceMenu: ReactNode;
+  overview?: ReactNode;
+  footer?: ReactNode;
+  coveredLiveQuotas?: ReadonlySet<string>;
 }) {
   const t = useT();
   const { language } = useFormat();
@@ -109,6 +115,7 @@ export function StatisticsWindow({
           </Tabs>
           <div>{sourceMenu}</div>
         </header>
+        {overview}
         {snapshot ? (
           <ViewErrorBoundary onReset={() => setSelectedSession(null)}>
             <Suspense
@@ -122,6 +129,7 @@ export function StatisticsWindow({
                 <Statistics
                   snapshot={snapshot}
                   light={theme === "light"}
+                  coveredLiveQuotas={coveredLiveQuotas}
                   action={act}
                   active={windowActive && statisticsTab === "tokens"}
                   onSelectSession={(session) => {
@@ -161,6 +169,7 @@ export function StatisticsWindow({
             onRetry={() => void refresh()}
           />
         )}
+        {footer}
         <Toaster theme={theme} />
       </div>
     </TooltipProvider>

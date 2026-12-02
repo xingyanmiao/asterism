@@ -54,7 +54,11 @@ export function AgentCards({
   highlightedVendor: string | null;
   billing: BillingAccount[];
   /** Each quota window's days, for the cards of the agents they belong to. */
-  quota?: { rows: QuotaRow[]; live: Map<string, Quota> };
+  quota?: {
+    rows: QuotaRow[];
+    live: Map<string, Quota>;
+    coveredLiveQuotas?: ReadonlySet<string>;
+  };
   /** Agents' names, for the cards of quota alone. */
   names: Map<string, string>;
   /** The range's and the quota's answers, while a filter change waits. */
@@ -168,6 +172,7 @@ export function AgentCards({
                       vendorKey(entry.window.vendor) === vendorKey(provider.id),
                   ),
                   live: quota.live,
+                  coveredLiveQuotas: quota.coveredLiveQuotas,
                 }
               }
             />
@@ -180,6 +185,7 @@ export function AgentCards({
                 name={names.get(vendor) ?? vendor}
                 rows={rows}
                 live={quota.live}
+                coveredLiveQuotas={quota.coveredLiveQuotas}
                 pending={pending.quota}
                 theme={theme}
                 light={light}

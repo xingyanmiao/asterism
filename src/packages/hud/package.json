@@ -16,6 +16,7 @@
     "./PanelContext": "./src/PanelContext.tsx",
     "./bots/mark-director": "./src/bots/mark-director.ts",
     "./constella-hud-data": "./src/constella-hud-data.ts",
+    "./constella-value-format": "./src/constella-value-format.ts",
     "./geometry": "./src/geometry.ts",
     "./ground": "./src/ground.tsx",
     "./model": "./src/model.ts",

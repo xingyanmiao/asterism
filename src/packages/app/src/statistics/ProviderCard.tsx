@@ -47,7 +47,11 @@ export const ProviderCard = memo(function ProviderCard({
   highlighted?: boolean;
   billing?: BillingAccount[];
   /** This agent's quota windows, day by day. */
-  quota?: { rows: QuotaRow[]; live: Map<string, Quota> };
+  quota?: {
+    rows: QuotaRow[];
+    live: Map<string, Quota>;
+    coveredLiveQuotas?: ReadonlySet<string>;
+  };
   /** The answers it waits for when a filter changes. */
   pending?: (Pending | null)[];
 }) {
@@ -273,6 +277,7 @@ export const ProviderCard = memo(function ProviderCard({
               <QuotaRows
                 rows={quota.rows}
                 live={quota.live}
+                coveredLiveQuotas={quota.coveredLiveQuotas}
                 label={perRow >= 3 ? 64 : 84}
                 vendors={null}
                 theme={theme}

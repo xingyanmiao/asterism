@@ -22,6 +22,8 @@ import { CopilotQuota } from "./CopilotQuota";
 import type { Perform } from "./use-perform";
 
 export function AgentAccounts({
+  className = "agents-detail-rest",
+  constella = false,
   t,
   snapshot,
   source,
@@ -32,6 +34,8 @@ export function AgentAccounts({
   perform,
   pending,
 }: {
+  className?: string;
+  constella?: boolean;
   t: Translate;
   snapshot: Snapshot;
   source: Provider;
@@ -48,41 +52,17 @@ export function AgentAccounts({
   return (
     // The agent's data is read while any of its clients is on.
     <div
-      className={`agents-detail-rest${source.enabled ? "" : " is-off"}`}
-      inert={!source.enabled}
+      className={`${className}${source.enabled ? "" : " is-off"}`}
+      inert={!constella && !source.enabled}
     >
-      {source.id === "codex" && (
-        <AccountHomes
-          t={t}
-          label={t("More Codex accounts")}
-          variable="CODEX_HOME"
-          placeholder="~/.codex-work"
-          homes={snapshot.settings.codexHomes ?? []}
-          onSave={(homes) =>
-            action("set_setting", { key: "codexHomes", value: homes })
-          }
-        />
-      )}
-      {source.id === "claude" && (
-        <AccountHomes
-          t={t}
-          label={t("More Claude Code accounts")}
-          variable="CLAUDE_CONFIG_DIR"
-          placeholder="~/.claude-work"
-          homes={snapshot.settings.claudeHomes ?? []}
-          onSave={(homes) =>
-            action("set_setting", { key: "claudeHomes", value: homes })
-          }
-        />
-      )}
-      {source.id === "antigravity" && (
-        <AntigravityAccounts
-          t={t}
-          settings={snapshot.settings.antigravityCliSettings ?? []}
-          action={action}
-        />
-      )}
-      {source.id === "copilot" && (
+      <AgentAccountPaths
+        t={t}
+        snapshot={snapshot}
+        providerId={source.id}
+        action={action}
+        readOnly={constella}
+      />
+      {!constella && source.id === "copilot" && (
         <CopilotQuota
           t={t}
           snapshot={snapshot}
@@ -91,14 +71,16 @@ export function AgentAccounts({
           pending={pending}
         />
       )}
-      <AgentQuotaReading
-        t={t}
-        snapshot={snapshot}
-        source={source}
-        action={action}
-        perform={perform}
-        pending={pending}
-      />
+      {!constella && (
+        <AgentQuotaReading
+          t={t}
+          snapshot={snapshot}
+          source={source}
+          action={action}
+          perform={perform}
+          pending={pending}
+        />
+      )}
       <PanelBlocks
         t={t}
         snapshot={snapshot}
@@ -118,20 +100,74 @@ export function AgentAccounts({
         />
       )}
       <AgentRelays t={t} snapshot={snapshot} source={source} />
-      <AgentWebSignIn
-        t={t}
-        source={source}
-        action={action}
-        perform={perform}
-        pending={pending}
-      />
-      <Connection
-        t={t}
-        source={source}
-        action={action}
-        perform={perform}
-        pending={pending}
-      />
+      {!constella && (
+        <>
+          <AgentWebSignIn
+            t={t}
+            source={source}
+            action={action}
+            perform={perform}
+            pending={pending}
+          />
+          <Connection
+            t={t}
+            source={source}
+            action={action}
+            perform={perform}
+            pending={pending}
+          />
+        </>
+      )}
     </div>
+  );
+}
+
+export function AgentAccountPaths({
+  t,
+  snapshot,
+  providerId,
+  action,
+  readOnly,
+}: Pick<Parameters<typeof AgentAccounts>[0], "t" | "snapshot" | "action"> & {
+  providerId: string;
+  readOnly?: boolean;
+}) {
+  return (
+    <>
+      {providerId === "codex" && (
+        <AccountHomes
+          t={t}
+          readOnly={readOnly}
+          label={t("More Codex accounts")}
+          variable="CODEX_HOME"
+          placeholder="~/.codex-work"
+          homes={snapshot.settings.codexHomes ?? []}
+          onSave={(homes) =>
+            action("set_setting", { key: "codexHomes", value: homes })
+          }
+        />
+      )}
+      {providerId === "claude" && (
+        <AccountHomes
+          t={t}
+          readOnly={readOnly}
+          label={t("More Claude Code accounts")}
+          variable="CLAUDE_CONFIG_DIR"
+          placeholder="~/.claude-work"
+          homes={snapshot.settings.claudeHomes ?? []}
+          onSave={(homes) =>
+            action("set_setting", { key: "claudeHomes", value: homes })
+          }
+        />
+      )}
+      {providerId === "antigravity" && (
+        <AntigravityAccounts
+          t={t}
+          readOnly={readOnly}
+          settings={snapshot.settings.antigravityCliSettings ?? []}
+          action={action}
+        />
+      )}
+    </>
   );
 }

@@ -1,12 +1,14 @@
-import { MessageSquare, Search } from "lucide-react";
+import { Info, MessageSquare, Search } from "lucide-react";
 import * as React from "react";
 import { Composer } from "./Composer";
 import { groupAvatarTone, groupInitials } from "./format";
 import { GroupList } from "./GroupList";
 import { MessageList } from "./MessageList";
+import { GroupInfoDrawerContext } from "./group-info-context";
 import type { ChatCallbacks, Group, Member, Message } from "./types";
 import "./chat.css";
 import "./chat-overview.css";
+import "./group-info-drawer.css";
 
 const NARROW_PX = 1080;
 
@@ -17,6 +19,8 @@ export interface ChatLayoutProps {
   renderOverview?: (group: Group) => React.ReactNode;
   renderStatusStrip?: (group: Group, overviewOpen: boolean) => React.ReactNode;
   onOpenGroupInfo?: () => void;
+  groupInfoOpen?: boolean;
+  groupInfo?: React.ReactNode;
   headerAction?: React.ReactNode;
   callbacks: ChatCallbacks;
   /** Override members; default = active group's members. */
@@ -40,6 +44,8 @@ export function ChatLayout({
   renderOverview,
   renderStatusStrip,
   onOpenGroupInfo,
+  groupInfoOpen = false,
+  groupInfo,
   headerAction,
   callbacks,
   members: membersProp,
@@ -60,9 +66,25 @@ export function ChatLayout({
   const [localHighlight, setLocalHighlight] = React.useState<string | null>(
     null,
   );
+  const closeGroupInfoRef = React.useRef<(() => void) | null>(null);
+  const registerGroupInfoClose = React.useCallback(
+    (close: (() => void) | null) => {
+      closeGroupInfoRef.current = close;
+    },
+    [],
+  );
 
   const activeGroup = groups.find((g) => g.id === activeGroupId) ?? null;
   const members = membersProp ?? activeGroup?.members ?? [];
+  const showGroupInfo = Boolean(groupInfoOpen && groupInfo);
+  const drawerContext = React.useMemo(
+    () => ({
+      narrow,
+      light: light ?? !dark,
+      registerClose: registerGroupInfoClose,
+    }),
+    [narrow, light, dark, registerGroupInfoClose],
+  );
 
   React.useEffect(() => {
     const el = rootRef.current;
@@ -115,12 +137,21 @@ export function ChatLayout({
   ]
     .filter(Boolean)
     .join(" ");
+  const toggleGroupInfo = () => {
+    if (showGroupInfo && closeGroupInfoRef.current) {
+      closeGroupInfoRef.current();
+    } else {
+      setOverviewGroup(undefined);
+      onOpenGroupInfo?.();
+    }
+  };
 
   return (
     <div ref={rootRef} className={rootClass} data-slot="chat-layout">
       <div
         className="constella-chat__shell"
         data-narrow={narrow ? "true" : "false"}
+        data-info-open={showGroupInfo ? "true" : "false"}
       >
         <GroupList
           groups={groups}
@@ -165,10 +196,13 @@ export function ChatLayout({
               {activeGroup && onOpenGroupInfo && (
                 <button
                   type="button"
-                  className="constella-dispatch-pause"
-                  onClick={onOpenGroupInfo}
+                  className="constella-chat__info-btn"
+                  data-active={showGroupInfo ? "true" : "false"}
+                  aria-expanded={showGroupInfo}
+                  onClick={toggleGroupInfo}
                 >
-                  群信息
+                  <Info size={14} aria-hidden="true" />
+                  <span>群信息</span>
                 </button>
               )}
               {activeGroup && (
@@ -184,6 +218,7 @@ export function ChatLayout({
                       type="button"
                       onClick={() => {
                         if (menu.current) menu.current.open = false;
+                        closeGroupInfoRef.current?.();
                         setOverviewGroup(activeGroup.id);
                       }}
                     >
@@ -246,6 +281,25 @@ export function ChatLayout({
             </div>
           )}
         </div>
+
+        {showGroupInfo && (
+          <GroupInfoDrawerContext.Provider value={drawerContext}>
+            {narrow && (
+              <button
+                type="button"
+                className="constella-chat__drawer-backdrop"
+                aria-label="关闭群信息"
+                onClick={() => closeGroupInfoRef.current?.()}
+              />
+            )}
+            <div
+              className="constella-chat__info-slot"
+              data-narrow={String(narrow)}
+            >
+              {groupInfo}
+            </div>
+          </GroupInfoDrawerContext.Provider>
+        )}
 
         {activeGroup && overviewGroup === activeGroup.id && (
           <>
