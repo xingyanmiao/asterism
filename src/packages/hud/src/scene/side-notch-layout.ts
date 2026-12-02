@@ -199,7 +199,7 @@ export function sideNotchExpandedSize(
     : 0;
   const padLeft = 12;
   const padRight = numbers ? 14 : 12;
-  const labelGap = 10;
+  const labelGap = 6;
   const depth =
     padLeft +
     SIDE_NOTCH_EXPANDED_MARK_V +
@@ -249,7 +249,7 @@ export function sideNotchExpandedMetrics(
   );
   const bar =
     style === "bars" ? (horizontal ? 36 : Math.round(mark * 1.09)) : 0;
-  const labelGap = horizontal ? 4 : 10;
+  const labelGap = horizontal ? 4 : 6;
   const labels = vendors.map((v) =>
     numbers ? measureText(meterLabel(v, display), font) : 0,
   );

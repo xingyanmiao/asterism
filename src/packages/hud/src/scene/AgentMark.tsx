@@ -108,7 +108,7 @@ export function AgentMark({
           lineHeight: stacked ? 1.25 : undefined,
           fontVariantNumeric: "tabular-nums",
           whiteSpace: "nowrap",
-          textAlign: stacked ? "center" : "right",
+          textAlign: stacked ? "center" : metrics.sideNotch ? "left" : "right",
           minWidth: horizontal(edge) ? undefined : metrics.label,
         }}
       >
