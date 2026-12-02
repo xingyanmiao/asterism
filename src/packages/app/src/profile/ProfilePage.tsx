@@ -966,7 +966,7 @@ export function ProfilePage({
                       <h3 className="constella-profile__sub-title">AI 记下的</h3>
                     </div>
                     <span className="constella-profile__counter">
-                      {displayNotes.length}/{PROFILE_LIMITS.notesKept}
+                      {displayNotes.length}/{PROFILE_LIMITS.notesKept} 条
                     </span>
                   </div>
 

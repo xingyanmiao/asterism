@@ -53,6 +53,18 @@ function estimateBase64Bytes(base64: string): number {
   return Math.floor((base64.length * 3) / 4) - padding;
 }
 
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      typeof reader.result === "string"
+        ? resolve(reader.result)
+        : reject(new Error("无法读取这张图片，请换一张试试。"));
+    reader.onerror = () => reject(new Error("无法读取这张图片，请换一张试试。"));
+    reader.readAsDataURL(file);
+  });
+}
+
 function loadImageFromUrl(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -77,9 +89,10 @@ export async function prepareAvatarBase64(file: File): Promise<string> {
     throw new Error("原图超过 10 MB，请选择小一点的图片。");
   }
 
-  const objectUrl = URL.createObjectURL(file);
-  try {
-    const img = await loadImageFromUrl(objectUrl);
+  // Read as a data: URL. The app's CSP allows data: images but not blob: URLs.
+  const sourceUrl = await readFileAsDataUrl(file);
+  {
+    const img = await loadImageFromUrl(sourceUrl);
     const width = img.naturalWidth;
     const height = img.naturalHeight;
     if (width <= 0 || height <= 0) {
@@ -111,7 +124,5 @@ export async function prepareAvatarBase64(file: File): Promise<string> {
       throw new Error("裁剪后的 PNG 体积超过限制，请换一张细节更简洁的图片。");
     }
     return base64;
-  } finally {
-    URL.revokeObjectURL(objectUrl);
   }
 }
