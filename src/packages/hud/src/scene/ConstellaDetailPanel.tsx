@@ -1,5 +1,5 @@
 // Layer 3 (Click Detail Panel): header + Back button, quota windows with reset
-// countdown + exact time, 24h/14d token histogram + official API list-price estimate.
+// countdown + full-value estimate, 24h/14d token histogram, and plan value card.
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import type { Snapshot } from "@agent-hud/protocol";
 import type { ConstellaHudAgent } from "../constella-hud-data";
@@ -7,6 +7,7 @@ import { isConstellaUnavailableStatus } from "../constella-hud-logic";
 import { useGround } from "../ground";
 import { HUDArtwork } from "../HUDArtwork";
 import { hudPalette } from "../tokens";
+import { ConstellaPlanValueCard } from "./ConstellaPlanValueCard";
 import { ConstellaQuotaList } from "./ConstellaQuotaList";
 import { ConstellaTokenHistogram } from "./ConstellaTokenHistogram";
 
@@ -146,6 +147,7 @@ export function ConstellaDetailPanel({
           light={light}
           active={active}
         />
+        <ConstellaPlanValueCard planValue={agent.planValue} light={light} />
       </div>
 
       <footer

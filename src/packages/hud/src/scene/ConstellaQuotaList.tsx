@@ -1,5 +1,5 @@
 // Quota windows, balances, or status section inside the Constella detail panel.
-import { useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import {
   quotaPercent,
   quotaPercentLabel,
@@ -12,6 +12,7 @@ import type {
   ConstellaQuotaWindow,
 } from "../constella-hud-data";
 import { formatConstellaReset } from "../constella-detail-logic";
+import { formatQuotaFullValue } from "../constella-value-format";
 import {
   constellaBalanceLevel,
   constellaGroupShortTitle,
@@ -62,6 +63,8 @@ export function ConstellaQuotaList({
   const colors = hudPalette(ground);
   const { language, quotaDisplay } = useFormat();
   const timeZone = systemTimeZone();
+  const tooltipPrefix = useId();
+  const [hoveredEstimate, setHoveredEstimate] = useState<string | null>(null);
   const groups = useMemo(() => groupWindows(agent.windows), [agent.windows]);
   const fullBalance = balanceText(agent.balances, language, false);
   const isOpenCodeFree =
@@ -111,12 +114,13 @@ export function ConstellaQuotaList({
               const txtColor = known
                 ? levelText(toBarLevel(level), ground)
                 : colors.secondary;
+              const rowKey = row.id || `${group.id}-${index}`;
               const reset = formatConstellaReset(row.resetAt, now, timeZone);
+              const estimate = formatQuotaFullValue(row, language);
+              const estimateHovered = hoveredEstimate === rowKey;
+              const tooltipId = `${tooltipPrefix}-${rowKey}`;
               return (
-                <div
-                  key={row.id || `${group.id}-${index}`}
-                  style={{ display: "grid", gap: 3 }}
-                >
+                <div key={rowKey} style={{ display: "grid", gap: 3 }}>
                   <div
                     style={{
                       display: "flex",
@@ -178,6 +182,74 @@ export function ConstellaQuotaList({
                   >
                     {reset.text}
                   </div>
+                  {estimate && (
+                    <div
+                      className="hud-constella-quota-estimate"
+                      data-quality={estimate.quality}
+                      style={{
+                        position: "relative",
+                        paddingLeft: 15,
+                        fontSize: 10.5,
+                        lineHeight: 1.4,
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
+                      <span
+                        tabIndex={0}
+                        aria-describedby={
+                          estimateHovered ? tooltipId : undefined
+                        }
+                        onPointerEnter={() => setHoveredEstimate(rowKey)}
+                        onPointerLeave={() =>
+                          setHoveredEstimate((prev) =>
+                            prev === rowKey ? null : prev,
+                          )
+                        }
+                        onFocus={() => setHoveredEstimate(rowKey)}
+                        onBlur={() =>
+                          setHoveredEstimate((prev) =>
+                            prev === rowKey ? null : prev,
+                          )
+                        }
+                        style={{
+                          display: "inline-block",
+                          cursor: "help",
+                          color: estimate.muted
+                            ? colors.tertiary
+                            : colors.secondary,
+                          borderBottom: `1px dotted ${
+                            estimate.muted ? colors.tertiary : colors.secondary
+                          }`,
+                        }}
+                      >
+                        {estimate.text}
+                      </span>
+                      {estimateHovered && (
+                        <div
+                          id={tooltipId}
+                          role="tooltip"
+                          style={{
+                            position: "absolute",
+                            top: "calc(100% + 4px)",
+                            left: 15,
+                            right: 0,
+                            zIndex: 6,
+                            pointerEvents: "none",
+                            padding: "5px 8px",
+                            borderRadius: 6,
+                            fontSize: 10,
+                            lineHeight: 1.45,
+                            fontVariantNumeric: "tabular-nums",
+                            background: light ? "#1c1c1e" : "#f5f5f7",
+                            color: light ? "#ffffff" : "#1c1c1e",
+                            boxShadow: "0 4px 12px rgba(0,0,0,0.22)",
+                          }}
+                        >
+                          {estimate.tooltip}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}
