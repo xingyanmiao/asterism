@@ -5,6 +5,7 @@ const readers = {
   cursor: "Cursor",
   grokBot: "Grok Bot",
   deepseek: "DeepSeek Harness",
+  claude: "Claude 桌面 App",
 } as const;
 
 type Reader = keyof typeof readers;

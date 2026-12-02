@@ -14,7 +14,7 @@
 //! what it was: a signed-out Claude Code is still told to sign in again.
 use super::desktop_usage::{desktop_is_claude_codes, from_desktop, with_desktop};
 use super::engine_usage::{from_engine, EngineUnread};
-use super::quota_windows::{plan_reading, profile_plan, windows};
+use super::quota_windows::{identity, plan_reading, profile_plan, windows};
 use super::usage_record;
 use crate::account::{
     append_notice, merge, read_json, variable, Host, Provider, Reading, StatusPage, Unread,
@@ -62,16 +62,34 @@ pub fn read_local_usage(host: &dyn Host) -> Reading {
     };
     let config = global_config(host, &folder);
     let now = chrono::Utc::now().timestamp_millis();
-    let Some(record) = usage_record::read(&config, now) else {
-        return Reading::empty("claude");
-    };
-    let Some(mut reading) = recorded(host, &folder, &config["oauthAccount"], &record) else {
-        return Reading::empty("claude");
-    };
-    if !record.fresh(now) {
-        stale(&mut reading);
+    let profile = &config["oauthAccount"];
+    if let Some(record) = usage_record::read(&config, now) {
+        if let Some(mut reading) = recorded(host, &folder, profile, &record) {
+            if !record.fresh(now) {
+                stale(&mut reading);
+            }
+            return reading;
+        }
     }
-    reading
+    if identity(profile).is_some() {
+        return plan_reading(
+            host,
+            Vec::new(),
+            profile,
+            profile_plan(profile),
+            &folder.path,
+        );
+    }
+    Reading::empty("claude")
+}
+
+/// Read Claude Desktop's windows with its own sign-in, without starting Claude Code.
+pub fn read_desktop_usage(host: &dyn Host) -> Option<Result<Reading, Unread>> {
+    let folder = Folder {
+        path: config_dir(host),
+        added: false,
+    };
+    super::desktop_usage::from_desktop(host, &folder)
 }
 
 /// The account a folder's `.claude.json` names.

@@ -10,6 +10,12 @@ test("Constella keeps both Antigravity groups and buckets local token usage", as
       {
         id: "antigravity",
         status: "已安装",
+        planValue: {
+          apiValueUSD: 24,
+          monthlyUSD: 20,
+          ratio: 1.2,
+          partial: true,
+        },
         quotas: [
           {
             group: "Claude and GPT models",
@@ -21,6 +27,9 @@ test("Constella keeps both Antigravity groups and buckets local token usage", as
             group: "Gemini Models",
             windowDurationSeconds: 18000,
             usedPercent: 59,
+            spentUSD: 5.9,
+            fullValueUSD: 10,
+            estimateQuality: "estimated",
             resetAt: timestamp,
           },
         ],
@@ -44,6 +53,10 @@ test("Constella keeps both Antigravity groups and buckets local token usage", as
   const [neon, cursor] = data.agents;
   assert.equal(neon.iconKey, "antigravity");
   assert.equal(neon.fiveHour?.usedPercent, 59);
+  assert.equal(neon.fiveHour?.spentUSD, 5.9);
+  assert.equal(neon.fiveHour?.fullValueUSD, 10);
+  assert.equal(neon.fiveHour?.estimateQuality, "estimated");
+  assert.deepEqual(neon.planValue, response.agents[0].planValue);
   assert.equal(neon.windows.length, 2);
   assert.deepEqual(neon.tokenUsage.hourly, [
     { at: Date.parse(timestamp), tokens: 5 },

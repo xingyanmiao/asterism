@@ -16,6 +16,10 @@ const LOCAL_QUERIES: &[&str] = &[
 ];
 
 impl Runtime {
+    pub fn constella_values(&mut self, agents: &mut [Value], now: i64) {
+        self.core.constella_values(agents, now);
+    }
+
     /// Read the facts the application already owns, without advancing ingestion
     /// or applying a newly completed account job as a side effect of an MCP call.
     pub fn local_query(&mut self, method: &str, params: Value) -> Result<Value, String> {

@@ -146,12 +146,24 @@ impl View {
         now: i64,
         keep: impl Fn(&str, &str) -> bool,
     ) -> (Recent, Option<i64>) {
+        self.spent_matching(sources, since, now, |source, model| {
+            !model.contains('#') && keep(source, model)
+        })
+    }
+
+    /// The same price projection with a caller-supplied model and route filter.
+    pub fn spent_matching(
+        &self,
+        sources: &[&str],
+        since: i64,
+        now: i64,
+        keep: impl Fn(&str, &str) -> bool,
+    ) -> (Recent, Option<i64>) {
         let mut spent = Recent::default();
         for bucket in self.buckets.iter().filter(|bucket| {
             bucket.at >= since
                 && bucket.at <= now
                 && sources.contains(&bucket.source.as_str())
-                && !bucket.model.contains('#')
                 && keep(&bucket.source, &bucket.model)
         }) {
             let tokens = bucket.usage.total();

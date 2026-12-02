@@ -201,9 +201,22 @@ impl Host for AccountContext {
         agent_hud_agents::sqlite::rows(path, sql, params, wait)
     }
     fn read_own(&self, name: &str, limit: u64) -> Answer<Vec<u8>> {
+        if self.constella_reader == Some("claude") && name == "claude-desktop-reading.json" {
+            return super::constella::CLAUDE_MEMO
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone()
+                .map_or(Answer::Missing, Answer::Found);
+        }
         self.read_file(&self.data_dir.join(name), limit)
     }
     fn write_own(&self, name: &str, bytes: &[u8]) -> Result<(), String> {
+        if self.constella_reader == Some("claude") && name == "claude-desktop-reading.json" {
+            *super::constella::CLAUDE_MEMO
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = Some(bytes.to_vec());
+            return Ok(());
+        }
         fs::create_dir_all(&self.data_dir).map_err(|error| error.to_string())?;
         fs::write(self.data_dir.join(name), bytes).map_err(|error| error.to_string())
     }

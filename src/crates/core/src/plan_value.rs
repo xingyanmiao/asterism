@@ -90,10 +90,6 @@ impl AgentHudCore {
         let keep = |source: &str, model: &str| {
             hidden.is_empty() || !hidden.contains(&model_id(source, model))
         };
-        let now = Utc::now().timestamp_millis();
-        let since = now - VALUE_MS;
-        let db = self.database.as_ref().ok_or("Plan value is unavailable")?;
-        let pending = self.pending_meter_bounds();
         let accounts = self
             .accounts
             .accounts
@@ -106,6 +102,24 @@ impl AgentHudCore {
                     .is_some()
             })
             .collect::<Vec<_>>();
+        self.plan_value_for(
+            &accounts,
+            &self.accounts.quotas,
+            Utc::now().timestamp_millis(),
+            keep,
+        )
+    }
+
+    pub(crate) fn plan_value_for(
+        &self,
+        accounts: &[&Value],
+        quotas: &[Value],
+        now: i64,
+        keep: impl Fn(&str, &str) -> bool,
+    ) -> Result<Value, String> {
+        let since = now - VALUE_MS;
+        let db = self.database.as_ref().ok_or("Plan value is unavailable")?;
+        let pending = self.pending_meter_bounds();
         // One window's readings of the last 30 days, by the table's key.
         let read = |id: &str| -> rusqlite::Result<Vec<(i64, f64, Option<String>)>> {
             let mut statement = db.prepare_cached(
@@ -124,18 +138,23 @@ impl AgentHudCore {
             samples
         };
         let mut rows = Vec::new();
-        for account in &accounts {
+        for account in accounts {
             let provider = account["provider"].as_str().unwrap_or_default();
-            let catalog = plans::catalog(provider).ok_or("A plan catalog went missing")?;
+            let catalog = plans::catalog(provider);
             let plan = account["plan"]
                 .as_str()
                 .and_then(|reported| tier(provider, reported));
             let is_free = account["plan"]
                 .as_str()
                 .is_some_and(|reported| free(provider, reported));
-            let sources = agent_hud_agents::account_provider(provider)
-                .map(|reader| reader.sources())
-                .unwrap_or_default();
+            let fallback_source = [provider];
+            let sources = if catalog.is_some() {
+                agent_hud_agents::account_provider(provider)
+                    .map(|reader| reader.sources())
+                    .unwrap_or(&fallback_source)
+            } else {
+                &fallback_source
+            };
             let shared = accounts
                 .iter()
                 .filter(|other| other["provider"] == provider)
@@ -151,7 +170,9 @@ impl AgentHudCore {
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|((source, model), tokens)| {
-                    *tokens > 0 && sources.contains(&source.as_str()) && !model.contains('#')
+                    *tokens > 0
+                        && sources.contains(&source.as_str())
+                        && (provider == "opencode" || !model.contains('#'))
                 })
                 .map(|((source, model), tokens)| (model_id(&source, &model), tokens))
                 .fold(
@@ -172,7 +193,12 @@ impl AgentHudCore {
                     "This Mac's usage cannot be told apart between this provider's accounts"
                 ))
             } else if let Some(view) = &self.meters.view {
-                let (spent, oldest) = view.spent(sources, since, now, keep);
+                // OpenCode records the upstream provider as a route on every call.
+                let (spent, oldest) = if provider == "opencode" {
+                    view.spent_matching(sources, since, now, &keep)
+                } else {
+                    view.spent(sources, since, now, &keep)
+                };
                 if spent.tokens == 0 && !models.is_empty() {
                     Some(tr!("Every model it used is hidden by the filter"))
                 } else if spent.tokens == 0 {
@@ -203,10 +229,10 @@ impl AgentHudCore {
             } else {
                 Some(tr!("Usage is still loading"))
             };
-            let advice = match plan {
-                Some(plan) if plan.multiple.is_some() => {
+            let advice = match (catalog, plan) {
+                (Some(catalog), Some(plan)) if plan.multiple.is_some() && !quotas.is_empty() => {
                     let mut windows = Vec::new();
-                    for row in self.accounts.quotas.iter().filter(|row| {
+                    for row in quotas.iter().filter(|row| {
                         row["accountId"] == account["id"]
                             && row["windowDurationSeconds"]
                                 .as_f64()

@@ -2,9 +2,17 @@
 use super::*;
 use agents::account::{QuotaReading, Unread};
 
+// Reuse the desktop reader's pacing without writing its memo to disk.
+pub(super) static CLAUDE_MEMO: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+
 pub(super) fn official_url(reader: &str, url: &str) -> bool {
     let dashboard = url.starts_with("https://api2.cursor.sh/aiserver.v1.DashboardService/");
     match reader {
+        "claude" => matches!(
+            url,
+            "https://api.anthropic.com/api/oauth/usage"
+                | "https://api.anthropic.com/api/oauth/profile"
+        ),
         "cursor" => dashboard || url == "https://cursor.com/api/usage-summary",
         "grok-bot" => dashboard,
         "deepseek" => matches!(
@@ -17,11 +25,26 @@ pub(super) fn official_url(reader: &str, url: &str) -> bool {
 }
 
 pub fn read(home: PathBuf, reader: &'static str, cursor_consent: bool) -> Value {
-    let result = query(home, reader, cursor_consent);
+    present(query(home, reader, cursor_consent))
+}
+
+pub fn read_claude_desktop(home: PathBuf) -> Value {
+    present(query(home, "claude-desktop", false))
+}
+
+fn present(result: Result<AccountReading, Unread>) -> Value {
     match result {
         Err(Unread::SignedOut(_)) => json!({"status":"未登录"}),
         Err(_) => json!({"status":"读取失败"}),
         Ok(reading) => {
+            // Keep plan names and opaque account IDs internal to the HUD command.
+            let accounts: Vec<_> = reading
+                .account
+                .iter()
+                .chain(&reading.additional_accounts)
+                .map(|row| json!({"id":row["id"],"provider":row["provider"],"plan":row["plan"]}))
+                .collect();
+            let reader = reading.provider;
             let quotas: Vec<_> = reading
                 .quotas
                 .iter()
@@ -37,6 +60,9 @@ pub fn read(home: PathBuf, reader: &'static str, cursor_consent: bool) -> Value 
                         "observedAt":row["observedAt"],
                         "usedPercent":row["usedPercent"], "resetAt":row["resetAt"],
                         "windowDurationSeconds":row["windowDurationSeconds"], "account":null,
+                        "consumerSource":row["consumerSource"], "modelFamilies":row["modelFamilies"],
+                        "accountId":row["accountId"], "directSpendUSD":row["directSpendUSD"],
+                        "directLimitUSD":row["directLimitUSD"],
                     })
                 })
                 .collect();
@@ -70,7 +96,7 @@ pub fn read(home: PathBuf, reader: &'static str, cursor_consent: bool) -> Value 
             } else {
                 "未登录"
             };
-            json!({"status":status,"quotas":quotas,"balances":balances,"daily":daily})
+            json!({"status":status,"quotas":quotas,"balances":balances,"daily":daily,"accounts":accounts})
         }
     }
 }
@@ -94,13 +120,17 @@ fn query(
         "XDG_CONFIG_HOME",
     ];
     match reader {
-        "claude" => names.push("CLAUDE_CONFIG_DIR"),
+        "claude" | "claude-desktop" => names.push("CLAUDE_CONFIG_DIR"),
         "codex" => names.push("CODEX_HOME"),
         "deepseek" => names.extend(["DSH_HOME", "DEEPSEEK_API_KEY", "DEEPSEEK_BASE_URL"]),
         _ => {}
     }
     let context = AccountContext {
-        constella_reader: Some(reader),
+        constella_reader: Some(if reader == "claude-desktop" {
+            "claude"
+        } else {
+            reader
+        }),
         home,
         data_dir: PathBuf::new(),
         env: names
@@ -123,6 +153,14 @@ fn query(
                 },
             ),
             ("grok-bot".into(), QuotaReading::Off),
+            (
+                "claude".into(),
+                if reader == "claude-desktop" {
+                    QuotaReading::Full
+                } else {
+                    QuotaReading::Off
+                },
+            ),
         ]))),
         routes: Default::default(),
         trial_web: None,
@@ -130,10 +168,35 @@ fn query(
     };
     match reader {
         "claude" => Ok(agents::claude::account::read_local_usage(&context)),
+        "claude-desktop" => agents::claude::account::read_desktop_usage(&context)
+            .unwrap_or_else(|| Err(Unread::SignedOut("Claude Desktop".into()))),
         "codex" => Ok(agents::codex::account::read_local_usage(&context)),
         "cursor" => agents::cursor::account::read(&context),
         "grok-bot" => agents::grok::account::read(&context),
         "deepseek" => agents::deepseek::account::read_harness(&context),
         _ => Ok(AccountReading::empty(reader)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn claude_credentials_are_scoped_to_the_two_anthropic_oauth_endpoints() {
+        for endpoint in ["usage", "profile"] {
+            assert!(official_url(
+                "claude",
+                &format!("https://api.anthropic.com/api/oauth/{endpoint}")
+            ));
+        }
+        for url in [
+            "http://api.anthropic.com/api/oauth/usage",
+            "https://api.anthropic.com.other.test/api/oauth/usage",
+            "https://api.anthropic.com/api/oauth/token",
+            "https://cursor.com/api/usage-summary",
+        ] {
+            assert!(!official_url("claude", url));
+        }
     }
 }

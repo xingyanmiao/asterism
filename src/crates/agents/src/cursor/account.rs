@@ -169,7 +169,8 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
     ];
     let quotas = rows
         .into_iter()
-        .filter_map(|(key, name, used)| {
+        .enumerate()
+        .filter_map(|(index, (key, name, used))| {
             used.map(|used| {
                 // Cursor's first pool is its own models, which it calls
                 // first-party, where "Cursor Models" would read as the vendor.
@@ -212,8 +213,10 @@ pub fn read(host: &dyn Host) -> Result<Reading, Unread> {
                 if let Some(duration) = duration {
                     quota["windowDurationSeconds"] = json!(duration);
                 }
-                // The dashboard's used/limit fields price spending pools. The
-                // source does not expose a token/credit capacity for these rows.
+                if let Some(&(spent, limit)) = period.dollars.get(index) {
+                    quota["directSpendUSD"] = json!(spent);
+                    quota["directLimitUSD"] = json!(limit);
+                }
                 quota
             })
         })

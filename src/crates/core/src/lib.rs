@@ -19,6 +19,7 @@ mod client_spends;
 mod client_switches;
 mod clients;
 mod compressed;
+mod constella_value;
 mod conversation;
 mod conversation_catchup;
 mod conversation_collect;

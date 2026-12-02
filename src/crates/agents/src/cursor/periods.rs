@@ -14,6 +14,7 @@ fn number(value: &Value) -> Option<f64> {
 /// third-party usage, the period's end and its length in seconds.
 pub(super) struct Period {
     pub(super) used: [Option<f64>; 3],
+    pub(super) dollars: [(Option<f64>, Option<f64>); 3],
     pub(super) reset: Option<String>,
     pub(super) seconds: Option<f64>,
 }
@@ -26,6 +27,24 @@ fn seconds(
     Some((end - start).num_milliseconds() as f64 / 1000.0)
 }
 
+/// The API reports these pools in cents, omitting spend when it is zero.
+fn dollars(plan: &Value) -> [(Option<f64>, Option<f64>); 3] {
+    [
+        ("includedSpend", "limit"),
+        ("autoSpend", "autoLimit"),
+        ("apiSpend", "apiLimit"),
+    ]
+    .map(|(spend, limit)| {
+        let limit = number(&plan[limit]).filter(|limit| *limit > 0.0);
+        let spent = number(&plan[spend])
+            .or_else(|| (plan[spend].is_null() && limit.is_some()).then_some(0.0));
+        (
+            spent.map(|cents| cents / 100.0),
+            limit.map(|cents| cents / 100.0),
+        )
+    })
+}
+
 /// The period in the dashboard's usage summary.
 pub(super) fn summary_period(body: &Value) -> Period {
     let at = |key: &str| {
@@ -34,15 +53,32 @@ pub(super) fn summary_period(body: &Value) -> Period {
     };
     let (start, end) = (at("billingCycleStart"), at("billingCycleEnd"));
     let plan = &body["individualUsage"]["plan"];
-    let main = (plan["enabled"] != false)
-        .then(|| number(&plan["totalPercentUsed"]).or_else(|| percentage(plan)))
-        .flatten();
+    let mut amounts = [(None, None); 3];
+    let mut used = [
+        None,
+        number(&plan["autoPercentUsed"]),
+        number(&plan["apiPercentUsed"]),
+    ];
+    if plan["enabled"] != false {
+        used[0] = number(&plan["totalPercentUsed"]).or_else(|| percentage(plan));
+        // A summary's generic used/limit fields are not the cents schema.
+        if ["totalSpend", "includedSpend", "autoSpend", "apiSpend"]
+            .iter()
+            .any(|key| number(&plan[key]).is_some())
+        {
+            amounts = dollars(plan);
+            for (percent, (spent, limit)) in used.iter_mut().zip(amounts) {
+                *percent = percent.or_else(|| {
+                    spent
+                        .zip(limit)
+                        .map(|(spent, limit)| (spent / limit * 100.0).min(100.0))
+                });
+            }
+        }
+    }
     Period {
-        used: [
-            main,
-            number(&plan["autoPercentUsed"]),
-            number(&plan["apiPercentUsed"]),
-        ],
+        used,
+        dollars: amounts,
         reset: end.map(|(text, _)| text.to_owned()),
         seconds: seconds(start.map(|(_, at)| at), end.map(|(_, at)| at)),
     }
@@ -84,6 +120,7 @@ pub(super) fn current_period(reply: &Value) -> Option<Period> {
     };
     Some(Period {
         used,
+        dollars: dollars(plan),
         reset: end.map(|end| end.to_rfc3339()),
         seconds: seconds(start, end),
     })

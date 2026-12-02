@@ -38,11 +38,15 @@ fn account(home: &Path, id: &'static str) -> Value {
     settings
         .read_if_enabled(id, || {
             cached(&ACCOUNT_CACHE, id, || {
-                agent_hud_runtime::constella_accounts::read(
-                    home.to_owned(),
-                    id,
-                    settings.enabled("cursor"),
-                )
+                if id == "claude" {
+                    agent_hud_runtime::constella_accounts::read_claude_desktop(home.to_owned())
+                } else {
+                    agent_hud_runtime::constella_accounts::read(
+                        home.to_owned(),
+                        id,
+                        settings.enabled("cursor"),
+                    )
+                }
             })
         })
         .unwrap_or_else(|| json!({"status":"已关闭额度读取"}))
@@ -73,6 +77,37 @@ fn read_data(window: &WebviewWindow) -> Result<Value, String> {
             continue;
         }
         let mut reading = match id {
+            "claude" => {
+                let mut reading = account(&home, id);
+                let local = cached(&CLI_CACHE, id, || {
+                    agent_hud_runtime::constella_accounts::read(home.clone(), id, false)
+                });
+                if local["quotas"]
+                    .as_array()
+                    .is_some_and(|rows| !rows.is_empty())
+                    && !reading["quotas"]
+                        .as_array()
+                        .is_some_and(|rows| !rows.is_empty())
+                {
+                    local
+                } else {
+                    let mut accounts = reading["accounts"].as_array().cloned().unwrap_or_default();
+                    for row in local["accounts"].as_array().into_iter().flatten() {
+                        match accounts
+                            .iter_mut()
+                            .find(|account| account["id"] == row["id"])
+                        {
+                            None => accounts.push(row.clone()),
+                            Some(account) if account["plan"].is_null() => {
+                                account["plan"] = row["plan"].clone()
+                            }
+                            _ => {}
+                        }
+                    }
+                    reading["accounts"] = json!(accounts);
+                    reading
+                }
+            }
             "cursor" | "grok-bot" | "deepseek" => account(&home, id),
             "antigravity" | "opencode" => {
                 cached(&CLI_CACHE, id, || read_cli(id, usage_command(id, &home)))
@@ -101,25 +136,7 @@ fn read_data(window: &WebviewWindow) -> Result<Value, String> {
     };
     let hourly = buckets(60, 24);
     let daily = buckets(1440, 14);
-    if let Some(snapshot) = &backend.snapshot {
-        for agent in agents
-            .iter_mut()
-            .filter(|agent| matches!(agent["id"].as_str(), Some("claude" | "codex")))
-        {
-            let id = agent["id"].as_str().unwrap();
-            let quotas: Vec<_> = snapshot["quotas"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|row| row["vendor"] == id)
-                .cloned()
-                .collect();
-            if !quotas.is_empty() {
-                agent["status"] = json!("已安装");
-                agent["quotas"] = json!(quotas);
-            }
-        }
-    }
+    backend.runtime.constella_values(&mut agents, now);
     Ok(json!({"agents":agents,"hourly":hourly,"daily":daily,"generatedAt":now}))
 }
 
@@ -174,6 +191,11 @@ fn parse_agy(output: &str) -> Vec<Value> {
                 "Claude and GPT models" => ("Claude and GPT models", "claude-gpt"),
                 _ => return None,
             };
+            let families = if group_key == "gemini" {
+                json!(["gemini"])
+            } else {
+                json!(["claude", "gpt"])
+            };
             let (window, seconds) = match columns.next()? {
                 "Weekly Limit Remaining" => ("weekly", 604800),
                 "Five Hour Limit Remaining" => ("5h", 18000),
@@ -198,6 +220,8 @@ fn parse_agy(output: &str) -> Vec<Value> {
                 "name":format!("{group} · {window}"),"group":group,
                 "windowDurationSeconds":seconds,"usedPercent":used,"resetAt":reset,
                 "status":status,"account":null,"source":"antigravity_cli",
+                "consumerSource":"antigravity","modelFamilies":families,
+                "shortLabel":window,"allModels":false,
             }))
         })
         .collect()

@@ -330,6 +330,8 @@ fn a_plan_metered_in_dollars_reads_its_spend_of_each_limit() {
     assert_eq!(rows, [("Included", 75.0)], "no meter it does not report");
     assert_eq!(reading.quotas[0]["status"], "warning");
     assert_eq!(reading.quotas[0]["windowDurationSeconds"], 2_678_400.0);
+    assert_eq!(reading.quotas[0]["directSpendUSD"], 15.0);
+    assert_eq!(reading.quotas[0]["directLimitUSD"], 20.0);
 
     // Its own models and other models, where it states their limits; a
     // spend past the included limit is the limit used up.

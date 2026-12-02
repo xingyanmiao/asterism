@@ -12,7 +12,31 @@ const agentNames = {
 } as const;
 
 export type ConstellaHudAgentId = keyof typeof agentNames;
-export type ConstellaQuotaWindow = Quota & { group?: string };
+export type ConstellaEstimateQuality = "rough" | "estimated" | "direct";
+
+export type ConstellaQuotaWindow = Quota & {
+  group?: string;
+  /** Local API list-price spend from resetAt minus the window duration to now,
+   * or the amount Cursor reports for its dollar pool. Null if unavailable. */
+  spentUSD?: number | null;
+  /** Estimated full capacity at API list prices, or Cursor's reported dollar
+   * limit. Null if there is no usable amount or estimated utilization is under 5%. */
+  fullValueUSD?: number | null;
+  /** rough for 5–20% inclusive, estimated above 20%, direct for a reported
+   * dollar limit. Null when there is no full value. */
+  estimateQuality?: ConstellaEstimateQuality | null;
+};
+
+export interface ConstellaPlanValue {
+  /** Last 30 days of local usage priced by the Statistics ledger. */
+  apiValueUSD: number | null;
+  /** Monthly USD list price of the reported subscription tier. */
+  monthlyUSD: number | null;
+  /** apiValueUSD divided by monthlyUSD. */
+  ratio: number | null;
+  /** The priced local records may cover only part of the 30-day usage. */
+  partial: boolean;
+}
 
 export interface ConstellaTokenBucket {
   /** Start of the UTC hour or day, in epoch milliseconds. */
@@ -40,6 +64,8 @@ export interface ConstellaHudAgent {
   weekly: ConstellaQuotaWindow | null;
   /** Every window, including the headline rows, for the detail view. */
   windows: ConstellaQuotaWindow[];
+  /** Native readings include this object. Demo data may omit it. */
+  planValue?: ConstellaPlanValue;
   balances: { currency: string; amount: number }[];
   stats: ConstellaOpenCodeStats | null;
   tokenUsage: {
@@ -61,6 +87,7 @@ interface NativeAgent {
   id: ConstellaHudAgentId;
   status: string;
   quotas?: ConstellaQuotaWindow[];
+  planValue?: ConstellaPlanValue;
   balances?: ConstellaHudAgent["balances"];
   stats?: ConstellaOpenCodeStats | null;
   daily?: ConstellaTokenBucket[];
@@ -137,6 +164,7 @@ export async function fetchConstellaHudData(
         fiveHour: headline(windows, 18_000),
         weekly: headline(windows, 604_800),
         windows,
+        planValue: agent.planValue,
         balances: agent.balances ?? [],
         stats: agent.stats ?? null,
         tokenUsage: {
