@@ -1,6 +1,14 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
-import { kindAccentVar, memberDisplayName } from "./members";
+import { NO_GROUP_FOLDER } from "./attachments";
+import type { DraftAttachment } from "./attachment-api";
+import {
+  AttachmentPicker,
+  DraftAttachments,
+  useComposerAttachments,
+} from "./ComposerAttachments";
+import { memberDisplayName } from "./members";
+import { RecipientChips, RecipientMentions } from "./RecipientMentions";
 import { useProfile } from "../profile/ProfileContext";
 import type { Group } from "./types";
 import {
@@ -15,6 +23,7 @@ import {
 export interface Draft {
   body: string;
   recipients: string[];
+  attachments?: DraftAttachment[];
   batch?: string;
   busy?: boolean;
   error?: string;
@@ -38,11 +47,28 @@ export function SendComposer({
 }) {
   const { profile } = useProfile();
   const input = useRef<HTMLTextAreaElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const [mention, setMention] = useState<ReturnType<typeof mentionAt>>(null);
   const [highlight, setHighlight] = useState(0);
   const recipients = recipientMembers(group.members);
   const locked = disabled || Boolean(draft.busy);
   const editable = !locked && !draft.batch;
+  const attachments = draft.attachments ?? [];
+  const unavailable = !group.managed
+    ? NO_GROUP_FOLDER
+    : !group.attachmentFolder
+      ? "群文件夹不可用，暂不支持附件。"
+      : undefined;
+  const attachmentInput = useComposerAttachments({
+    form,
+    attachments,
+    editable,
+    unavailable,
+    onRecipientDrop: () => {
+      if (dragged) address(dragged.id);
+    },
+    change: (next) => update({ ...draft, attachments: next, error: undefined }),
+  });
   const dragged = editable
     ? recipients.find((member) => member.id === draggedId)
     : undefined;
@@ -56,7 +82,9 @@ export function SendComposer({
     !draft.recipients.some(
       (id) => !recipients.some((member) => member.id === id),
     ) &&
-    !!draft.body.trim() &&
+    !attachmentInput.loading &&
+    (Boolean(draft.body.trim()) || attachments.length > 0) &&
+    (!attachments.length || !unavailable) &&
     recipients.length > 0;
 
   useLayoutEffect(() => {
@@ -93,10 +121,29 @@ export function SendComposer({
 
   return (
     <div className="constella-chat__composer-wrap">
+      <DraftAttachments
+        attachments={attachments}
+        disabled={!editable || attachmentInput.loading}
+        remove={(id) =>
+          update({
+            ...draft,
+            attachments: attachments.filter((item) => item.id !== id),
+            error: undefined,
+          })
+        }
+      />
       <form
+        ref={form}
+        data-file-drag={attachmentInput.hover ? "true" : undefined}
         className="constella-chat__composer"
         data-recipient-drag={dragged ? "true" : undefined}
         onDragOver={(event) => {
+          if (event.dataTransfer.types.includes("Files")) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect =
+              editable && !unavailable ? "copy" : "none";
+            return;
+          }
           if (
             !dragged ||
             !event.dataTransfer.types.includes(RECIPIENT_DRAG_TYPE)
@@ -106,6 +153,11 @@ export function SendComposer({
           event.dataTransfer.dropEffect = "copy";
         }}
         onDrop={(event) => {
+          if (event.dataTransfer.types.includes("Files")) {
+            event.preventDefault();
+            attachmentInput.addFiles(event.dataTransfer.files);
+            return;
+          }
           if (
             !dragged ||
             !event.dataTransfer.types.includes(RECIPIENT_DRAG_TYPE)
@@ -120,6 +172,12 @@ export function SendComposer({
           if (canSend) send(false);
         }}
       >
+        <AttachmentPicker
+          addFiles={attachmentInput.addFiles}
+          unavailable={unavailable}
+          count={attachments.length}
+          disabled={!editable || attachmentInput.loading}
+        />
         <div className="constella-chat__editor">
           {dragged && (
             <span role="status">
@@ -127,35 +185,20 @@ export function SendComposer({
             </span>
           )}
           {draft.recipients.length > 0 && (
-            <div
-              className="constella-chat__recipient-chips"
-              role="group"
-              aria-label="收件人"
-            >
-              {draft.recipients.map((id) => {
-                const exists = recipients.some((member) => member.id === id);
-                const displayName = memberDisplayName(group.members, id);
-                const name = exists ? displayName : `${displayName}（已离群）`;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    disabled={!editable}
-                    aria-label={`移除收件人 ${name}`}
-                    onClick={() =>
-                      update({
-                        ...draft,
-                        recipients: draft.recipients.filter(
-                          (recipient) => recipient !== id,
-                        ),
-                      })
-                    }
-                  >
-                    → {name} ×
-                  </button>
-                );
-              })}
-            </div>
+            <RecipientChips
+              members={group.members}
+              selected={draft.recipients}
+              recipients={recipients}
+              editable={editable}
+              remove={(id) =>
+                update({
+                  ...draft,
+                  recipients: draft.recipients.filter(
+                    (recipient) => recipient !== id,
+                  ),
+                })
+              }
+            />
           )}
           <textarea
             ref={input}
@@ -172,6 +215,10 @@ export function SendComposer({
             value={draft.body}
             rows={2}
             disabled={!editable}
+            onPaste={(event) => {
+              if (attachmentInput.addClipboard(event.clipboardData))
+                event.preventDefault();
+            }}
             onBlur={() => setMention(null)}
             onChange={(event) => {
               const { value, selectionStart } = event.currentTarget;
@@ -221,30 +268,12 @@ export function SendComposer({
               : "发给全体 · 输入 @ 选择收件人"}
           </span>
           {choices.length > 0 && (
-            <ul
-              className="constella-chat__mentions"
-              id="constella-mention-options"
-              role="listbox"
-              aria-label="选择收件人"
-            >
-              {choices.map((member) => (
-                <li
-                  key={member.id}
-                  id={`constella-mention-${member.id}`}
-                  role="option"
-                  aria-selected={member === active}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => address(member.id, mention ?? undefined)}
-                >
-                  <span
-                    className="constella-chat__to-dot"
-                    style={{ background: kindAccentVar(member.kind) }}
-                    aria-hidden="true"
-                  />
-                  <span>{memberDisplayName(group.members, member.id)}</span>
-                </li>
-              ))}
-            </ul>
+            <RecipientMentions
+              members={group.members}
+              choices={choices}
+              active={active}
+              onChoose={(id) => address(id, mention ?? undefined)}
+            />
           )}
         </div>
         <button
@@ -256,6 +285,14 @@ export function SendComposer({
           <Send size={14} aria-hidden="true" />
         </button>
       </form>
+      {unavailable && !attachmentInput.error && (
+        <p className="constella-chat__attachment-hint">{unavailable}</p>
+      )}
+      {attachmentInput.error && (
+        <p className="constella-chat__error" role="alert">
+          {attachmentInput.error}
+        </p>
+      )}
       {draft.busy && <p role="status">发送中…</p>}
       {draft.error && (
         <p className="constella-chat__error" role="alert">

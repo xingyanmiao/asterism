@@ -6,6 +6,16 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
         requests::native_request,
         backend::cached_snapshot,
         startup_mode,
+        #[cfg(target_os = "macos")]
+        constella_chat::attachments::constella_attachment_copy,
+        #[cfg(target_os = "macos")]
+        constella_chat::attachments::constella_attachment_upload,
+        #[cfg(target_os = "macos")]
+        constella_chat::attachments::constella_attachment_preview,
+        #[cfg(target_os = "macos")]
+        constella_chat::attachments::constella_attachment_inspect,
+        #[cfg(target_os = "macos")]
+        constella_chat::attachments::constella_attachment_reveal,
         constella_chat::constella_chat_snapshot,
         constella_chat::dispatch::config::constella_dispatch_config,
         constella_chat::dispatch::constella_rehearsal,
@@ -57,6 +67,11 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
             && !matches!(
                 invoke.message.command(),
                 "constella_chat_snapshot"
+                    | "constella_attachment_copy"
+                    | "constella_attachment_upload"
+                    | "constella_attachment_preview"
+                    | "constella_attachment_inspect"
+                    | "constella_attachment_reveal"
                     | "constella_chat_mutate"
                     | "constella_dispatch_config"
                     | "constella_rehearsal"

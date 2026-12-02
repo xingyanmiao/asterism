@@ -8,17 +8,21 @@ mod codex;
 #[cfg(target_os = "macos")]
 mod handoff;
 #[cfg(target_os = "macos")]
+mod history;
+#[cfg(target_os = "macos")]
 mod process;
 #[cfg(target_os = "macos")]
 mod worker;
 #[cfg(target_os = "macos")]
 use super::rules::Task;
+#[cfg(target_os = "macos")]
+use history::history;
+#[cfg(target_os = "macos")]
+use worker::minimal_environment;
 #[cfg(all(target_os = "macos", test))]
 use worker::percent;
 #[cfg(target_os = "macos")]
 pub(super) use worker::{busy, launch, Job};
-#[cfg(target_os = "macos")]
-use worker::{history, minimal_environment};
 
 #[cfg(target_os = "macos")]
 const OUTPUT_LIMIT: u64 = 1024 * 1024;

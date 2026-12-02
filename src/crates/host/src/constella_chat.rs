@@ -4,6 +4,12 @@ use tauri::{Manager, WebviewWindow};
 
 use crate::{constella_main, AppState};
 
+#[cfg(target_os = "macos")]
+mod attachment_files;
+#[cfg(target_os = "macos")]
+mod attachment_thumbnail;
+#[cfg(target_os = "macos")]
+pub(crate) mod attachments;
 mod data;
 pub(crate) mod dispatch;
 mod gate;
@@ -54,6 +60,7 @@ struct Group {
     unread: u32,
     managed: bool,
     archived: bool,
+    attachment_folder: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     last_message_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -81,6 +88,7 @@ fn group(id: String, name: String, managed: bool, archived: bool) -> Group {
         unread: 0,
         managed,
         archived,
+        attachment_folder: false,
         last_message_at: None,
         last_preview: None,
     }
@@ -132,6 +140,10 @@ fn snapshot(selected: Option<String>) -> Result<Snapshot, String> {
     if let Some(index) = index {
         let group = &mut groups[index];
         result.active_group_id = Some(group.id.clone());
+        group.attachment_folder = cfg!(target_os = "macos")
+            && group.managed
+            && projects::Projects::for_group(&home, &group.id)
+                .is_ok_and(|paths| paths.root().is_ok_and(std::path::Path::is_dir));
         match get(&home, &[&group.name, "members"]).and_then(|output| parse_jsonl::<Seat>(&output))
         {
             Ok(seats) => {

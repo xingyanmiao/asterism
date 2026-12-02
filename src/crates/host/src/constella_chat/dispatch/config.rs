@@ -27,6 +27,8 @@ pub(super) struct Override {
 pub(crate) struct Config {
     version: u32,
     pub(super) paused: bool,
+    #[serde(default, rename = "claude_read_files")]
+    pub(super) claude_read_files: bool,
     pub(super) global_hourly: u32,
     pub(super) concurrent: u32,
     pub(super) chain_wakes: u32,
@@ -59,6 +61,7 @@ impl Default for Config {
         Self {
             version: VERSION,
             paused: false,
+            claude_read_files: false,
             global_hourly: 30,
             concurrent: 2,
             chain_wakes: 12,
@@ -221,6 +224,23 @@ pub(crate) fn constella_dispatch_config(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn claude_read_files_is_opt_in_and_preserves_existing_settings() {
+        let mut value = serde_json::to_value(Config::default()).unwrap();
+        assert_eq!(
+            value.as_object_mut().unwrap().remove("claude_read_files"),
+            Some(false.into())
+        );
+        value["paused"] = true.into();
+        let old: Config = serde_json::from_value(value.clone()).unwrap();
+        assert!(!old.claude_read_files);
+        assert!(old.paused);
+        value["claude_read_files"] = true.into();
+        let enabled: Config = serde_json::from_value(value).unwrap();
+        assert!(enabled.claude_read_files);
+        assert!(enabled.paused);
+    }
 
     #[test]
     fn migrates_v1_and_keeps_all_live_switches_off() {

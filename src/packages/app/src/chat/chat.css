@@ -1897,3 +1897,147 @@
 .constella-chat__mentions li:hover {
   background: var(--chat-brand-soft);
 }
+
+/* Chat attachments */
+
+.constella-chat__composer[data-file-drag="true"] {
+  border-color: var(--chat-brand);
+  background: var(--chat-brand-soft);
+}
+
+.constella-chat__attachment-picker {
+  flex-shrink: 0;
+}
+
+.constella-chat__attachment-picker button:disabled {
+  pointer-events: none;
+}
+
+.constella-chat__attachment-hint {
+  margin: 4px 0 0;
+  color: var(--chat-muted);
+  font-size: 12px;
+}
+
+.constella-chat__attachment-control,
+.constella-chat__file-card,
+.constella-chat__image-button {
+  min-width: 32px;
+  min-height: 32px;
+  color: var(--chat-ink);
+  border-radius: 8px;
+}
+
+.constella-chat__attachment-control {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  flex-shrink: 0;
+}
+
+.constella-chat__attachment-control:disabled,
+.constella-chat__file-card[data-muted="true"] {
+  color: var(--chat-muted);
+}
+
+.constella-chat__attachment-control:enabled:hover,
+button.constella-chat__file-card:enabled:hover {
+  background: var(--chat-card-elevated);
+  border-color: var(--chat-line-strong);
+}
+
+.constella-chat__draft-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+  max-height: 152px;
+  overflow: auto;
+  list-style: none;
+  padding: 0;
+}
+
+.constella-chat__file-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--chat-line);
+  background: var(--chat-card);
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  text-align: start;
+}
+
+.constella-chat__file-card > svg,
+.constella-chat__file-card > small {
+  flex-shrink: 0;
+}
+
+.constella-chat__file-card > small {
+  color: var(--chat-muted);
+  white-space: nowrap;
+}
+
+.constella-chat__draft-attachments img {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+
+.constella-chat__message-attachment + .constella-chat__message-attachment,
+.constella-chat__bubble-body + .constella-chat__message-attachment,
+.constella-chat__message-attachment + .constella-chat__bubble-body {
+  margin-top: 6px;
+}
+
+.constella-chat__message-attachment {
+  overflow-wrap: anywhere;
+}
+
+.constella-chat__image-button {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-width: 100%;
+}
+
+.constella-chat__image-button img {
+  display: block;
+  max-width: min(240px, 100%);
+  max-height: 240px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.constella-chat__image-dialog {
+  border: 0;
+  border-radius: 12px;
+  padding: 0;
+  background: var(--chat-card);
+  overflow: visible;
+}
+
+.constella-chat__image-dialog::backdrop {
+  background: rgb(0 0 0 / 75%);
+}
+
+.constella-chat__image-dialog img {
+  display: block;
+  max-width: 90vw;
+  max-height: 85vh;
+  border-radius: inherit;
+}
+
+.constella-chat__image-dialog button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: var(--chat-card);
+  border-color: var(--chat-line);
+}

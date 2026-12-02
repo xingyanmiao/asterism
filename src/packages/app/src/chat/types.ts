@@ -18,6 +18,7 @@ export interface Group {
   members: Member[];
   unread: number;
   managed?: boolean;
+  attachmentFolder?: boolean;
   archived?: boolean;
   lastMessageAt?: string; // ISO 时间
   lastPreview?: string;

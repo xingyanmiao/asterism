@@ -101,12 +101,21 @@ pub(crate) fn open(app: &AppHandle, page: Page) -> Result<(), String> {
                 LABEL,
                 tauri::WebviewUrl::App("index.html?window=constella".into()),
             )
-            .disable_drag_drop_handler()
             .title("星汇 Constella")
             .inner_size(1160.0, 740.0)
             .min_inner_size(520.0, 400.0)
             .center();
+            #[cfg(not(target_os = "macos"))]
+            let builder = builder.disable_drag_drop_handler();
             let window = appearance::build(app, builder)?;
+            #[cfg(target_os = "macos")]
+            window.on_window_event(|event| {
+                if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) =
+                    event
+                {
+                    crate::constella_chat::attachments::allow_drop(paths);
+                }
+            });
             if let Some(saved) = saved {
                 restore_geometry(&window, saved);
             }

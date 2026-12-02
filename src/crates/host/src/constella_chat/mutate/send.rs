@@ -102,6 +102,19 @@ impl Storage {
         if body.trim().is_empty() || body.len() > 64 * 1024 || body.contains('\0') {
             return Err("请输入非空消息，正文最多 64 KB。".into());
         }
+        #[cfg(target_os = "macos")]
+        {
+            use crate::constella_chat::attachment_files::{marker_path, MAX_ATTACHMENTS};
+            if body
+                .lines()
+                .filter(|line| marker_path(line).is_some())
+                .take(MAX_ATTACHMENTS + 1)
+                .count()
+                > MAX_ATTACHMENTS
+            {
+                return Err("一次最多发送 10 个附件。".into());
+            }
+        }
         if self
             .directory
             .join("disable-chat-send")

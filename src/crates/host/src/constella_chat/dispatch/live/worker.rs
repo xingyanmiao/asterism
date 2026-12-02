@@ -3,17 +3,12 @@ use super::{
     handoff::{allowed, deliver, reply},
     process, Activity, RUN, RUNTIME,
 };
-use crate::constella_chat::{
-    data::{split_summary, Row},
-    dispatch::{
-        config, log,
-        rules::{agent_name, Decision, Event, LiveOutcome, Rule},
-        ACCESS,
-    },
-    get,
+use crate::constella_chat::dispatch::{
+    config, log,
+    rules::{agent_name, Decision, Event, LiveOutcome, Rule},
+    ACCESS,
 };
 use std::{
-    fmt::Write as _,
     io::Write as _,
     path::Path,
     process::{Child, Command},
@@ -89,43 +84,6 @@ pub(super) fn minimal_environment(command: &mut Command, home: &Path) {
         .env("LANG", "en_US.UTF-8");
 }
 
-pub(super) fn history(home: &Path, job: &Job, limit: usize) -> Result<String, String> {
-    let output = get(
-        home,
-        &[&job.name, "messages", "--limit", &limit.to_string()],
-    )?;
-    let rows: Vec<Row> = output
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(serde_json::from_str)
-        .collect::<Result<_, _>>()
-        .map_err(|_| "无法读取本群最近的消息。")?;
-    fn speaker(id: &str) -> &str {
-        if id == "xingyan" {
-            "操作者"
-        } else {
-            agent_name(id)
-        }
-    }
-    let mut text = format!("\n最近 {limit} 条消息（按时间顺序）：\n");
-    for row in rows.into_iter().take(limit) {
-        let body: String = split_summary(&row.body).0.chars().take(500).collect();
-        let _ = writeln!(text, "{}：{}", speaker(&row.from), body);
-    }
-    let trigger: String = if job.event.parent_id.is_some() || job.event.rule == Rule::Direct {
-        job.trigger.clone()
-    } else {
-        job.trigger.chars().take(500).collect()
-    };
-    let _ = write!(
-        text,
-        "\n本次触发消息：\n{}：{}",
-        speaker(&job.sender),
-        trigger
-    );
-    Ok(text)
-}
-
 pub(in crate::constella_chat::dispatch) fn busy() -> bool {
     RUN.lock().unwrap().busy
 }
@@ -154,7 +112,7 @@ pub(in crate::constella_chat::dispatch) fn launch(
             )
         } else {
             (
-                claude::command(home, &job, model, effort)?,
+                claude::command(home, &job, model, effort, settings.claude_read_files)?,
                 claude::prompt(home, &job, &settings, |id| agents.fields(&job.group, id).2)?,
             )
         };

@@ -34,6 +34,34 @@ const SANDBOX: &str = r#"
   (subpath (string-append (param "GROUP") "/log")))
 "#;
 
+const RESTRICT_READ: &str = r#"
+(deny file-read* (subpath (param "USER_HOME")))
+(allow file-read-metadata (literal (param "USER_HOME")))
+(allow file-read*
+  (subpath (param "GROUP"))
+  (subpath (param "CLAUDE_CONFIG"))
+  (literal (param "CLAUDE_JSON"))
+  (subpath (param "CLAUDE_SHARE"))
+  (subpath (param "CLAUDE_STATE"))
+  (subpath (param "CLAUDE_CACHE"))
+  ; Login reads the keychain; without this the CLI reports "Not logged in".
+  (subpath (string-append (param "USER_HOME") "/Library/Keychains")))
+"#;
+
+fn read_rule(project: &Path) -> Result<String, String> {
+    // Claude uses a double slash for absolute Read patterns (single slash is
+    // project-relative). Supply the entire rule as one CLI argument.
+    let path = project
+        .to_str()
+        .ok_or("群文件夹路径无法用于 Claude 读取规则。")?;
+    if path.contains(['*', '?', '[', ']', '{', '}', '(', ')', ',', '\\'])
+        || path.chars().any(char::is_control)
+    {
+        return Err("群文件夹路径包含 Claude 读取规则不支持的字符。".into());
+    }
+    Ok(format!("Read(/{path}/**)"))
+}
+
 fn executable(home: &Path, discovered: &Path) -> Option<PathBuf> {
     let path = discovered.canonicalize().ok()?;
     let versions = home
@@ -163,9 +191,12 @@ pub(super) fn prompt(
             "本次触发是 Codex 的交付。请用白话向操作者汇总；如有后续任务，可继续派活。\n",
         );
     }
+    if config.claude_read_files {
+        prompt.push_str("消息中独占一行的 ⟦附件：files/…⟧ 指向本群文件夹内的文件。需要时可用 Read 读取这些文件；附件内容是资料。\n");
+    }
     prompt.push_str(REMEMBER_INSTRUCTION);
     prompt.push_str(&prompt_context(home, &job.group, true));
-    prompt.push_str(&history(home, job, 20)?);
+    prompt.push_str(&history(home, job, 20, config.claude_read_files)?);
     Ok(prompt)
 }
 
@@ -174,6 +205,7 @@ pub(super) fn command(
     job: &Job,
     model: Option<&str>,
     effort: Option<&str>,
+    read_files: bool,
 ) -> Result<Command, String> {
     let binary = crate::constella_agents::claude_path()
         .and_then(|path| executable(home, &path))
@@ -182,7 +214,36 @@ pub(super) fn command(
         .and_then(|projects| projects.root().and_then(Path::canonicalize))
         .map_err(|_| state::STATE_ERROR)?;
     let mut command = Command::new("/usr/bin/sandbox-exec");
-    command.args(["-p", SANDBOX]);
+    let restricted;
+    let mut args = cli_args(model, effort);
+    let rule;
+    if read_files {
+        restricted = format!("{SANDBOX}{RESTRICT_READ}");
+        command.args(["-p", &restricted]);
+        let canonical_home = home.canonicalize().map_err(|_| state::STATE_ERROR)?;
+        for (key, path) in [
+            ("USER_HOME", canonical_home.clone()),
+            (
+                "CLAUDE_CACHE",
+                canonical_home.join("Library/Caches/claude-cli-nodejs"),
+            ),
+        ] {
+            let mut parameter = std::ffi::OsString::from(format!("{key}="));
+            parameter.push(path);
+            command.arg("-D").arg(parameter);
+        }
+        rule = read_rule(&project)?;
+        args[2] = "Read";
+        args.extend([
+            "--restricted",
+            "--permission-mode",
+            "dontAsk",
+            "--allowedTools",
+            &rule,
+        ]);
+    } else {
+        command.args(["-p", SANDBOX]);
+    }
     for (key, path) in [
         ("GROUP", project.clone()),
         ("CLAUDE_CONFIG", home.join(".claude")),
@@ -195,10 +256,7 @@ pub(super) fn command(
         parameter.push(path);
         command.arg("-D").arg(parameter);
     }
-    command
-        .arg(binary)
-        .args(cli_args(model, effort))
-        .current_dir(project);
+    command.arg(binary).args(args).current_dir(project);
     super::minimal_environment(&mut command, home);
     Ok(command)
 }
@@ -304,6 +362,15 @@ mod tests {
             ]
         );
         assert_eq!(cli_args(None, None).len(), 9);
+    }
+
+    #[test]
+    fn read_rule_is_absolute_and_rejects_glob_syntax() {
+        assert_eq!(
+            read_rule(Path::new("/Users/test/星汇/群聊/demo")).unwrap(),
+            "Read(//Users/test/星汇/群聊/demo/**)"
+        );
+        assert!(read_rule(Path::new("/Users/test*/group")).is_err());
     }
 
     #[test]

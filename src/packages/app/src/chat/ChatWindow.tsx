@@ -14,24 +14,12 @@ import {
   type GroupMutation,
 } from "./GroupManagement";
 import { SendComposer, type Draft } from "./SendComposer";
-import { displayNameForId } from "./members";
+import { EMPTY_DRAFT, sendChatDraft, type SendResult } from "./send";
 import { useProfile } from "../profile/ProfileContext";
 
-import {
-  recipientMembers,
-  recipientRequest,
-  selectRecipient,
-} from "./recipients";
+import { recipientMembers, selectRecipient } from "./recipients";
 
 const LAST_GROUP_KEY = "constella.chat.lastGroup";
-
-interface SendResult {
-  id: string;
-  sent: string[];
-  unsent: Record<string, string>;
-  uncertain: string[];
-}
-const EMPTY_DRAFT: Draft = { body: "", recipients: [] };
 
 interface Snapshot {
   groups: Group[];
@@ -122,52 +110,10 @@ export function ChatWindow({
     )
       return;
     sending.current = true;
-    const batch = draft.batch ?? crypto.randomUUID();
-    const outgoing = { ...draft, batch };
-    updateDraft(group.id, { ...outgoing, busy: true, error: undefined });
     try {
-      const result = await invoke<SendResult>("constella_chat_mutate", {
-        request: {
-          action: "send",
-          id: group.id,
-          batch,
-          body: draft.body,
-          ...recipientRequest(draft.recipients),
-          retry,
-        },
-      });
-      const pending = Object.entries(result.unsent);
-      if (!pending.length && !result.uncertain.length) {
-        updateDraft(group.id, EMPTY_DRAFT);
-      } else {
-        const lines = [
-          result.sent.length
-            ? `已发出：${result.sent.map((id) => displayNameForId(id)).join("、")}`
-            : "",
-          ...pending.map(
-            ([name, reason]) => `未发给 ${displayNameForId(name)}：${reason}`,
-          ),
-          result.uncertain.length
-            ? `无法确认是否已发给 ${result.uncertain.map((id) => displayNameForId(id)).join("、")}，本批次不会再次发给这些成员。`
-            : "",
-        ];
-        updateDraft(group.id, {
-          ...outgoing,
-          busy: false,
-          canRetry: pending.length > 0,
-          error: lines.filter(Boolean).join("\n"),
-        });
-      }
-    } catch (failure) {
-      updateDraft(group.id, {
-        ...outgoing,
-        busy: false,
-        error:
-          typeof failure === "string"
-            ? failure
-            : "发送未完成，请查看群聊后重试。",
-        canRetry: true,
-      });
+      await sendChatDraft(group.id, draft, retry, (next) =>
+        updateDraft(group.id, next),
+      );
     } finally {
       sending.current = false;
       refreshNow();
@@ -276,7 +222,11 @@ export function ChatWindow({
           )}
           renderStatusStrip={(group, overviewOpen) => {
             const editable =
-              group.managed && !group.archived && !error && !draft.batch;
+              group.managed &&
+              !group.archived &&
+              !error &&
+              !draft.batch &&
+              !draft.busy;
             return (
               <StatusStrip
                 key={group.id}

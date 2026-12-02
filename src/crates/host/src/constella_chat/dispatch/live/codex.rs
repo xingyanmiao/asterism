@@ -1,4 +1,5 @@
 use super::{history, minimal_environment, Job, Task};
+use crate::constella_chat::attachment_files::clip_message;
 use crate::constella_chat::projects::Projects;
 use crate::constella_profile::{prompt_context, Remember, REMEMBER_INSTRUCTION};
 use serde::Deserialize;
@@ -114,9 +115,13 @@ pub(super) fn prompt(home: &Path, job: &Job) -> Result<String, String> {
         job.name,
         )
     };
+    prompt.push_str(
+        "独占一行的 ⟦附件：files/…⟧ 指向群文件夹内的文件；当前目录就是 files/，读取时去掉前缀 files/。\n\
+         要交给星衍的文件放在 files/ 下，并在 result（直接回复时为 reply）末尾每个文件单独标一行，例如 ⟦附件：files/报告.pdf⟧。\n",
+    );
     prompt.push_str(REMEMBER_INSTRUCTION);
     prompt.push_str(&prompt_context(home, &job.group, false));
-    prompt.push_str(&history(home, job, 10)?);
+    prompt.push_str(&history(home, job, 10, true)?);
     Ok(prompt)
 }
 
@@ -135,7 +140,7 @@ impl Delivery {
         if delivery.result.trim().is_empty() || delivery.result.contains('\0') {
             return Err(FAILED);
         }
-        delivery.result = delivery.result.trim().chars().take(300).collect();
+        delivery.result = clip_message(delivery.result.trim(), 300);
         delivery.filter_steps(task);
         Ok(delivery)
     }
@@ -299,6 +304,17 @@ mod tests {
         let reply = Delivery::parse_reply(plain, &task).unwrap();
         assert_eq!(reply.result, plain);
         assert!(reply.line.is_none());
+    }
+
+    #[test]
+    fn reports_attachment_markers_after_the_result_text_limit() {
+        let marker = "⟦附件：files/报告.pdf⟧";
+        let body = format!("{}\n{marker}", "字".repeat(350));
+        assert_eq!(
+            clip_message(&body, 300),
+            format!("{}\n{marker}", "字".repeat(300))
+        );
+        assert_eq!(clip_message(marker, 300), marker);
     }
 
     #[test]
