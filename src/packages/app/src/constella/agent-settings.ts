@@ -7,6 +7,32 @@ import type {
   SupervisorConfig,
 } from "./extensions/types";
 
+export {
+  COMPANY_ORDER,
+  EFFORT_ORDER,
+  groupModels,
+  inferModelCompany,
+} from "./extensions/model-grouping.ts";
+export type {
+  ModelCompany,
+  ModelCompanyGroup,
+  ModelEffort,
+  ModelEntry,
+  ModelVariant,
+} from "./extensions/model-grouping.ts";
+export {
+  EFFORT_LABELS,
+  findBestVariant,
+  findModelSelection,
+  formatEffortLabel,
+  formatVariantBadges,
+  searchGroupedModels,
+} from "./extensions/model-query.ts";
+export type {
+  ModelSearchMatch,
+  ModelSelection,
+} from "./extensions/model-query.ts";
+
 type AgentDefaults = Partial<Record<LocalToolKind, AgentOverrideFields>>;
 
 export interface AgentSettingsDocument {

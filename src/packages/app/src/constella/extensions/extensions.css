@@ -2,7 +2,8 @@
  * 严格对齐 src/chat/chat.css token；只挂在 .constella-ext 作用域内，不污染宿主全局。 */
 
 .constella-ext,
-.constella-ext__dialog-layer {
+.constella-ext__dialog-layer,
+.constella-ext__popover-layer {
   --ext-brand: #4f5bd5;
   --ext-brand-strong: #3f4ac2;
   --ext-brand-soft: color-mix(in srgb, var(--ext-brand) 12%, transparent);
@@ -72,7 +73,11 @@
 .dark .constella-ext__dialog-layer,
 [data-theme="dark"] .constella-ext__dialog-layer,
 .constella-ext--dark .constella-ext__dialog-layer,
-.constella-ext__dialog-layer.constella-ext--dark {
+.constella-ext__dialog-layer.constella-ext--dark,
+.dark .constella-ext__popover-layer,
+[data-theme="dark"] .constella-ext__popover-layer,
+.constella-ext--dark .constella-ext__popover-layer,
+.constella-ext__popover-layer.constella-ext--dark {
   --ext-brand: #8192ff;
   --ext-brand-strong: #9aa7ff;
   --ext-brand-soft: color-mix(in srgb, var(--ext-brand) 18%, transparent);
@@ -117,7 +122,10 @@
 .constella-ext *::after,
 .constella-ext__dialog-layer *,
 .constella-ext__dialog-layer *::before,
-.constella-ext__dialog-layer *::after {
+.constella-ext__dialog-layer *::after,
+.constella-ext__popover-layer *,
+.constella-ext__popover-layer *::before,
+.constella-ext__popover-layer *::after {
   box-sizing: border-box;
 }
 
@@ -128,17 +136,23 @@
 .constella-ext__dialog-layer button,
 .constella-ext__dialog-layer input,
 .constella-ext__dialog-layer select,
-.constella-ext__dialog-layer textarea {
+.constella-ext__dialog-layer textarea,
+.constella-ext__popover-layer button,
+.constella-ext__popover-layer input,
+.constella-ext__popover-layer select,
+.constella-ext__popover-layer textarea {
   font: inherit;
 }
 
 .constella-ext button,
-.constella-ext__dialog-layer button {
+.constella-ext__dialog-layer button,
+.constella-ext__popover-layer button {
   cursor: pointer;
 }
 
 .constella-ext button:disabled,
-.constella-ext__dialog-layer button:disabled {
+.constella-ext__dialog-layer button:disabled,
+.constella-ext__popover-layer button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -150,7 +164,11 @@
 .constella-ext__dialog-layer button:focus-visible,
 .constella-ext__dialog-layer input:focus-visible,
 .constella-ext__dialog-layer select:focus-visible,
-.constella-ext__dialog-layer textarea:focus-visible {
+.constella-ext__dialog-layer textarea:focus-visible,
+.constella-ext__popover-layer button:focus-visible,
+.constella-ext__popover-layer input:focus-visible,
+.constella-ext__popover-layer select:focus-visible,
+.constella-ext__popover-layer textarea:focus-visible {
   outline: 2px solid var(--ext-brand-ring);
   outline-offset: 1px;
 }
@@ -1691,6 +1709,629 @@
   border-top: 1px solid var(--ext-line);
 }
 
+/* ── Hierarchical Model Picker ─────────────────────────────────────────── */
+
+.constella-ext__model-picker {
+  width: 100%;
+  min-width: 0;
+}
+
+.constella-ext__model-trigger {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 5px 10px 5px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--ext-line-strong);
+  background: var(--ext-input);
+  color: var(--ext-ink);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  transition:
+    border-color 130ms ease,
+    box-shadow 130ms ease,
+    background 130ms ease;
+}
+
+.constella-ext__model-trigger:hover {
+  border-color: color-mix(
+    in srgb,
+    var(--ext-brand) 38%,
+    var(--ext-line-strong)
+  );
+}
+
+.constella-ext__model-trigger[data-open="true"] {
+  border-color: color-mix(in srgb, var(--ext-brand) 60%, transparent);
+  box-shadow: 0 0 0 3px var(--ext-brand-soft);
+}
+
+.constella-ext__model-trigger[data-inherited="true"] {
+  border-style: dashed;
+  color: var(--ext-ink-secondary);
+}
+
+.constella-ext__model-trigger[data-missing="true"] {
+  border-color: color-mix(in srgb, var(--ext-warn) 46%, var(--ext-line-strong));
+}
+
+.constella-ext__model-trigger-body {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.constella-ext__model-trigger-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.constella-ext__model-trigger-mono {
+  font-family: var(--ext-mono);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.constella-ext__model-missing-tag {
+  font-size: 11.5px;
+  color: var(--ext-warn);
+  white-space: nowrap;
+}
+
+.constella-ext__model-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--ext-brand-soft);
+  color: var(--ext-brand);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.constella-ext__model-chevron {
+  flex-shrink: 0;
+  color: var(--ext-muted);
+  transition: transform 150ms ease;
+}
+
+.constella-ext__model-trigger[data-open="true"] .constella-ext__model-chevron {
+  transform: rotate(180deg);
+  color: var(--ext-brand);
+}
+
+.constella-ext__popover-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  pointer-events: none;
+}
+
+.constella-ext__popover-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: auto;
+  background: transparent;
+}
+
+.constella-ext__model-popover {
+  position: fixed;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--ext-card-elevated);
+  border: 1px solid var(--ext-line-strong);
+  box-shadow: var(--ext-shadow-pop);
+  color: var(--ext-ink);
+  animation: constella-ext-pop 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.constella-ext__model-search-row {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 8px 12px;
+  border-bottom: 1px solid var(--ext-line);
+  background: var(--ext-card-elevated);
+}
+
+.constella-ext__model-search-icon {
+  flex-shrink: 0;
+  color: var(--ext-muted);
+}
+
+.constella-ext__model-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--ext-ink);
+  font-size: 13px;
+}
+
+.constella-ext__model-search-input:focus {
+  outline: none;
+}
+
+.constella-ext__model-search-input::placeholder {
+  color: var(--ext-muted);
+  opacity: 0.85;
+}
+
+.constella-ext__model-clear-btn {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 8px;
+  display: inline-grid;
+  place-items: center;
+  background: transparent;
+  color: var(--ext-muted);
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.constella-ext__model-clear-btn:hover {
+  background: var(--ext-hover);
+  color: var(--ext-ink);
+}
+
+.constella-ext__model-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.constella-ext__model-body[data-single-col="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.constella-ext__model-companies {
+  background: var(--ext-side);
+  border-right: 1px solid var(--ext-line);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.constella-ext__model-company-btn {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ext-ink-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
+}
+
+.constella-ext__model-company-btn:hover {
+  background: var(--ext-hover);
+  color: var(--ext-ink);
+}
+
+.constella-ext__model-company-btn[data-active="true"] {
+  background: var(--ext-brand-soft);
+  border-color: color-mix(in srgb, var(--ext-brand) 28%, transparent);
+  color: var(--ext-brand);
+  font-weight: 600;
+}
+
+.constella-ext__model-company-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.constella-ext__model-saved-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--ext-brand);
+}
+
+.constella-ext__model-company-count {
+  font-size: 11px;
+  color: var(--ext-muted);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ext-hover);
+  flex-shrink: 0;
+}
+
+.constella-ext__model-company-btn[data-active="true"]
+  .constella-ext__model-company-count {
+  background: color-mix(in srgb, var(--ext-brand) 16%, transparent);
+  color: var(--ext-brand);
+}
+
+.constella-ext__model-list {
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.constella-ext__model-item {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ext-ink);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  transition:
+    background 100ms ease,
+    border-color 100ms ease,
+    color 100ms ease;
+}
+
+.constella-ext__model-item[data-highlighted="true"] {
+  background: var(--ext-hover);
+}
+
+.constella-ext__model-item[data-active="true"] {
+  background: var(--ext-brand-soft);
+  border-color: color-mix(in srgb, var(--ext-brand) 28%, transparent);
+}
+
+.constella-ext__model-item[data-active="true"] .constella-ext__model-item-name {
+  color: var(--ext-brand);
+  font-weight: 600;
+}
+
+.constella-ext__model-item-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.constella-ext__model-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.constella-ext__model-company-pill {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--ext-hover);
+  border: 1px solid var(--ext-line);
+  color: var(--ext-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.constella-ext__model-item-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.constella-ext__model-item-meta {
+  font-size: 11px;
+  color: var(--ext-muted);
+  white-space: nowrap;
+}
+
+.constella-ext__model-check {
+  color: var(--ext-brand);
+  flex-shrink: 0;
+}
+
+.constella-ext__model-empty {
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ext-muted);
+}
+
+/* ── Model Variant Bar ─────────────────────────────────────────────────── */
+
+.constella-ext__model-variant-bar {
+  flex-shrink: 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--ext-line);
+  background: var(--ext-side);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.constella-ext__model-variant-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.constella-ext__model-variant-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.constella-ext__model-variant-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ext-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.constella-ext__model-variant-id {
+  font-family: var(--ext-mono);
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--ext-code-bg);
+  color: var(--ext-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.constella-ext__model-done-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 32px;
+  min-width: 56px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--ext-brand) 36%, transparent);
+  background: var(--ext-brand-soft);
+  color: var(--ext-brand);
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
+}
+
+.constella-ext__model-done-btn:hover {
+  background: color-mix(in srgb, var(--ext-brand) 22%, transparent);
+}
+
+.constella-ext__model-variant-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.constella-ext__model-effort-seg {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ext-muted) 12%, transparent);
+  border: 1px solid var(--ext-line);
+}
+
+.constella-ext__model-effort-btn {
+  flex: 1 0 auto;
+  min-height: 32px;
+  min-width: 40px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ext-muted);
+  font-size: 12px;
+  font-weight: 500;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.constella-ext__model-effort-btn:hover {
+  color: var(--ext-ink);
+  background: var(--ext-hover);
+}
+
+.constella-ext__model-effort-btn[data-active="true"] {
+  background: var(--ext-card-elevated);
+  color: var(--ext-brand);
+  border-color: color-mix(in srgb, var(--ext-brand) 34%, var(--ext-line));
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.constella-ext__model-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.constella-ext__model-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ext-line-strong);
+  background: var(--ext-card);
+  color: var(--ext-ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.constella-ext__model-toggle:hover {
+  background: var(--ext-hover);
+  color: var(--ext-ink);
+}
+
+.constella-ext__model-toggle[data-active="true"] {
+  background: var(--ext-brand-soft);
+  border-color: color-mix(in srgb, var(--ext-brand) 44%, transparent);
+  color: var(--ext-brand);
+  font-weight: 600;
+}
+
+.constella-ext__model-toggle-track {
+  width: 26px;
+  height: 15px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ext-muted) 32%, transparent);
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  transition: background 140ms ease;
+}
+
+.constella-ext__model-toggle[data-active="true"]
+  .constella-ext__model-toggle-track {
+  background: var(--ext-brand);
+}
+
+.constella-ext__model-toggle-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transform: translateX(0);
+  transition: transform 140ms ease;
+}
+
+.constella-ext__model-toggle[data-active="true"]
+  .constella-ext__model-toggle-thumb {
+  transform: translateX(11px);
+}
+
+.constella-ext__model-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--ext-line);
+  background: var(--ext-card-elevated);
+}
+
+.constella-ext__model-footer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ext-ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
+}
+
+.constella-ext__model-footer-btn:hover {
+  background: var(--ext-hover);
+  color: var(--ext-ink);
+}
+
+.constella-ext__model-footer-btn[data-active="true"] {
+  background: var(--ext-brand-soft);
+  border-color: color-mix(in srgb, var(--ext-brand) 30%, transparent);
+  color: var(--ext-brand);
+  font-weight: 600;
+}
+
+.constella-model-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--ext-line-strong);
+  background: var(--ext-card);
+}
+
+.constella-model-form label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ext-ink-secondary);
+}
+
+.constella-ext__model-custom-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 460px) {
+  .constella-ext__model-body {
+    grid-template-columns: 116px minmax(0, 1fr);
+  }
+}
+
 /* ── Animations ────────────────────────────────────────────────────────── */
 
 .constella-ext__spin {
@@ -1744,7 +2385,19 @@
   .constella-ext__drawer-backdrop,
   .constella-ext__dialog,
   .constella-ext__dialog-backdrop,
-  .constella-ext__spin {
+  .constella-ext__spin,
+  .constella-ext__model-trigger,
+  .constella-ext__model-chevron,
+  .constella-ext__model-popover,
+  .constella-ext__model-clear-btn,
+  .constella-ext__model-company-btn,
+  .constella-ext__model-item,
+  .constella-ext__model-done-btn,
+  .constella-ext__model-effort-btn,
+  .constella-ext__model-toggle,
+  .constella-ext__model-toggle-track,
+  .constella-ext__model-toggle-thumb,
+  .constella-ext__model-footer-btn {
     animation: none;
     transition: none;
   }

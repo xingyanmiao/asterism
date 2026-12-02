@@ -15,7 +15,8 @@ import {
   X,
 } from "lucide-react";
 import * as React from "react";
-import { formatModelOption, resolveAgentFields } from "../agent-settings";
+import { resolveAgentFields } from "../agent-settings";
+import { ModelPicker } from "./ModelPicker";
 import {
   AGENT_STATUS_META,
   THINKING_LEVELS,
@@ -216,9 +217,6 @@ export function AgentSettings({
   const modelOptions = localTool
     ? (currentQuery?.models ?? [])
     : agent.availableModels;
-  const savedModelMissing =
-    effectiveModel &&
-    !modelOptions.some((model) => model.id === effectiveModel);
 
   const commitOverride = React.useCallback(
     (nextPartial: AgentOverrideFields) => {
@@ -565,45 +563,23 @@ export function AgentSettings({
               </button>
             )}
           </div>
-          <div
-            className="constella-ext__select-wrap"
-            data-inherited={isGroupScope && !modelOverridden ? "true" : "false"}
-          >
-            <select
-              id="constella-agent-model"
-              className="constella-ext__select"
-              value={customModel ? "custom" : `model:${effectiveModel}`}
-              onChange={(e) => {
-                if (e.target.value === "custom") {
-                  setCustomModel(true);
-                  return;
-                }
-                setCustomModel(false);
-                const nextModel = e.target.value.slice("model:".length);
-                if (isGroupScope && !nextModel) handleResetModel();
-                else handleModelChange(nextModel);
-              }}
-            >
-              <option
-                value="model:"
-                disabled={isGroupScope && !modelOverridden}
-              >
-                {isGroupScope && agent.model ? "沿用全局默认" : "自动检测"}
-              </option>
-              {savedModelMissing && (
-                <option value={`model:${effectiveModel}`}>
-                  {effectiveModel}
-                  {loadingModels ? "" : "（不在当前列表中）"}
-                </option>
-              )}
-              {modelOptions.map((opt) => (
-                <option key={opt.id} value={`model:${opt.id}`}>
-                  {formatModelOption(opt)}
-                </option>
-              ))}
-              <option value="custom">手填模型…</option>
-            </select>
-          </div>
+          <ModelPicker
+            id="constella-agent-model"
+            value={effectiveModel}
+            options={modelOptions}
+            loading={loadingModels}
+            inherited={isGroupScope && !modelOverridden}
+            autoLabel={
+              isGroupScope && agent.model ? "沿用全局默认" : "自动检测"
+            }
+            isAutoActive={isGroupScope ? !modelOverridden : !effectiveModel}
+            onChange={(nextModel) => {
+              setCustomModel(false);
+              if (isGroupScope && !nextModel) handleResetModel();
+              else handleModelChange(nextModel);
+            }}
+            onOpenCustom={() => setCustomModel(true)}
+          />
           {(loadingModels || currentQuery?.error) && (
             <div className="constella-ext__field-hint" role="status">
               {loadingModels ? "正在读取可用模型…" : currentQuery?.error}
@@ -628,15 +604,26 @@ export function AgentSettings({
               <input
                 id={modelId}
                 name="model"
-                className="constella-ext__input"
+                className="constella-ext__input constella-ext__input--mono"
+                defaultValue={effectiveModel}
+                placeholder="例如：claude-opus-5-5-high"
                 required
               />
-              <button
-                type="submit"
-                className="constella-ext__btn constella-ext__btn--primary"
-              >
-                保存模型
-              </button>
+              <div className="constella-ext__model-custom-actions">
+                <button
+                  type="submit"
+                  className="constella-ext__btn constella-ext__btn--primary"
+                >
+                  保存模型
+                </button>
+                <button
+                  type="button"
+                  className="constella-ext__btn constella-ext__btn--ghost"
+                  onClick={() => setCustomModel(false)}
+                >
+                  取消
+                </button>
+              </div>
             </form>
           )}
           {isGroupScope && !modelOverridden ? (
@@ -651,7 +638,7 @@ export function AgentSettings({
           <div className="constella-ext__label-row">
             <span className="constella-ext__label">思考强度</span>
             {!agent.thinkingCapability.supported ? (
-              <span className="constella-ext__inherit-tag">暂不支持</span>
+              <span className="constella-ext__inherit-tag">随模型选</span>
             ) : isGroupScope ? (
               thinkingOverridden ? (
                 <div className="constella-ext__field-state">
@@ -714,7 +701,7 @@ export function AgentSettings({
               <Info size={12} aria-hidden="true" />
               <span>
                 {agent.thinkingCapability.unsupportedReason ??
-                  "该工具或模型暂不支持调节思考强度"}
+                  "思考强度在上面选模型时一起选"}
               </span>
             </div>
           ) : agent.thinkingCapability.unsupportedReason ? (
