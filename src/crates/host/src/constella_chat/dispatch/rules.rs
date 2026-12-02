@@ -90,7 +90,7 @@ impl Event {
                 .as_deref()
                 .is_some_and(|agent| config.can_wake(agent))
             && match self.target.as_deref() {
-                Some("codex") => self.task.is_some(),
+                Some("codex" | "cursor" | "antigravity" | "opencode") => self.task.is_some(),
                 Some("claude-code") => self.rule != Rule::Handoff || self.parent_id.is_some(),
                 _ => false,
             }
@@ -98,9 +98,11 @@ impl Event {
 
     pub(super) fn prepare_direct_task(&mut self, config: &Config, body: &str) {
         if self.rule == Rule::Direct
-            && self.target.as_deref() == Some("codex")
             && self.decision == Decision::WouldWake
-            && config.can_wake("codex")
+            && self
+                .target
+                .as_deref()
+                .is_some_and(|agent| agent != "claude-code" && config.can_wake(agent))
         {
             self.task = Some(Task {
                 title: body.trim().chars().take(20).collect(),
@@ -173,6 +175,15 @@ pub(super) struct Ledger {
 
 #[cfg(any(target_os = "macos", test))]
 impl Ledger {
+    #[cfg(target_os = "macos")]
+    pub(super) fn record_delivery(&mut self, group: &str, id: &str) {
+        self.groups
+            .entry(group.into())
+            .or_default()
+            .seen
+            .insert(id.into());
+    }
+
     pub(super) fn register_handoff(
         &mut self,
         group: &str,

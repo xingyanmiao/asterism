@@ -12,7 +12,7 @@ use std::{
 use tauri::{Manager, WebviewWindow};
 
 pub(crate) mod config;
-mod live;
+pub(super) mod live;
 mod log;
 mod rows;
 mod rules;

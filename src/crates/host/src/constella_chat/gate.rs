@@ -103,7 +103,7 @@ pub(super) fn process_cwds() -> io::Result<Vec<PathBuf>> {
     }
     let mut cwds = Vec::new();
     for &pid in &pids[..bytes as usize / size_of::<i32>()] {
-        if pid <= 0 {
+        if pid <= 0 || super::dispatch::live::owns_process(pid) {
             continue;
         }
         let mut info = MaybeUninit::<libc::proc_vnodepathinfo>::zeroed();

@@ -157,3 +157,39 @@ fn explicit_multiple_wakes_each_live_recipient_once_under_the_brakes() {
         assert!(round.evaluate(candidate(&codex_id, codex)).is_none());
     }
 }
+
+#[test]
+fn external_workers_admit_direct_and_registered_tasks_only() {
+    for agent in ["antigravity", "cursor", "opencode"] {
+        let mut settings = serde_json::to_value(config::Config::default()).unwrap();
+        settings["agents"][agent]["live"] = true.into();
+        let config = serde_json::from_value(settings).unwrap();
+        let mut ledger = Ledger::default();
+        let members = ["claude-code".into(), agent.into()];
+        let at = Utc::now();
+        let candidate = |id, sender, recipient| Candidate {
+            group: "group",
+            members: &members,
+            id,
+            sender,
+            recipient,
+        };
+        let mut direct = Round::new(&config, &mut ledger, "claude-code", at, at.date_naive())
+            .evaluate(candidate("direct", "xingyan", agent))
+            .unwrap();
+        direct.prepare_direct_task(&config, "你好");
+        assert!(direct.should_wake(&config));
+
+        let task = direct.task.clone().unwrap();
+        ledger.register_handoff("group", &direct, "assigned", Some(task));
+        let mut round = Round::new(&config, &mut ledger, "claude-code", at, at.date_naive());
+        assert!(round
+            .evaluate(candidate("assigned", "claude-code", agent))
+            .unwrap()
+            .should_wake(&config));
+        assert!(!round
+            .evaluate(candidate("unregistered", "claude-code", agent))
+            .unwrap()
+            .should_wake(&config));
+    }
+}

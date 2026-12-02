@@ -6,6 +6,8 @@ mod claude;
 #[cfg(target_os = "macos")]
 mod codex;
 #[cfg(target_os = "macos")]
+mod external;
+#[cfg(target_os = "macos")]
 mod handoff;
 #[cfg(target_os = "macos")]
 mod history;
@@ -82,4 +84,11 @@ pub(in crate::constella_chat) fn shutdown() {
         run.closing = true;
         run.cancel();
     }
+}
+
+#[cfg(target_os = "macos")]
+pub(in crate::constella_chat) fn owns_process(pid: libc::pid_t) -> bool {
+    let run = RUN.lock().unwrap();
+    run.pid
+        .is_some_and(|leader| unsafe { libc::getpgid(pid) } == leader as libc::pid_t)
 }

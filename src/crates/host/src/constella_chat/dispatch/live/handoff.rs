@@ -45,9 +45,13 @@ fn send(
             log::record_reply(home, directory, &job.group, &job.event, id)?;
             return Ok(Some(id.clone()));
         }
-        ledger.register_handoff(&job.group, &job.event, id, task);
+        if task.is_some() || job.agent() == "codex" {
+            ledger.register_handoff(&job.group, &job.event, id, task);
+        } else {
+            ledger.record_delivery(&job.group, id);
+        }
         state::write(&path, &ledger)?;
-    } else if target != "xingyan" {
+    } else if target != "xingyan" && (task.is_some() || job.agent() == "codex") {
         return Err("消息已发送，但无法确认行号，交接未登记。".into());
     }
     Ok(id)
@@ -153,11 +157,12 @@ pub(super) fn deliver(
     delivery: codex::Delivery,
 ) -> Result<(), String> {
     job.event.memory_notice = delivery.remember.save(home, &job.group, job.agent());
+    let agent = agent_name(job.agent()).to_owned();
     let task = job
         .event
         .task
         .as_mut()
-        .expect("Codex executes registered tasks");
+        .expect("worker executes registered tasks");
     task.steps_done = delivery.done.len() as u8;
     if job.event.rule == Rule::Direct {
         let body = match delivery.line.as_deref() {
@@ -165,10 +170,10 @@ pub(super) fn deliver(
             None => delivery.result,
         };
         job.event.reply_id = send(home, directory, job, "xingyan", &body, None)?;
-        job.event.summary = "Codex 已回复星衍。".into();
+        job.event.summary = format!("{agent} 已回复星衍。");
         return Ok(());
     }
-    let fallback = format!("Codex 完成了 {}/{} 步", task.steps_done, task.steps.len());
+    let fallback = format!("{agent} 完成了 {}/{} 步", task.steps_done, task.steps.len());
     let done = delivery
         .done
         .iter()

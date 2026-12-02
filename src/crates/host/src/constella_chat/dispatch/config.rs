@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, io, path::Path};
 use tauri::WebviewWindow;
 
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 const CORRUPT: &str = "dispatch.json 已损坏或版本不受支持，当前使用默认刹车设置。";
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
@@ -22,6 +22,37 @@ pub(super) struct Override {
     hourly: Option<u32>,
 }
 
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct Antigravity {
+    pub(super) proxy: String,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct OpenCode {
+    pub(super) share_group_memory: bool,
+}
+
+pub(super) fn valid_proxy(proxy: &str) -> bool {
+    if proxy.is_empty() {
+        return true;
+    }
+    proxy
+        .strip_prefix("http://127.0.0.1:")
+        .or_else(|| proxy.strip_prefix("http://localhost:"))
+        .is_some_and(|port| {
+            port.bytes().all(|byte| byte.is_ascii_digit())
+                && port.parse::<u16>().is_ok_and(|value| value != 0)
+        })
+}
+
+#[derive(Deserialize)]
+pub(crate) struct LiveChange {
+    agent: String,
+    live: bool,
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Config {
@@ -33,6 +64,10 @@ pub(crate) struct Config {
     pub(super) concurrent: u32,
     pub(super) chain_wakes: u32,
     pub(super) chain_depth: u32,
+    #[serde(default)]
+    pub(super) antigravity: Antigravity,
+    #[serde(default)]
+    pub(super) opencode: OpenCode,
     agents: BTreeMap<String, Limits>,
     groups: BTreeMap<String, BTreeMap<String, Override>>,
 }
@@ -66,6 +101,8 @@ impl Default for Config {
             concurrent: 2,
             chain_wakes: 12,
             chain_depth: 6,
+            antigravity: Antigravity::default(),
+            opencode: OpenCode::default(),
             agents,
             groups: BTreeMap::new(),
         }
@@ -74,7 +111,7 @@ impl Default for Config {
 
 impl Config {
     pub(super) fn can_wake(&self, agent: &str) -> bool {
-        matches!(agent, "claude-code" | "codex") && self.agents[agent].live
+        self.agents.get(agent).is_some_and(|limits| limits.live)
     }
 
     #[cfg(test)]
@@ -89,6 +126,7 @@ impl Config {
     fn valid(&self) -> bool {
         let ids = super::mutate::AVAILABLE_AGENTS;
         self.version == VERSION
+            && valid_proxy(&self.antigravity.proxy)
             && self.agents.len() == ids.len()
             && ids.iter().all(|id| self.agents.contains_key(*id))
             && self.groups.iter().all(|(id, overrides)| {
@@ -116,11 +154,13 @@ pub(crate) struct ConfigView {
 pub(super) fn read(path: &Path) -> Result<ConfigView, String> {
     match fs::read(path) {
         Ok(bytes) => match serde_json::from_slice::<Config>(&bytes) {
-            Ok(mut settings) if settings.version == 1 => {
-                settings.version = VERSION;
-                for limits in settings.agents.values_mut() {
-                    limits.live = false;
+            Ok(mut settings) if matches!(settings.version, 1 | 2) => {
+                for (id, limits) in &mut settings.agents {
+                    if settings.version == 1 || !matches!(id.as_str(), "claude-code" | "codex") {
+                        limits.live = false;
+                    }
                 }
+                settings.version = VERSION;
                 if !settings.valid() {
                     return Ok(ConfigView {
                         settings: Config::default(),
@@ -175,8 +215,7 @@ pub(crate) fn constella_dispatch_config(
     window: WebviewWindow,
     settings: Option<Config>,
     paused: Option<bool>,
-    claude_live: Option<bool>,
-    codex_live: Option<bool>,
+    set_live: Option<LiveChange>,
 ) -> Result<DispatchView, String> {
     super::check_window(&window)?;
     let path = agent_hud_runtime::local_tools_directory()?.join("dispatch.json");
@@ -198,19 +237,17 @@ pub(crate) fn constella_dispatch_config(
         if paused {
             super::live::cancel();
         }
-    } else if let Some(live) = claude_live {
-        view.settings.set_live("claude-code", live);
-    } else if let Some(live) = codex_live {
-        view.settings.set_live("codex", live);
+    } else if let Some(change) = &set_live {
+        if !super::mutate::AVAILABLE_AGENTS.contains(&change.agent.as_str()) {
+            return Err("未知的派活成员。".into());
+        }
+        view.settings.set_live(&change.agent, change.live);
     }
-    if paused.is_some() || claude_live.is_some() || codex_live.is_some() || settings_changed {
+    if paused.is_some() || set_live.is_some() || settings_changed {
         state::write(&path, &view.settings)?;
         view.notice = None;
-        if claude_live == Some(true) {
-            super::live::clear_circuit("claude-code");
-        }
-        if codex_live == Some(true) {
-            super::live::clear_circuit("codex");
+        if let Some(change) = set_live.filter(|change| change.live) {
+            super::live::clear_circuit(&change.agent);
         }
     }
     let (activities, circuit_notice) = super::live::view();
@@ -256,13 +293,63 @@ mod tests {
         }
         fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
         let settings = read(&path).unwrap().settings;
-        assert_eq!(settings.version, 2);
+        assert_eq!(settings.version, VERSION);
         assert!(settings.paused);
         assert_eq!(settings.limits("group", "claude-code").hourly, 1);
         assert_eq!(settings.agents["codex"].daily, 9);
         assert!(settings.agents.values().all(|limits| !limits.live));
         let saved: serde_json::Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
         assert_eq!(saved, serde_json::to_value(settings).unwrap());
+    }
+
+    #[test]
+    fn v2_migration_keeps_existing_live_switches_and_defaults_new_agents_off() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("dispatch.json");
+        let mut old = serde_json::to_value(Config::default()).unwrap();
+        old["version"] = 2.into();
+        old["agents"]["claude-code"]["live"] = true.into();
+        old["agents"]["codex"]["live"] = true.into();
+        old.as_object_mut().unwrap().remove("antigravity");
+        old.as_object_mut().unwrap().remove("opencode");
+        for id in ["antigravity", "cursor", "opencode"] {
+            assert!(!Config::default().can_wake(id));
+            old["agents"][id]["live"] = true.into();
+        }
+        fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
+        let mut settings = read(&path).unwrap().settings;
+        assert_eq!(settings.version, VERSION);
+        assert!(settings.can_wake("claude-code"));
+        assert!(settings.can_wake("codex"));
+        assert!(settings.antigravity.proxy.is_empty());
+        assert!(!settings.opencode.share_group_memory);
+        for id in ["antigravity", "cursor", "opencode"] {
+            assert!(!settings.can_wake(id));
+            settings.set_live(id, true);
+            assert!(settings.can_wake(id));
+        }
+        assert!(!settings.can_wake("unknown"));
+    }
+
+    #[test]
+    fn proxy_accepts_only_plain_loopback_http_with_a_valid_port() {
+        for valid in ["", "http://127.0.0.1:7897", "http://localhost:65535"] {
+            assert!(valid_proxy(valid), "{valid}");
+        }
+        for invalid in [
+            "http://localhost:",
+            "http://localhost:0",
+            "http://localhost:65536",
+            "http://localhost:+80",
+            "http://localhost:80/",
+            "http://localhost:80@remote",
+            "https://localhost:80",
+            "http://127.0.0.2:80",
+            " http://localhost:80",
+            "http://localhost:80?key=value",
+        ] {
+            assert!(!valid_proxy(invalid), "{invalid}");
+        }
     }
 
     #[test]

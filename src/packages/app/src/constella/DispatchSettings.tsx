@@ -9,7 +9,7 @@ import "./dispatch-settings.css";
 type Limits = { daily: number; hourly: number };
 type Overrides = Partial<Record<LocalToolKind, Partial<Limits>>>;
 type DispatchConfig = {
-  version: 2;
+  version: 3;
   paused: boolean;
   globalHourly: number;
   concurrent: number;
@@ -17,6 +17,8 @@ type DispatchConfig = {
   chainDepth: number;
   agents: Record<LocalToolKind, Limits & { live: boolean }>;
   groups: Record<string, Overrides>;
+  antigravity: { proxy: string };
+  opencode: { shareGroupMemory: boolean };
 };
 
 type ConfigView = {
@@ -49,8 +51,7 @@ export function useDispatchSettings() {
   async function update(args: {
     settings?: DispatchConfig;
     paused?: boolean;
-    claudeLive?: boolean;
-    codexLive?: boolean;
+    setLive?: { agent: LocalToolKind; live: boolean };
   }) {
     if (!isTauri()) return;
     if (saving.current) return;
@@ -233,41 +234,28 @@ export function DispatchSettings({
                       </label>
                     ))}
                     {!group && (
-                      <label
-                        className="constella-dispatch-live"
-                        data-locked={id !== "claude-code" && id !== "codex"}
-                        title={
-                          id !== "claude-code" && id !== "codex"
-                            ? "下一阶段开放"
-                            : undefined
-                        }
-                      >
+                      <label className="constella-dispatch-live">
                         <input
                           type="checkbox"
                           role="switch"
-                          checked={
-                            (id === "claude-code" || id === "codex") &&
-                            settings.agents[id].live
-                          }
-                          disabled={
-                            dispatch.busy ||
-                            (id !== "claude-code" && id !== "codex")
-                          }
+                          checked={settings.agents[id].live}
+                          disabled={dispatch.busy}
                           onChange={(event) =>
-                            void dispatch.update(
-                              id === "codex"
-                                ? { codexLive: event.target.checked }
-                                : { claudeLive: event.target.checked },
-                            )
+                            void dispatch.update({
+                              setLive: {
+                                agent: id,
+                                live: event.target.checked,
+                              },
+                            })
                           }
                           aria-label={`${name} 真实叫醒`}
                           aria-describedby={`dispatch-live-${id}`}
                         />
                         <span>真实叫醒</span>
                         <small id={`dispatch-live-${id}`}>
-                          {id === "claude-code" || id === "codex"
-                            ? "打开后会真的启动这个 Agent，消耗它的额度"
-                            : "下一阶段开放"}
+                          {id === "opencode"
+                            ? "使用免费模型，消息内容可能被服务方收集，别发敏感信息。"
+                            : "打开后会真的启动这个 Agent，消耗它的额度"}
                         </small>
                       </label>
                     )}

@@ -1,5 +1,5 @@
 use super::{
-    claude, codex,
+    claude, codex, external,
     handoff::{allowed, deliver, reply},
     process, Activity, RUN, RUNTIME,
 };
@@ -105,16 +105,21 @@ pub(in crate::constella_chat::dispatch) fn launch(
         {
             return Err("模型名称无效，请检查拓展页的 Agent 设置。".into());
         }
-        let (mut command, prompt) = if job.agent() == "codex" {
-            (
+        let (mut command, prompt) = match job.agent() {
+            "codex" => (
                 codex::command(home, &job, model, effort)?,
-                codex::prompt(home, &job)?,
-            )
-        } else {
-            (
+                codex::prompt(home, &job, true)?,
+            ),
+            "claude-code" => (
                 claude::command(home, &job, model, effort, settings.claude_read_files)?,
                 claude::prompt(home, &job, &settings, |id| agents.fields(&job.group, id).2)?,
-            )
+            ),
+            agent => {
+                let share = agent != "opencode" || settings.opencode.share_group_memory;
+                let prompt = codex::prompt(home, &job, share)?;
+                let command = external::command(home, &job, model, &settings, &prompt)?;
+                (command, prompt)
+            }
         };
         let mut run = RUN.lock().unwrap();
         let mut runtime = RUNTIME.lock().unwrap();
@@ -187,7 +192,7 @@ fn finish(home: &Path, directory: &Path, mut job: Job, mut child: Child, prompt:
     });
     let stdout = child.stdout.take().expect("piped stdout");
     let is_codex = job.agent() == "codex";
-    let (claude_stdout, codex_stdout) = if is_codex {
+    let (captured_stdout, codex_stdout) = if is_codex {
         (
             None,
             Some(thread::spawn(move || codex::Output::read(stdout))),
@@ -196,7 +201,7 @@ fn finish(home: &Path, directory: &Path, mut job: Job, mut child: Child, prompt:
         (Some(process::capture(stdout)), None)
     };
     let stderr = process::capture(child.stderr.take().expect("piped stderr"));
-    let minutes = if is_codex { 15 } else { 5 };
+    let minutes = if job.agent() == "claude-code" { 5 } else { 15 };
     let result = (|| -> Result<(), String> {
         let status = process::wait(&mut child, Duration::from_secs(minutes * 60), &RUN).map_err(
             |failure| match failure {
@@ -232,13 +237,26 @@ fn finish(home: &Path, directory: &Path, mut job: Job, mut child: Child, prompt:
                     )
                 })?;
             deliver(home, directory, &mut job, delivery)
-        } else if let Some(stdout) = claude_stdout {
+        } else if let Some(stdout) = captured_stdout {
             let stdout = stdout.join().map_err(|_| "无法读取 Claude 输出。")?;
-            let (body, tokens, cost) = claude::parse(&stdout, status.success())
-                .map_err(|error| circuit(directory, job.agent(), &stdout, &stderr, error))?;
-            job.event.tokens = Some(tokens);
-            job.event.cost_usd = cost;
-            reply(home, directory, &mut job, body)
+            if job.agent() == "claude-code" {
+                let (body, tokens, cost) = claude::parse(&stdout, status.success())
+                    .map_err(|error| circuit(directory, job.agent(), &stdout, &stderr, error))?;
+                job.event.tokens = Some(tokens);
+                job.event.cost_usd = cost;
+                reply(home, directory, &mut job, body)
+            } else {
+                let body = external::parse(job.agent(), &stdout, status.success())
+                    .map_err(|error| circuit(directory, job.agent(), &stdout, &stderr, error))?;
+                let task = job.event.task.as_ref().expect("registered task");
+                let delivery = if job.event.rule == Rule::Direct {
+                    codex::Delivery::parse_reply(&body, task)
+                } else {
+                    codex::Delivery::parse(&body, task)
+                }
+                .map_err(|_| "Agent 回复不符合交付协议。")?;
+                deliver(home, directory, &mut job, delivery)
+            }
         } else {
             Err("无法读取 Agent 输出。".into())
         }
