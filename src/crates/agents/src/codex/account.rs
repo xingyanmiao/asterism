@@ -102,6 +102,20 @@ pub fn read_local_usage(host: &dyn Host) -> Reading {
     reading
 }
 
+/// 星汇: the plan windows as Codex's own app-server reports them now
+/// (account/rateLimits/read, the official CLI, no prompt sent), with the
+/// sessions' record beside it. 星汇 runs Codex with `--ephemeral`, so its
+/// wakes leave no session to read; without a live reading the windows go
+/// stale. Falls back to the sessions alone when the CLI is missing or fails.
+pub fn read_live_usage(host: &dyn Host) -> Reading {
+    let home = default_home(host);
+    let Some(executable) = host.executable("codex") else {
+        return read_local_usage(host);
+    };
+    with_sessions(host, &home, read_home(host, &executable, &home))
+        .unwrap_or_else(|_| read_local_usage(host))
+}
+
 /// `CODEX_HOME`, else `~/.codex`.
 fn default_home(host: &dyn Host) -> std::path::PathBuf {
     variable(host, "CODEX_HOME").unwrap_or_else(|| host.home().join(".codex"))

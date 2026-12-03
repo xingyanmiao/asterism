@@ -132,7 +132,8 @@ fn query(
             reader
         }),
         home,
-        data_dir: PathBuf::new(),
+        // Only Codex's app-server runs here; it needs a working folder.
+        data_dir: std::env::temp_dir().join("constella-accounts"),
         env: names
             .into_iter()
             .filter_map(|name| Some((name.into(), std::env::var(name).ok()?)))
@@ -170,7 +171,7 @@ fn query(
         "claude" => Ok(agents::claude::account::read_local_usage(&context)),
         "claude-desktop" => agents::claude::account::read_desktop_usage(&context)
             .unwrap_or_else(|| Err(Unread::SignedOut("Claude Desktop".into()))),
-        "codex" => Ok(agents::codex::account::read_local_usage(&context)),
+        "codex" => Ok(agents::codex::account::read_live_usage(&context)),
         "cursor" => agents::cursor::account::read(&context),
         "grok-bot" => agents::grok::account::read(&context),
         "deepseek" => agents::deepseek::account::read_harness(&context),

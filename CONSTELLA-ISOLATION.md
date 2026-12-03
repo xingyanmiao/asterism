@@ -28,7 +28,7 @@
 | 更新通知、版本页面、上游发布和下载工作流 | 星汇桌面无产品更新源，禁用更新命令和设置页，本次产物只打 macOS `.app`。上游安装器、更新记录和发布脚本保留在仓库供溯源，构建命令不执行它们。 |
 | 遥测 | 在星汇桌面启动路径和构建配置中未发现上报客户端。没有启动账户轮询、网页登录、Remote 或网络共享。出站行为待实测。 |
 
-星汇 Runtime 只配置 `~/.claude/projects`、`~/.codex/sessions` 和 `~/.codex/archived_sessions` 三个只读会话根。读取的是会话记录和用量字段。用户可能把敏感内容主动写进会话，日志本身仍应视为私人数据。原有上游 engine、installer、浏览器扩展等独立入口仍在源码中，此阶段交付物仅为上述 App。
+星汇 Runtime 只配置 `~/.claude/projects`、`~/.codex/sessions` 和 `~/.codex/archived_sessions` 三个只读会话根。读取的是会话记录和用量字段。Codex 额度另外通过官方 CLI 的 `codex app-server` 只读查询（`account/rateLimits/read`，不发送任何提示词），因为星汇以 `--ephemeral` 唤醒 Codex，不留会话记录；查询失败时退回会话记录。用户可能把敏感内容主动写进会话，日志本身仍应视为私人数据。原有上游 engine、installer、浏览器扩展等独立入口仍在源码中，此阶段交付物仅为上述 App。
 
 ## 构建和交接
 
