@@ -16,6 +16,8 @@ mod history;
 #[cfg(target_os = "macos")]
 mod process;
 #[cfg(target_os = "macos")]
+mod reply_json;
+#[cfg(target_os = "macos")]
 mod worker;
 #[cfg(target_os = "macos")]
 use super::rules::Task;

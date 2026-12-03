@@ -116,7 +116,7 @@ pub(super) enum Assignment {
 
 impl Reply {
     pub(super) fn parse(body: String) -> Self {
-        serde_json::from_str(&body).unwrap_or(Self {
+        serde_json::from_str(super::reply_json::json_object(&body)).unwrap_or(Self {
             reply: body,
             assign: Vec::new(),
             line: None,
@@ -184,11 +184,16 @@ pub(super) fn prompt(
     prompt.push_str(
         "只输出一个 JSON 对象：{\"reply\":\"对操作者说的话\",\"assign\":[{\"to\":\"codex\",\"task\":\"任务说明\",\"steps\":[\"步骤1\",\"步骤2\"]}],\"line\":\"群里一句话（可省略）\"}。\n\
         空闲聊或无需继续时 assign 为 []。每项必须有 2–6 个可检查的步骤。to 只填上面真实派活列表里的 ID。\n\
-        只演练的成员不能派活，可以在 reply 告诉操作者谁还没开放。line 是口语化的一句话，只说实际发生的事。\n",
+        只演练的成员不能派活，可以在 reply 告诉操作者谁还没开放。line 是口语化的一句话，只说实际发生的事。\n\
+        你是唯一需要向操作者详细说明的人。操作者问了问题，reply 第一句就正面回答，不要只说“已安排”。\n\
+        闲聊简短；汇总组员的结果时先说结论，再分点讲清楚，最后说操作者需要做什么（没有就说不用）。不要复述组员已经说过的原话。\n\
+        JSON 前后不要写任何别的字，也不要用 ``` 代码块包起来。\n",
     );
-    if job.sender == "codex" && job.event.parent_id.is_some() {
-        prompt.push_str(
-            "本次触发是 Codex 的交付。请用白话向操作者汇总；如有后续任务，可继续派活。\n",
+    if job.sender != "xingyan" && job.sender != "claude-code" && job.event.parent_id.is_some() {
+        let _ = writeln!(
+            prompt,
+            "本次触发是 {} 的交付。还有组员没交的话，reply 只用一句话说进度；都交齐了再用白话向操作者完整汇总。如有后续任务，可继续派活。",
+            super::super::rules::agent_name(&job.sender),
         );
     }
     if config.claude_read_files {

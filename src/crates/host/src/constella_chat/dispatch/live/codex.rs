@@ -111,6 +111,7 @@ pub(super) fn prompt(home: &Path, job: &Job, share_group_memory: bool) -> Result
         format!(
             "你是 {agent}，星汇群「{}」的成员。操作者直接找你。你可以只聊天，也可以在当前目录干活。\n\
              问候、闲聊和简单问题直接回复，不要打开文件、不要运行任何工具；只有消息明确要你处理文件、附件或动手干活时才去做。\n\
+             reply 要短：1–3 句话说清你做了什么、结论是什么。详细内容写进 files/ 里的文件，reply 里只附文件，不要贴长清单。主管会汇总，不要替别人回答。\n\
              最后一条消息只输出 JSON：{{\"reply\":\"对操作者说的话，直接用‘你’称呼\",\"done\":[完成的步骤序号],\"line\":\"可选的一句话摘要\"}}。\n\
              步骤从 1 开始：1. 读消息，2. 处理，3. 回复。只报告确实完成的步骤。\n",
             job.name,
@@ -118,7 +119,8 @@ pub(super) fn prompt(home: &Path, job: &Job, share_group_memory: bool) -> Result
     } else {
         format!(
         "你是 {agent}，星汇群「{}」的成员。Claude（主管）派给你下面的任务。只在当前目录工作。\n\
-         做完以后最后一条消息只输出 JSON：{{\"done\":[完成的步骤序号],\"result\":\"给 Claude 的结果说明（≤300 字）\",\"line\":\"群里一句话，口语化，必须是真实做了的事\"}}。\n\
+         做完以后最后一条消息只输出 JSON：{{\"done\":[完成的步骤序号],\"result\":\"给 Claude 的结果说明（≤300 字）\",\"line\":\"群里一句话（≤30 字），口语化，只说你做了什么\"}}。\n\
+         详细内容写进 files/ 里的文件，Claude 会向星衍汇总，你不用直接向星衍长篇解释。\n\
          步骤序号从 1 开始，只报告确实完成的步骤。\n",
         job.name,
         )
@@ -127,6 +129,7 @@ pub(super) fn prompt(home: &Path, job: &Job, share_group_memory: bool) -> Result
         "独占一行的 ⟦附件：files/…⟧ 指向群文件夹内的文件；当前目录就是 files/，读取时去掉前缀 files/。只有本条消息需要时才打开附件，聊天记录里旧的附件不要主动去看。\n\
          要交给星衍的文件放在 files/ 下，并在 result（直接回复时为 reply）末尾每个文件单独标一行，例如 ⟦附件：files/报告.pdf⟧。\n",
     );
+    prompt.push_str("JSON 前后不要写任何别的字，也不要用 ``` 代码块包起来。\n");
     prompt.push_str(REMEMBER_INSTRUCTION);
     let context = prompt_context(home, &job.group, false);
     let context = if share_group_memory {
@@ -154,7 +157,8 @@ pub(super) struct Delivery {
 
 impl Delivery {
     pub(super) fn parse(message: &str, task: &Task) -> Result<Self, &'static str> {
-        let mut delivery: Self = serde_json::from_str(message).map_err(|_| FAILED)?;
+        let mut delivery: Self =
+            serde_json::from_str(super::reply_json::json_object(message)).map_err(|_| FAILED)?;
         if delivery.result.trim().is_empty() || delivery.result.contains('\0') {
             return Err(FAILED);
         }
@@ -173,20 +177,21 @@ impl Delivery {
             remember: Remember,
         }
 
-        let mut delivery = match serde_json::from_str::<Reply>(message) {
-            Ok(reply) => Self {
-                result: reply.reply,
-                done: reply.done,
-                line: reply.line,
-                remember: reply.remember,
-            },
-            Err(_) => Self {
-                result: message.to_owned(),
-                done: vec![1, 3],
-                line: None,
-                remember: Remember::default(),
-            },
-        };
+        let mut delivery =
+            match serde_json::from_str::<Reply>(super::reply_json::json_object(message)) {
+                Ok(reply) => Self {
+                    result: reply.reply,
+                    done: reply.done,
+                    line: reply.line,
+                    remember: reply.remember,
+                },
+                Err(_) => Self {
+                    result: message.to_owned(),
+                    done: vec![1, 3],
+                    line: None,
+                    remember: Remember::default(),
+                },
+            };
         if delivery.result.trim().is_empty() || delivery.result.contains('\0') {
             return Err(FAILED);
         }

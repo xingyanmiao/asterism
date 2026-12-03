@@ -100,15 +100,26 @@ impl<'a> Round<'a> {
                 .filter(|wake| wake.agent == agent)
                 .count();
             let chain_wakes = group.chain_wakes.get(&link.id).copied().unwrap_or_default();
+            // 星衍's own messages are always answered: the counts below only
+            // keep agents from waking one another without end (owner,
+            // 2026-12-03). They still count toward the agents' tallies.
+            let from_owner = input.sender == "xingyan";
+            // A member handing its result back to the supervisor is let
+            // through too, so a finished task is always summarized; the
+            // chain limits still stop a loop.
+            let to_supervisor = rule == Rule::Handoff
+                && agent == self.supervisor
+                && input.sender != self.supervisor;
+            let counted = !from_owner && !to_supervisor;
             if handoff.is_some() && !self.config.can_wake(agent) {
                 Some(format!("{name} 的真实叫醒已关闭"))
             } else if self.config.paused {
                 Some("已全部暂停".into())
-            } else if daily >= limits.daily {
+            } else if counted && daily >= limits.daily {
                 Some(format!("{name} 今日已到 {} 次", limits.daily))
-            } else if hourly >= limits.hourly as usize {
+            } else if counted && hourly >= limits.hourly as usize {
                 Some(format!("{name} 最近一小时已到 {} 次", limits.hourly))
-            } else if self.ledger.hourly.len() >= self.config.global_hourly as usize {
+            } else if counted && self.ledger.hourly.len() >= self.config.global_hourly as usize {
                 Some(format!(
                     "全局最近一小时已到 {} 次",
                     self.config.global_hourly
@@ -120,7 +131,7 @@ impl<'a> Round<'a> {
                     "本轮演练并发已到 {} 个",
                     self.config.concurrent.clamp(1, 4)
                 ))
-            } else if chain_wakes >= self.config.chain_wakes {
+            } else if !from_owner && chain_wakes >= self.config.chain_wakes {
                 Some(format!("本任务链已到 {} 次叫醒", self.config.chain_wakes))
             } else if link.depth > self.config.chain_depth {
                 Some(format!("超出任务链深度 {} 层", self.config.chain_depth))
