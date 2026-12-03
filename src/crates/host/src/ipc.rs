@@ -31,6 +31,8 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
         constella_remote::commands::constella_remote_unpair,
         #[cfg(target_os = "macos")]
         constella_remote::commands::constella_remote_set_target_group,
+        #[cfg(target_os = "macos")]
+        constella_remote::commands::constella_remote_set_platform,
         constella_chat::dispatch::config::constella_dispatch_config,
         constella_chat::dispatch::constella_rehearsal,
         constella_chat::mutate::constella_chat_mutate,
@@ -97,6 +99,7 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
                     | "constella_remote_new_pairing_code"
                     | "constella_remote_unpair"
                     | "constella_remote_set_target_group"
+                    | "constella_remote_set_platform"
                     | "constella_dispatch_config"
                     | "constella_rehearsal"
                     | "constella_discover_agents"

@@ -26,6 +26,8 @@ struct Settings {
     paired_open_id: Option<String>,
     paired_name: Option<String>,
     target_group_id: Option<String>,
+    /// The bot lives on Lark (open.larksuite.com) rather than Feishu.
+    lark: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -88,6 +90,7 @@ pub(crate) struct RemoteStatus {
     paired: Option<Paired>,
     pairing: Option<Pairing>,
     target_group_id: Option<String>,
+    platform: &'static str,
 }
 
 struct State {
@@ -123,6 +126,7 @@ impl State {
                 .filter(|pairing| pairing.valid())
                 .cloned(),
             target_group_id: self.settings.target_group_id.clone(),
+            platform: if self.settings.lark { "lark" } else { "feishu" },
         }
     }
 
@@ -216,7 +220,8 @@ impl Remote {
         state.connection = Connection::Off;
         if state.settings.enabled {
             match credentials {
-                Ok(Some(credentials)) => {
+                Ok(Some(mut credentials)) => {
+                    credentials.lark = state.settings.lark;
                     let (outbox, receiver) = std::sync::mpsc::sync_channel(128);
                     state.outbox = Some(outbox);
                     state.connection = Connection::Connecting;

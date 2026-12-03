@@ -27,7 +27,11 @@ export interface RemoteStatus {
   paired: RemotePaired | null;
   pairing: RemotePairing | null;
   targetGroupId: string | null;
+  /** 飞书（国内）或 Lark（国际版）；旧后端没有这个字段时按飞书处理。 */
+  platform?: RemotePlatform;
 }
+
+export type RemotePlatform = "feishu" | "lark";
 
 export const REMOTE_STATUS_EVENT = "constella-remote:status";
 
@@ -67,6 +71,12 @@ export function setRemoteTargetGroup(
   return invoke<RemoteStatus>("constella_remote_set_target_group", {
     groupId,
   });
+}
+
+export function setRemotePlatform(
+  platform: RemotePlatform,
+): Promise<RemoteStatus> {
+  return invoke<RemoteStatus>("constella_remote_set_platform", { platform });
 }
 
 export interface UseRemoteStatusResult {

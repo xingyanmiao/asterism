@@ -8,9 +8,21 @@ const KEYCHAIN_ERROR: &str = "无法访问飞书机器人的钥匙串凭据。";
 pub(super) struct Credentials {
     pub(super) app_id: String,
     pub(super) app_secret: String,
+    /// Which open platform the app lives on; set from the settings, never stored here.
+    #[serde(skip)]
+    pub(super) lark: bool,
 }
 
 impl Credentials {
+    /// Feishu (China) and Lark (international) serve the same API from separate hosts.
+    pub(super) fn host(&self) -> &'static str {
+        if self.lark {
+            "https://open.larksuite.com"
+        } else {
+            "https://open.feishu.cn"
+        }
+    }
+
     pub(super) fn load() -> Result<Option<Self>, &'static str> {
         match security_framework::passwords::get_generic_password(SERVICE, ACCOUNT) {
             Ok(bytes) => serde_json::from_slice(&bytes)

@@ -66,6 +66,7 @@ pub(crate) async fn constella_remote_save_credentials(
         let credentials = Credentials {
             app_id: app_id.trim().into(),
             app_secret: app_secret.trim().into(),
+            lark: false,
         };
         if credentials.app_id.is_empty()
             || credentials.app_secret.is_empty()
@@ -184,6 +185,37 @@ pub(crate) async fn constella_remote_set_target_group(
         remote.persist(&mut state, settings)?;
         state.reset_recipient();
         Ok(remote.publish(&state))
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn constella_remote_set_platform(
+    window: WebviewWindow,
+    platform: String,
+) -> Result<RemoteStatus, String> {
+    change(window, move |remote| {
+        let lark = match platform.as_str() {
+            "feishu" => false,
+            "lark" => true,
+            _ => return Err("请选择飞书或 Lark。".into()),
+        };
+        {
+            let mut state = remote.state.lock().unwrap();
+            if state.settings.lark == lark {
+                return Ok(state.status());
+            }
+            // Open IDs belong to one app on one platform, so a pairing does not carry over.
+            let mut settings = state.settings.clone();
+            settings.lark = lark;
+            settings.paired_open_id = None;
+            settings.paired_name = None;
+            remote.persist(&mut state, settings)?;
+            state.pairing = None;
+            state.approvals.clear();
+            state.reset_recipient();
+        }
+        Ok(remote.restart(Credentials::load()))
     })
     .await
 }

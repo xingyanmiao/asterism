@@ -2,7 +2,12 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Group } from "../../chat/types";
 import { LoadingState } from "../../LoadingState";
-import { Menu, SmallButton, ToggleRow } from "../../settings/SettingsControls";
+import {
+  Menu,
+  Segments,
+  SmallButton,
+  ToggleRow,
+} from "../../settings/SettingsControls";
 import {
   Footnote,
   Notice,
@@ -15,6 +20,7 @@ import {
   newRemotePairingCode,
   saveRemoteCredentials,
   setRemoteEnabled,
+  setRemotePlatform,
   setRemoteTargetGroup,
   unpairRemote,
   useRemoteStatus,
@@ -181,6 +187,28 @@ export function RemoteSettings({ groups = [] }: { groups?: readonly Group[] }) {
           disabled={busy}
           change={(enabled) => runStatusAction(() => setRemoteEnabled(enabled))}
         />
+      </Section>
+
+      <Section title="平台">
+        <Row
+          title="机器人建在哪里"
+          subtitle="飞书是 open.feishu.cn，Lark 是 open.larksuite.com。切换后需要重新配对。"
+        >
+          <Segments
+            label="机器人所在平台"
+            value={status.platform ?? "feishu"}
+            options={[
+              ["feishu", "飞书"],
+              ["lark", "Lark"],
+            ]}
+            disabled={busy}
+            change={(platform) =>
+              runStatusAction(() =>
+                setRemotePlatform(platform === "lark" ? "lark" : "feishu"),
+              )
+            }
+          />
+        </Row>
       </Section>
 
       <RemoteCredentialsSection

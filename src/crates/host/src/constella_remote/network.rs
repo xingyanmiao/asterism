@@ -12,7 +12,6 @@ use std::{
 use tungstenite::{protocol::WebSocketConfig, WebSocket};
 use url::Url;
 
-const HOST: &str = "https://open.feishu.cn";
 const TIMEOUT: Duration = Duration::from_secs(10);
 const API_ERROR: &str = "无法访问飞书接口，请检查网络和应用权限。";
 const WS_ERROR: &str = "无法建立飞书长连接，请检查网络和事件订阅设置。";
@@ -85,7 +84,7 @@ pub(super) fn connect(
     }
     let value = request(
         client
-            .post(format!("{HOST}/callback/ws/endpoint"))
+            .post(format!("{}/callback/ws/endpoint", credentials.host()))
             .header("locale", "zh")
             .json(&json!({"AppID": credentials.app_id, "AppSecret": credentials.app_secret})),
     )?;
@@ -176,7 +175,8 @@ impl Token {
         let value = request(
             client
                 .post(format!(
-                    "{HOST}/open-apis/auth/v3/tenant_access_token/internal"
+                    "{}/open-apis/auth/v3/tenant_access_token/internal",
+                    credentials.host()
                 ))
                 .json(&json!({"app_id": credentials.app_id, "app_secret": credentials.app_secret})),
         )
@@ -241,7 +241,8 @@ impl Token {
             let value = request(
                 client
                     .post(format!(
-                        "{HOST}/open-apis/im/v1/messages?receive_id_type=open_id"
+                        "{}/open-apis/im/v1/messages?receive_id_type=open_id",
+                        credentials.host()
                     ))
                     .bearer_auth(token)
                     .json(&body),
@@ -294,10 +295,16 @@ pub(super) fn deliver(
     }
 }
 
-/// The long-connection address Feishu hands back must stay on its own domains.
+/// The long-connection address Feishu or Lark hands back must stay on their own domains.
 fn feishu_host(host: &str) -> bool {
     let host = host.to_ascii_lowercase();
-    ["feishu.cn", "larksuite.com", "feishucdn.com"]
-        .iter()
-        .any(|domain| host == *domain || host.ends_with(&format!(".{domain}")))
+    [
+        "feishu.cn",
+        "feishucdn.com",
+        "larksuite.com",
+        "larksuitecdn.com",
+        "larkoffice.com",
+    ]
+    .iter()
+    .any(|domain| host == *domain || host.ends_with(&format!(".{domain}")))
 }
