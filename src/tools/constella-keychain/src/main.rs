@@ -15,7 +15,11 @@ use std::process::ExitCode;
 use std::str::FromStr;
 
 const CALLER: &str = "identifier \"local.constella.desktop\" and certificate leaf = H\"6885c18c0ad922332865a68cece48a74c39eb056\"";
-const SERVICES: &[&str] = &["Claude Safe Storage", "ZCode Credential Encryption"];
+const SERVICES: &[&str] = &[
+    "Claude Safe Storage",
+    "Cursor Safe Storage",
+    "ZCode Credential Encryption",
+];
 /// errSecItemNotFound
 const NOT_FOUND: i32 = -25300;
 /// errSecParam: a request this helper does not answer.
