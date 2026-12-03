@@ -258,6 +258,15 @@ pub(super) fn command(
     }
     command.arg(binary).args(args).current_dir(project);
     super::minimal_environment(&mut command, home);
+    // The cleared environment drops proxy variables, and the CLI does not read
+    // the macOS proxy itself; a firewall that only lets Claude reach the proxy
+    // would then stall the run until it times out.
+    if let Some(proxy) = super::external::system_proxy() {
+        for name in ["HTTPS_PROXY", "HTTP_PROXY"] {
+            command.env(name, &proxy);
+        }
+        command.env("NO_PROXY", "localhost,127.0.0.1,::1");
+    }
     Ok(command)
 }
 

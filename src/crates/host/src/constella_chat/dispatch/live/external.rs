@@ -324,7 +324,7 @@ fn configure_proxy(command: &mut Command, manual: &str) -> Result<(), String> {
 }
 
 /// The HTTPS (else HTTP) proxy from the macOS network settings, if enabled.
-fn system_proxy() -> Option<String> {
+pub(super) fn system_proxy() -> Option<String> {
     let output = std::process::Command::new("/usr/sbin/scutil")
         .arg("--proxy")
         .env_clear()
