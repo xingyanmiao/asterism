@@ -261,6 +261,46 @@ pub(super) struct Candidate<'a> {
     pub(super) recipient: &'a str,
 }
 
+/// What was handed off since `since` and then stopped by a limit, and not
+/// woken again since: one line each, for the supervisor, who otherwise waits
+/// for work nobody is doing.
+pub(super) fn stalled(events: &[Event], since: DateTime<Utc>) -> Vec<String> {
+    let mut lines = Vec::new();
+    for (at, event) in events.iter().enumerate() {
+        if event.at < since || event.decision != Decision::Blocked || event.rule != Rule::Handoff {
+            continue;
+        }
+        let target = event.target.as_deref().unwrap_or_default();
+        let reason = event.reason.as_deref().unwrap_or("被拦下");
+        let later = &events[at + 1..];
+        let woke = |same: &dyn Fn(&Event) -> bool| {
+            later.iter().any(|next| {
+                matches!(next.decision, Decision::Woke | Decision::WouldWake)
+                    && next.target.as_deref() == Some(target)
+                    && same(next)
+            })
+        };
+        if let Some(task) = &event.task {
+            if !woke(&|next| next.task.as_ref().is_some_and(|t| t.title == task.title)) {
+                lines.push(format!(
+                    "- 派给 {} 的任务没有执行（{reason}）：{}",
+                    agent_name(target),
+                    task.title
+                ));
+            }
+        } else if let Some(detail) = &event.detail {
+            if !woke(&|next| next.sender == event.sender) {
+                let detail: String = detail.chars().take(200).collect();
+                lines.push(format!(
+                    "- {} 交回的结果没送到你（{reason}）：{detail}",
+                    agent_name(&event.sender)
+                ));
+            }
+        }
+    }
+    lines
+}
+
 mod round;
 pub(super) use round::Round;
 

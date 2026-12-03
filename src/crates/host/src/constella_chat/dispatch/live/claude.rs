@@ -181,6 +181,20 @@ pub(super) fn prompt(
             let _ = writeln!(prompt, "- {member}：{role}");
         }
     }
+    let stalled = super::super::log::log_path(home, &job.group)
+        .and_then(|path| super::super::log::read_log(&path))
+        .map(|events| {
+            super::super::rules::stalled(&events, chrono::Utc::now() - chrono::Duration::hours(24))
+        })
+        .unwrap_or_default();
+    if !stalled.is_empty() {
+        prompt.push_str(
+            "下面这些在最近 24 小时里被次数上限拦下了，从没执行或没送到你。不要以为它们还在进行中：仍然需要的就重新派（assign），交回的结果直接用；告诉操作者时一句话带过即可。\n",
+        );
+        for line in stalled {
+            let _ = writeln!(prompt, "{line}");
+        }
+    }
     prompt.push_str(
         "只输出一个 JSON 对象：{\"reply\":\"对操作者说的话\",\"assign\":[{\"to\":\"codex\",\"task\":\"任务说明\",\"steps\":[\"步骤1\",\"步骤2\"]}],\"line\":\"群里一句话（可省略）\"}。\n\
         空闲聊或无需继续时 assign 为 []。每项必须有 2–6 个可检查的步骤。to 只填上面真实派活列表里的 ID。\n\
