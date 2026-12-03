@@ -1,0 +1,19 @@
+[package]
+name = "constella-keychain"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "星汇's fixed keychain reader: its code never changes, so macOS keeps the user's \"Always Allow\" across app rebuilds."
+
+# Built on its own, never with the workspace (see build.sh).
+[workspace]
+
+[dependencies]
+security-framework = "=3.7.0"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

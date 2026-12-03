@@ -3,6 +3,13 @@
     "macOS": {
       "minimumSystemVersion": "12.0",
       "signingIdentity": "-"
+    },
+    "resources": {
+      "../../../../LICENSE": "LICENSE",
+      "../../../../NOTICE": "NOTICE",
+      "../../../../src/packages/hud/src/assets/THIRD_PARTY_NOTICES.txt": "THIRD_PARTY_NOTICES.txt",
+      "../../../../src/packages/hud/src/assets/LobeIcons-LICENSE.txt": "LobeIcons-LICENSE.txt",
+      "bin/constella-keychain": "constella-keychain"
     }
   }
 }

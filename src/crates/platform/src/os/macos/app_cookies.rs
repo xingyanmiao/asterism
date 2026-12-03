@@ -193,10 +193,15 @@ fn keychain_password(service: &str, accounts: Vec<String>) -> Answer<Vec<u8>> {
                 let asked = std::thread::Builder::new()
                     .name("app-keychain-item".into())
                     .spawn(move || {
-                        let answer = first_found(&accounts, |account| {
-                            security_framework::passwords::get_generic_password(&service, account)
+                        let answer = match helper() {
+                            Some(helper) => ask_helper(&helper, &service, &accounts),
+                            None => first_found(&accounts, |account| {
+                                security_framework::passwords::get_generic_password(
+                                    &service, account,
+                                )
                                 .map_err(|error| error.code())
-                        });
+                            }),
+                        };
                         let _ = sender.send(answer);
                     });
                 if asked.is_err() {
@@ -233,6 +238,47 @@ fn keychain_password(service: &str, accounts: Vec<String>) -> Answer<Vec<u8>> {
             Answer::Denied
         }
         Err(_) => Answer::Failed,
+    }
+}
+
+/// 星汇's fixed keychain reader in the bundle's Resources
+/// (src/tools/constella-keychain). macOS ties "Always Allow" to the exact
+/// code that asked; the app changes with each build, the helper does not.
+fn helper() -> Option<std::path::PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let path = exe.parent()?.parent()?.join("Resources/constella-keychain");
+    path.is_file().then_some(path)
+}
+
+/// The helper's answer: `ok <hex>` or `err <OSStatus>`.
+fn ask_helper(
+    helper: &std::path::Path,
+    service: &str,
+    accounts: &[String],
+) -> Result<Vec<u8>, i32> {
+    let output = std::process::Command::new(helper)
+        .arg(service)
+        .args(accounts)
+        .env_clear()
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .map_err(|_| -1)?;
+    let text = std::str::from_utf8(&output.stdout).map_err(|_| -1)?.trim();
+    if let Some(hex) = text.strip_prefix("ok ") {
+        (0..hex.len())
+            .step_by(2)
+            .map(|at| {
+                hex.get(at..at + 2)
+                    .and_then(|pair| u8::from_str_radix(pair, 16).ok())
+            })
+            .collect::<Option<Vec<u8>>>()
+            .ok_or(-1)
+    } else {
+        Err(text
+            .strip_prefix("err ")
+            .and_then(|code| code.parse().ok())
+            .unwrap_or(-1))
     }
 }
 
