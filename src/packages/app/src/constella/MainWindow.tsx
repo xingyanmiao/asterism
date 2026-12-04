@@ -26,6 +26,11 @@ import type { MemberAccountSettings } from "./extensions/MemberCard";
 import { useAgentSettings } from "./use-agent-settings";
 import "./main-window.css";
 
+/** 模拟盘 has its own window with its own look, not a page in this one. */
+function openTrading() {
+  if (isTauri()) void invoke("constella_open_trading").catch(() => {});
+}
+
 type Page = "hud" | "chat" | "extensions" | "settings" | "profile";
 type Destination = Page | "hud-settings";
 
@@ -179,6 +184,9 @@ function MainWindowContent({
         case "3":
           selectPage("hud");
           break;
+        case "4":
+          openTrading();
+          break;
         case ",":
           selectPage("settings");
           break;
@@ -197,6 +205,10 @@ function MainWindowContent({
         items={railItems}
         activeId={page ?? ""}
         onSelect={(id) => {
+          if (id === "trading") {
+            openTrading();
+            return;
+          }
           if (
             id === "hud" ||
             id === "chat" ||

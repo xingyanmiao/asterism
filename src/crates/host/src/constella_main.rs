@@ -212,6 +212,16 @@ pub(crate) fn menu_event(app: &AppHandle, event: tauri::menu::MenuEvent) {
     show(app, page);
 }
 
+/// The 模拟盘 icon in the main window's rail.
+#[tauri::command]
+pub(crate) fn constella_open_trading(window: WebviewWindow) -> Result<(), String> {
+    if window.label() != LABEL || !window.state::<crate::AppState>().constella {
+        return Err("此命令仅在星汇主窗口中可用。".into());
+    }
+    open_trading(window.app_handle());
+    Ok(())
+}
+
 pub(crate) fn open_trading(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
