@@ -52,14 +52,16 @@ fn send(
             log::record_reply(home, directory, &job.group, &job.event, id)?;
             return Ok(Some(id.clone()));
         }
-        if task.is_some() || job.agent() == "codex" {
+        // Every member's delivery wakes the supervisor, not only Codex's:
+        // otherwise Cursor's and Gemini's results were never summarized.
+        if task.is_some() || target == "claude-code" {
             let to = task.is_some().then_some(target);
             ledger.register_assignment(&job.group, &job.event, id, task, to);
         } else {
             ledger.record_delivery(&job.group, id);
         }
         state::write(&path, &ledger)?;
-    } else if target != "xingyan" && (task.is_some() || job.agent() == "codex") {
+    } else if target != "xingyan" && (task.is_some() || target == "claude-code") {
         return Err("消息已发送，但无法确认行号，交接未登记。".into());
     }
     Ok(id)
@@ -154,11 +156,13 @@ pub(super) fn reply(
         }
         drain(home, directory)?;
     }
-    job.event.summary = if job.sender == "codex" && job.event.parent_id.is_some() {
+    let member = job.sender != "xingyan" && job.sender != "claude-code";
+    job.event.summary = if member && job.event.parent_id.is_some() {
+        let name = agent_name(&job.sender);
         if assigned == 0 {
-            "Claude 已汇总 Codex 的交付。".into()
+            format!("Claude 已汇总 {name} 的交付。")
         } else {
-            format!("Claude 已汇总 Codex 的交付，并拆分了 {assigned} 项后续任务。")
+            format!("Claude 已汇总 {name} 的交付，并拆分了 {assigned} 项后续任务。")
         }
     } else if assigned > 0 {
         match waiting(directory, &job.group) {
