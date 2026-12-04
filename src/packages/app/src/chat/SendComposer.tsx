@@ -252,7 +252,9 @@ export function SendComposer({
                 scan(draft.body, event.currentTarget.selectionStart);
             }}
             onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
+              // WebKit reports the Enter that ends an IME composition as
+              // keyCode 229 with isComposing already false.
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
               if (mention && event.key === "Escape") {
                 event.preventDefault();
                 setMention(null);
@@ -270,10 +272,8 @@ export function SendComposer({
               } else if (active && event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
                 address(active.id, mention ?? undefined);
-              } else if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                if (canSend) send(false);
               }
+              // Enter is a new line; only the send button sends (owner, 2026-12-04).
             }}
           />
           <span

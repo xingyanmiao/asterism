@@ -78,12 +78,6 @@ export function Composer({
     requestAnimationFrame(resize);
   }, [body, disabled, groupId, onSend, resize, to]);
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      submit();
-    }
-  };
 
   const toggleMember = (id: string) => {
     setTo((prev) =>
@@ -168,7 +162,7 @@ export function Composer({
           placeholder={placeholder}
           rows={1}
           onChange={(e) => setBody(e.target.value)}
-          onKeyDown={onKeyDown}
+         
           aria-label="消息内容"
         />
 
@@ -178,7 +172,7 @@ export function Composer({
           disabled={disabled || body.trim().length === 0}
           onClick={submit}
           aria-label="发送"
-          title="发送 (Enter)"
+          title="发送"
         >
           <Send size={14} aria-hidden="true" />
         </button>
