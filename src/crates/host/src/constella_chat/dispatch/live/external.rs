@@ -307,6 +307,10 @@ pub(crate) fn model_command(agent: &str, home: &Path) -> Result<Command, String>
 }
 
 fn configure_proxy(command: &mut Command, manual: &str) -> Result<(), String> {
+    // agy is the Gemini app's own helper. Left to itself it updates in place,
+    // which replaced the app's copy with one the app could not start and
+    // broke the app's signature (2026-12-04). 星汇 must never change it.
+    command.env("AGY_CLI_DISABLE_AUTO_UPDATE", "1");
     if !super::super::config::valid_proxy(manual) {
         return Err("Gemini 代理须为 http://127.0.0.1:端口 或 http://localhost:端口。".into());
     }
