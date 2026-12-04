@@ -151,7 +151,8 @@ fn explicit_multiple_wakes_each_live_recipient_once_under_the_brakes() {
             .unwrap();
         event.prepare_direct_task(&config, "你好");
         assert_eq!(event.rule, rules::Rule::Direct);
-        assert_eq!(event.should_wake(&config), limit == 30);
+        // 星衍's own messages are answered even past the global limit.
+        assert!(event.should_wake(&config));
         assert!(round.evaluate(candidate(&codex_id, codex)).is_none());
     }
 }

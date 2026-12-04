@@ -384,7 +384,16 @@ printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"{
 printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":4,"output_tokens":5}}'
 "#).unwrap();
         fs::set_permissions(&binary, fs::Permissions::from_mode(0o700)).unwrap();
-        let mut child = process::spawn(&mut cli(&binary, temp.path(), &files, None, None)).unwrap();
+        let run = Mutex::new(Run::new());
+        let mut child = run
+            .lock()
+            .unwrap()
+            .start(
+                "codex",
+                1,
+                &mut cli(&binary, temp.path(), &files, None, None),
+            )
+            .unwrap();
         child
             .stdin
             .take()
@@ -392,8 +401,7 @@ printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":4,"output_tokens
             .write_all(b"test prompt\n")
             .unwrap();
         let stdout = process::capture(child.stdout.take().unwrap());
-        let status =
-            process::wait(&mut child, Duration::from_secs(2), &Mutex::new(Run::new())).unwrap();
+        let status = process::wait("codex", &mut child, Duration::from_secs(2), &run).unwrap();
         assert!(status.success());
         let output = Output::read(stdout.join().unwrap().as_slice()).unwrap();
         let task = Task {

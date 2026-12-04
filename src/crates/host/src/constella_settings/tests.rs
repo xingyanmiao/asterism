@@ -83,7 +83,7 @@ fn round_trip_preserves_sparse_overrides_and_stable_group_names() {
         "global": {"claude-code": {"model": "sonnet", "thinkingEffort": "high"}},
         "groups": {"研发": {"claude-code": {"roleDescription": ""}}}
     });
-    let settings = serde_json::from_value(expected.clone()).unwrap();
+    let settings: AgentSettings = serde_json::from_value(expected.clone()).unwrap();
     write(&path, &settings).unwrap();
     assert_eq!(
         serde_json::to_value(read(&path).unwrap()).unwrap(),
