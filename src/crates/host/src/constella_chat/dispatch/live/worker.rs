@@ -191,6 +191,20 @@ fn circuit(directory: &Path, agent: &str, stdout: &[u8], stderr: &[u8], error: &
     error.into()
 }
 
+/// The last unusable output an agent gave, kept beside the app's settings
+/// (not in the group) so a failure can be looked into. Overwritten each time.
+fn keep_failure(directory: &Path, agent: &str, stdout: &[u8], stderr: &[u8]) {
+    let tail = |bytes: &[u8]| {
+        let text = String::from_utf8_lossy(bytes);
+        let skip = text.chars().count().saturating_sub(4000);
+        text.chars().skip(skip).collect::<String>()
+    };
+    let _ = std::fs::write(
+        directory.join(format!("last-failure-{agent}.txt")),
+        format!("stdout:\n{}\n\nstderr:\n{}\n", tail(stdout), tail(stderr)),
+    );
+}
+
 fn finish(home: &Path, directory: &Path, mut job: Job, mut child: Child, prompt: String) {
     let mut stdin = child.stdin.take().expect("piped stdin");
     thread::spawn(move || {
@@ -250,8 +264,11 @@ fn finish(home: &Path, directory: &Path, mut job: Job, mut child: Child, prompt:
         } else if let Some(stdout) = captured_stdout {
             let stdout = stdout.join().map_err(|_| "无法读取 Claude 输出。")?;
             if job.agent() == "claude-code" {
-                let (body, tokens, cost) = claude::parse(&stdout, status.success())
-                    .map_err(|error| circuit(directory, job.agent(), &stdout, &stderr, error))?;
+                let (body, tokens, cost) =
+                    claude::parse(&stdout, status.success()).map_err(|error| {
+                        keep_failure(directory, job.agent(), &stdout, &stderr);
+                        circuit(directory, job.agent(), &stdout, &stderr, error)
+                    })?;
                 job.event.tokens = Some(tokens);
                 job.event.cost_usd = cost;
                 reply(home, directory, &mut job, body)
