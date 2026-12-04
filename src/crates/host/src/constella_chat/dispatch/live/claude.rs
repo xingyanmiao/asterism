@@ -329,7 +329,7 @@ mod tests {
         let members = ["codex".into(), "cursor".into(), "claude-code".into()];
         let mut config = serde_json::to_value(Config::default()).unwrap();
         config["agents"]["codex"]["live"] = true.into();
-        config["agents"]["cursor"]["live"] = true.into();
+        config["agents"]["claude-code"]["live"] = true.into();
         let config: Config = serde_json::from_value(config).unwrap();
         let reply = Reply::parse(payload.into());
         assert_eq!(reply.reply, "收到");
@@ -366,6 +366,20 @@ mod tests {
         let chat = Reply::parse(r#"{"reply":"闲聊","assign":[]}"#.into());
         assert_eq!(chat.reply, "闲聊");
         assert!(chat.assign.is_empty());
+    }
+
+    #[test]
+    fn any_assignment_builds_a_task_before_a_worker_is_selected() {
+        let reply = Reply::parse(
+            r#"{"reply":"收到","assign":[{"to":"any","task":"检查","steps":["读","验证"]}]}"#
+                .into(),
+        );
+        let assignment = reply.assign.into_iter().next().unwrap();
+        assert_eq!(assignment.target(), "any");
+        let task = assignment.into_task(&[], &Config::default()).unwrap();
+        assert_eq!(task.title, "检查");
+        assert_eq!(task.steps, ["读", "验证"]);
+        assert_eq!(task.steps_done, 0);
     }
 
     #[test]

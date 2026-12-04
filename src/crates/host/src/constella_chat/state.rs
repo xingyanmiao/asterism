@@ -31,6 +31,12 @@ pub(super) struct Managed {
     pub creating: bool,
 }
 
+impl Managed {
+    pub(super) fn dispatchable(&self) -> bool {
+        !self.archived && !self.creating && self.pending_rename.is_none()
+    }
+}
+
 #[derive(Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct State {

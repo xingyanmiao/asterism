@@ -23,6 +23,10 @@ mod worker;
 use super::rules::Task;
 #[cfg(target_os = "macos")]
 pub(super) use handoff::drain;
+#[cfg(not(target_os = "macos"))]
+pub(super) fn drain(_: &std::path::Path, _: &std::path::Path) -> Result<(), String> {
+    Ok(())
+}
 #[cfg(target_os = "macos")]
 use history::history;
 #[cfg(target_os = "macos")]

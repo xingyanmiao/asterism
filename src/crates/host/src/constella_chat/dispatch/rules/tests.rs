@@ -65,7 +65,7 @@ fn enforces_pause_concurrency_hourly_daily_and_global_limits() {
     let at: DateTime<Utc> = AT.parse().unwrap();
     let messages = [
         ("1", "xingyan", "antigravity"),
-        ("2", "xingyan", "antigravity"),
+        ("2", "claude-code", "antigravity"),
     ];
     for (key, reason) in [
         ("paused", "已全部暂停"),
@@ -135,7 +135,7 @@ fn dedupes_persisted_messages_and_rolls_daily_at_local_midnight() {
         &mut ledger,
         at,
         next_day,
-        &[("2", "xingyan", "antigravity")],
+        &[("2", "claude-code", "antigravity")],
     );
     assert_eq!(
         blocked[0].reason.as_deref(),
@@ -321,4 +321,150 @@ fn live_capacity_defers_only_occupied_members_or_a_full_round() {
         .unwrap()
         .is_some());
     assert_eq!(ledger.hourly.len(), 4);
+}
+
+fn queued_task() -> Task {
+    Task {
+        title: "检查".into(),
+        steps: vec!["读".into(), "验证".into()],
+        steps_done: 0,
+    }
+}
+
+#[test]
+fn awaits_only_unread_task_handoffs_in_active_groups() {
+    let at: DateTime<Utc> = AT.parse().unwrap();
+    let config = Config::default();
+    let mut ledger = Ledger::default();
+    let root = run(
+        &config,
+        &mut ledger,
+        at,
+        at.date_naive(),
+        &[("root", "xingyan", "all")],
+    )
+    .pop()
+    .unwrap();
+    ledger.register_assignment("team", &root, "delivery", None, Some("codex"));
+    ledger.register_handoff("team", &root, "legacy", Some(queued_task()));
+    assert!(!ledger.awaits("codex", |_| true));
+
+    ledger.register_assignment("team", &root, "assign", Some(queued_task()), Some("codex"));
+    assert!(ledger.awaits("codex", |_| true));
+    assert!(!ledger.awaits("cursor", |_| true));
+    assert!(!ledger.awaits("codex", |_| false));
+    assert!(ledger.unread_assignments("team")["assign"] < at);
+    run(
+        &config,
+        &mut ledger,
+        at,
+        at.date_naive(),
+        &[("assign", "claude-code", "codex")],
+    );
+    assert!(!ledger.awaits("codex", |_| true));
+
+    ledger.register_assignment("team", &root, "assign", Some(queued_task()), Some("codex"));
+    assert!(!ledger.awaits("codex", |_| true));
+}
+
+#[test]
+fn tracks_rolling_hour_daily_limits_and_reserved_wakes() {
+    let at: DateTime<Utc> = AT.parse().unwrap();
+    let mut config = serde_json::to_value(Config::default()).unwrap();
+    config["agents"]["codex"]["daily"] = 1.into();
+    config["agents"]["cursor"]["hourly"] = 1.into();
+    config["globalHourly"] = 3.into();
+    let config: Config = serde_json::from_value(config).unwrap();
+    let mut ledger = Ledger::default();
+    let day = at.date_naive();
+    run(
+        &config,
+        &mut ledger,
+        at,
+        day,
+        &[("1", "xingyan", "codex"), ("2", "xingyan", "cursor")],
+    );
+    assert_eq!(ledger.recent_wakes("codex", at), 1);
+    assert_eq!(ledger.recent_wakes("antigravity", at), 0);
+    assert_eq!(ledger.recent_wakes("cursor", at + Duration::hours(1)), 0);
+    let next_day = day.succ_opt().unwrap();
+    assert!(ledger.at_limit(&config, "team", "codex", at, day, 0));
+    assert!(!ledger.at_limit(&config, "team", "codex", at, next_day, 0));
+    assert!(ledger.at_limit(&config, "team", "cursor", at, next_day, 0));
+    assert!(!ledger.at_limit(
+        &config,
+        "team",
+        "cursor",
+        at + Duration::hours(1),
+        next_day,
+        0
+    ));
+    assert!(!ledger.at_limit(&config, "team", "antigravity", at, day, 0));
+    assert!(ledger.at_limit(&config, "team", "antigravity", at, day, 1));
+}
+
+#[test]
+fn queue_round_trips_and_defaults_to_empty_for_old_ledgers() {
+    let legacy = r#"{"groups":{},"day":null,"daily":{},"hourly":[],"pending":{}}"#;
+    let mut ledger: Ledger = serde_json::from_str(legacy).unwrap();
+    assert!(ledger.queue.is_empty());
+    let at: DateTime<Utc> = AT.parse().unwrap();
+    let event = run(
+        &Config::default(),
+        &mut ledger,
+        at,
+        at.date_naive(),
+        &[("root", "xingyan", "all")],
+    )
+    .pop()
+    .unwrap();
+    ledger.queue.insert(
+        "team".into(),
+        vec![Queued {
+            event,
+            name: "Team".into(),
+            members: vec!["codex".into()],
+            task: queued_task(),
+            line: Some("检查".into()),
+        }],
+    );
+    let json = serde_json::to_value(ledger).unwrap();
+    let restored: Ledger = serde_json::from_value(json.clone()).unwrap();
+    assert_eq!(serde_json::to_value(restored).unwrap(), json);
+}
+
+#[test]
+fn pause_defers_registered_live_work_until_resume() {
+    let at: DateTime<Utc> = AT.parse().unwrap();
+    let mut config = serde_json::to_value(Config::default()).unwrap();
+    config["agents"]["codex"]["live"] = true.into();
+    let mut config: Config = serde_json::from_value(config).unwrap();
+    let mut ledger = Ledger::default();
+    let root = run(
+        &config,
+        &mut ledger,
+        at,
+        at.date_naive(),
+        &[("root", "xingyan", "all")],
+    )
+    .pop()
+    .unwrap();
+    ledger.register_assignment("team", &root, "task", Some(queued_task()), Some("codex"));
+    let members = ["claude-code".into(), "codex".into()];
+    let input = || candidate(&members, "task", "claude-code", "codex");
+    config.paused = true;
+    let poll = Some(|_: &str| false);
+    assert!(
+        Round::new(&config, &mut ledger, "claude-code", at, at.date_naive())
+            .evaluate_with_capacity(input(), poll)
+            .is_err()
+    );
+    assert!(ledger.awaits("codex", |_| true));
+    config.paused = false;
+    let event = Round::new(&config, &mut ledger, "claude-code", at, at.date_naive())
+        .evaluate_with_capacity(input(), poll)
+        .unwrap()
+        .unwrap();
+    assert!(event.should_wake(&config));
+    assert!(!ledger.awaits("codex", |_| true));
 }

@@ -164,6 +164,8 @@ pub(super) struct Handoff {
     /// Who the task went to: while it is unread, that member is not idle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     target: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    posted_after: Option<DateTime<Utc>>,
 }
 
 /// A task the supervisor left to whoever is free first (`"to": "any"`).
@@ -198,7 +200,6 @@ pub(super) struct Ledger {
     pub(super) queue: BTreeMap<String, Vec<Queued>>,
 }
 
-#[cfg(any(target_os = "macos", test))]
 impl Ledger {
     #[cfg(target_os = "macos")]
     pub(super) fn record_delivery(&mut self, group: &str, id: &str) {
@@ -209,6 +210,7 @@ impl Ledger {
             .insert(id.into());
     }
 
+    #[cfg(any(target_os = "macos", test))]
     pub(super) fn register_handoff(
         &mut self,
         group: &str,
@@ -219,6 +221,7 @@ impl Ledger {
         self.register_assignment(group, wake, id, task, None);
     }
 
+    #[cfg(any(target_os = "macos", test))]
     pub(super) fn register_assignment(
         &mut self,
         group: &str,
@@ -241,21 +244,101 @@ impl Ledger {
                     parent_id: wake.message_id.clone(),
                     task,
                     target: target.map(str::to_owned),
+                    posted_after: target.map(|_| wake.at),
                 },
             );
     }
 
-    /// A task was sent to `agent` that it has not picked up yet.
-    pub(super) fn awaits(&self, agent: &str) -> bool {
-        self.groups.values().any(|group| {
-            group
-                .handoffs
-                .values()
-                .any(|handoff| handoff.task.is_some() && handoff.target.as_deref() == Some(agent))
-        })
+    /// Outstanding handoff rows may predate the poll cursor after a restart or sleep.
+    pub(super) fn unread_assignments(&self, group: &str) -> BTreeMap<String, DateTime<Utc>> {
+        self.groups
+            .get(group)
+            .into_iter()
+            .flat_map(|group| {
+                group
+                    .handoffs
+                    .iter()
+                    .filter(|(id, handoff)| handoff.target.is_some() && !group.seen.contains(*id))
+            })
+            .map(|(id, handoff)| {
+                let since = handoff
+                    .posted_after
+                    .map_or(DateTime::<Utc>::MIN_UTC, |sent| {
+                        sent - chrono::Duration::seconds(2)
+                    });
+                (id.clone(), since)
+            })
+            .collect()
+    }
+
+    pub(super) fn forget_assignment(&mut self, group: &str, id: &str) {
+        if let Some(group) = self.groups.get_mut(group) {
+            group.handoffs.remove(id);
+        }
+    }
+
+    /// Tasks sent to members but not yet picked up by the poller.
+    #[cfg(any(target_os = "macos", test))]
+    pub(super) fn awaits(&self, agent: &str, active: impl Fn(&str) -> bool) -> bool {
+        self.unread_tasks(active)
+            .any(|(_, handoff)| handoff.target.as_deref() == Some(agent))
+    }
+
+    #[cfg(any(target_os = "macos", test))]
+    pub(super) fn unread_tasks<'a>(
+        &'a self,
+        active: impl Fn(&str) -> bool + 'a,
+    ) -> impl Iterator<Item = (&'a str, &'a Handoff)> + 'a {
+        self.groups
+            .iter()
+            .filter(move |(group, _)| active(group))
+            .flat_map(|(group, state)| {
+                state
+                    .handoffs
+                    .iter()
+                    .filter(|(id, handoff)| {
+                        handoff.task.is_some()
+                            && handoff.target.is_some()
+                            && !state.seen.contains(*id)
+                    })
+                    .map(move |(_, handoff)| (group.as_str(), handoff))
+            })
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn chain_limit(
+        &self,
+        config: &Config,
+        group: &str,
+        parent: &Event,
+    ) -> Option<String> {
+        chain_limit(
+            config,
+            Some(self.chain_wakes(group, parent)),
+            parent.depth.saturating_add(1),
+        )
+    }
+
+    #[cfg(target_os = "macos")]
+    fn chain_wakes(&self, group: &str, parent: &Event) -> u32 {
+        self.groups
+            .get(group)
+            .and_then(|group| group.chain_wakes.get(&parent.chain_id))
+            .copied()
+            .unwrap_or_default()
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn chain_reserved(&self, config: &Config, group: &str, parent: &Event) -> bool {
+        let reserved = self
+            .unread_tasks(|id| id == group)
+            .filter(|(_, handoff)| handoff.parent.id == parent.chain_id)
+            .count();
+        self.chain_wakes(group, parent) as usize + reserved >= config.chain_wakes as usize
     }
 
     /// Wakes of `agent` in the last hour (only pruned when a poll round starts).
+    #[cfg(any(target_os = "macos", test))]
     pub(super) fn recent_wakes(&self, agent: &str, now: DateTime<Utc>) -> usize {
         self.hourly
             .iter()
@@ -264,12 +347,15 @@ impl Ledger {
     }
 
     /// Waking `agent` now would be refused by a daily or hourly limit.
+    #[cfg(any(target_os = "macos", test))]
     pub(super) fn at_limit(
         &self,
         config: &Config,
         group: &str,
         agent: &str,
         now: DateTime<Utc>,
+        local_date: NaiveDate,
+        reserved: usize,
     ) -> bool {
         let limits = config.limits(group, agent);
         let total = self
@@ -277,9 +363,24 @@ impl Ledger {
             .iter()
             .filter(|wake| wake.at > now - chrono::Duration::hours(1))
             .count();
-        self.daily.get(agent).copied().unwrap_or_default() >= limits.daily
+        let daily = if self.day == Some(local_date) {
+            self.daily.get(agent).copied().unwrap_or_default()
+        } else {
+            0
+        };
+        daily >= limits.daily
             || self.recent_wakes(agent, now) >= limits.hourly as usize
-            || total >= config.global_hourly as usize
+            || total + reserved >= config.global_hourly as usize
+    }
+}
+
+fn chain_limit(config: &Config, wakes: Option<u32>, depth: u32) -> Option<String> {
+    if wakes.is_some_and(|count| count >= config.chain_wakes) {
+        Some(format!("本任务链已到 {} 次叫醒", config.chain_wakes))
+    } else if depth > config.chain_depth {
+        Some(format!("超出任务链深度 {} 层", config.chain_depth))
+    } else {
+        None
     }
 }
 

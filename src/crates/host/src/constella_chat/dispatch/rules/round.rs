@@ -59,6 +59,9 @@ impl<'a> Round<'a> {
             route(input.sender, input.recipient, self.supervisor)
         };
         let handoff = group.handoffs.get(input.id);
+        if self.config.paused && handoff.is_some() && unavailable.is_some() {
+            return Err(());
+        }
         let parent = handoff.map(|handoff| &handoff.parent).or_else(|| {
             (input.sender != "xingyan")
                 .then(|| group.incoming.get(input.sender))
@@ -131,12 +134,12 @@ impl<'a> Round<'a> {
                     "本轮演练并发已到 {} 个",
                     self.config.concurrent.clamp(1, 4)
                 ))
-            } else if !from_owner && chain_wakes >= self.config.chain_wakes {
-                Some(format!("本任务链已到 {} 次叫醒", self.config.chain_wakes))
-            } else if link.depth > self.config.chain_depth {
-                Some(format!("超出任务链深度 {} 层", self.config.chain_depth))
             } else {
-                None
+                chain_limit(
+                    self.config,
+                    (!from_owner).then_some(chain_wakes),
+                    link.depth,
+                )
             }
         });
 

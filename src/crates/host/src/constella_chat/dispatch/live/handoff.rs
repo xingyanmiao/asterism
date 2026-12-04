@@ -7,14 +7,11 @@ use crate::constella_chat::{
     },
     mutate, state,
 };
-use std::{fmt::Write as _, path::Path, sync::Mutex};
+use std::{fmt::Write as _, path::Path};
 
 /// Members a `"to": "any"` task may go to. OpenCode runs a free model that
 /// may keep what it reads, so it only gets work named for it.
 const POOL: [&str; 3] = ["codex", "cursor", "antigravity"];
-
-/// One drain at a time, so two never hand the same free member a task.
-static DRAIN: Mutex<()> = Mutex::new(());
 
 pub(super) fn allowed() -> bool {
     !RUN.lock().unwrap().cancelled
@@ -31,13 +28,30 @@ fn send(
     let _access = ACCESS.lock().unwrap();
     let path = directory.join("dispatch-state.json");
     let mut ledger: Ledger = state::read(&path)?;
-    if task.is_some()
-        && !config::read(&directory.join("dispatch.json"))?
-            .settings
-            .can_wake(target)
-    {
+    let settings = config::read(&directory.join("dispatch.json"))?.settings;
+    if settings.paused {
+        return Err("已全部暂停，本次发送已取消。".into());
+    }
+    if task.is_some() && !settings.can_wake(target) {
         return Err("收件人的真实叫醒尚未开放".into());
     }
+    let id = post(home, directory, job, target, body, task, &mut ledger)?;
+    if id.is_some() && target != "xingyan" {
+        state::write(&path, &ledger)?;
+    }
+    Ok(id)
+}
+
+// The caller holds dispatch ACCESS through posting and saving the ledger.
+fn post(
+    home: &Path,
+    directory: &Path,
+    job: &Job,
+    target: &str,
+    body: &str,
+    task: Option<Task>,
+    ledger: &mut Ledger,
+) -> Result<Option<String>, String> {
     let id = mutate::send_agent_message(
         home,
         directory,
@@ -55,12 +69,10 @@ fn send(
         // Every member's delivery wakes the supervisor, not only Codex's:
         // otherwise Cursor's and Gemini's results were never summarized.
         if task.is_some() || target == "claude-code" {
-            let to = task.is_some().then_some(target);
-            ledger.register_assignment(&job.group, &job.event, id, task, to);
+            ledger.register_assignment(&job.group, &job.event, id, task, Some(target));
         } else {
             ledger.record_delivery(&job.group, id);
         }
-        state::write(&path, &ledger)?;
     } else if target != "xingyan" && (task.is_some() || target == "claude-code") {
         return Err("消息已发送，但无法确认行号，交接未登记。".into());
     }
@@ -145,6 +157,13 @@ pub(super) fn reply(
     if !queued.is_empty() {
         {
             let _access = ACCESS.lock().unwrap();
+            if !allowed()
+                || config::read(&directory.join("dispatch.json"))?
+                    .settings
+                    .paused
+            {
+                return Err("已全部暂停，本次派活已取消。".into());
+            }
             let path = directory.join("dispatch-state.json");
             let mut ledger: Ledger = state::read(&path)?;
             ledger
@@ -154,7 +173,6 @@ pub(super) fn reply(
                 .extend(queued);
             state::write(&path, &ledger)?;
         }
-        drain(home, directory)?;
     }
     let member = job.sender != "xingyan" && job.sender != "claude-code";
     job.event.summary = if member && job.event.parent_id.is_some() {
@@ -204,65 +222,107 @@ pub(in crate::constella_chat::dispatch) fn drain(
     home: &Path,
     directory: &Path,
 ) -> Result<(), String> {
-    let _drain = DRAIN.lock().unwrap();
     loop {
-        if !allowed() {
+        // Claim and post under the same lock used by poll and the pause command.
+        let access = ACCESS.lock().unwrap();
+        let settings = config::read(&directory.join("dispatch.json"))?.settings;
+        if settings.paused {
             return Ok(());
         }
-        let picked = {
-            let _access = ACCESS.lock().unwrap();
-            let settings = config::read(&directory.join("dispatch.json"))?.settings;
-            if settings.paused {
-                return Ok(());
-            }
-            let path = directory.join("dispatch-state.json");
-            let mut ledger: Ledger = state::read(&path)?;
-            let now = chrono::Utc::now();
-            let run = RUN.lock().unwrap();
-            let mut picked = None;
-            'groups: for (group, items) in &ledger.queue {
-                let Some(item) = items.first() else { continue };
-                let free = POOL
-                    .iter()
+        let path = directory.join("dispatch-state.json");
+        let mut ledger: Ledger = state::read(&path)?;
+        if ledger.queue.is_empty() {
+            return Ok(());
+        }
+        let chat: state::State = state::read(&directory.join("chat.json"))?;
+        let active = |group: &str| {
+            chat.groups
+                .get(group)
+                .is_some_and(state::Managed::dispatchable)
+        };
+        let reserved = ledger.unread_tasks(active).count();
+        let now = chrono::Local::now();
+        let run = RUN.lock().unwrap();
+        if run.cancelled {
+            return Ok(());
+        }
+        let picked = ledger
+            .queue
+            .iter()
+            .filter(|(group, _)| active(group))
+            .filter_map(|(group, items)| {
+                let item = items.first()?;
+                let current = &chat.groups[group].group;
+                if let Some(reason) = ledger.chain_limit(&settings, group, &item.event) {
+                    return Some((group.clone(), current.clone(), Err(reason), item.event.at));
+                }
+                if ledger.chain_reserved(&settings, group, &item.event) {
+                    return None;
+                }
+                let agent = POOL
+                    .into_iter()
                     .filter(|agent| {
-                        item.members.iter().any(|member| member == *agent)
+                        current.members.iter().any(|member| member == agent)
                             && settings.can_wake(agent)
                             && !run.agent_busy(agent)
-                            && !ledger.awaits(agent)
-                            && !ledger.at_limit(&settings, group, agent, now)
+                            && !ledger.awaits(agent, active)
+                            && !ledger.at_limit(
+                                &settings,
+                                group,
+                                agent,
+                                now.to_utc(),
+                                now.date_naive(),
+                                reserved,
+                            )
                     })
-                    .min_by_key(|agent| ledger.recent_wakes(agent, now));
-                if let Some(agent) = free {
-                    picked = Some((group.clone(), (*agent).to_owned()));
-                    break 'groups;
-                }
-            }
-            drop(run);
-            let Some((group, agent)) = picked else {
-                return Ok(());
-            };
-            let items = ledger.queue.get_mut(&group).expect("picked group");
-            let item = items.remove(0);
-            if items.is_empty() {
-                ledger.queue.remove(&group);
-            }
-            state::write(&path, &ledger)?;
-            (group, agent, item)
+                    .min_by_key(|agent| ledger.recent_wakes(agent, now.to_utc()))?;
+                Some((group.clone(), current.clone(), Ok(agent), item.event.at))
+            })
+            .min_by_key(|(_, _, _, at)| *at);
+        drop(run);
+        let Some((group, current, agent, _)) = picked else {
+            return Ok(());
         };
-        let (group, agent, item) = picked;
+        let items = ledger.queue.get_mut(&group).expect("picked group");
+        let item = items.remove(0);
+        if items.is_empty() {
+            ledger.queue.remove(&group);
+        }
+        // Persist removal before the external send to avoid repeating a send
+        // whose receipt could be lost if the app exits.
+        state::write(&path, &ledger)?;
         let mut event = item.event;
         event.target = Some("claude-code".into());
         let job = Job {
             group,
-            name: item.name,
-            members: item.members,
+            name: current.name,
+            members: current.members,
             trigger: String::new(),
             sender: "claude-code".into(),
             event,
         };
-        let body = task_body(&item.task, item.line.as_deref(), &agent);
-        if let Err(error) = send(home, directory, &job, &agent, &body, Some(item.task)) {
-            blocked(home, directory, &job, &agent, error)?;
+        let (target, result) = match agent {
+            Ok(agent) => {
+                let body = task_body(&item.task, item.line.as_deref(), agent);
+                let result = post(
+                    home,
+                    directory,
+                    &job,
+                    agent,
+                    &body,
+                    Some(item.task),
+                    &mut ledger,
+                );
+                if result.is_ok() {
+                    state::write(&path, &ledger)?;
+                }
+                (agent, result.map(|_| ()))
+            }
+            Err(reason) => ("any", Err(reason)),
+        };
+        drop(access);
+        if let Err(error) = result {
+            blocked(home, directory, &job, target, error)?;
         }
     }
 }

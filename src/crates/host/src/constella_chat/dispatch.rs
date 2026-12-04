@@ -173,16 +173,12 @@ fn poll(app: &tauri::AppHandle, clock: &mut PollClock) -> Result<(), String> {
         config::read(&config_path)?;
     }
     let ledger_path = directory.join("dispatch-state.json");
-    {
+    let snapshot = {
         let _access = ACCESS.lock().map_err(|_| state::STATE_ERROR)?;
         let mut ledger: Ledger = state::read(&ledger_path)?;
         flush(&home, &ledger_path, &mut ledger)?;
-    }
-    // Queued tasks go to whoever has come free since the last poll.
-    #[cfg(target_os = "macos")]
-    let drain_notice = live::drain(&home, &directory).err();
-    #[cfg(not(target_os = "macos"))]
-    let drain_notice: Option<String> = None;
+        ledger
+    };
     let supervisor = crate::constella_settings::supervisor_id(&directory)?;
 
     // Wait for any UI send to finish recording its batch/row mapping.
@@ -191,15 +187,25 @@ fn poll(app: &tauri::AppHandle, clock: &mut PollClock) -> Result<(), String> {
     let started = Utc::now();
     let mut next = BTreeMap::new();
     let mut messages = Vec::new();
-    let mut notice = drain_notice;
+    let mut notice = None;
+    let mut missing = Vec::new();
     for (id, entry) in &chat.groups {
-        if entry.archived || entry.creating || entry.pending_rename.is_some() {
+        if !entry.dispatchable() {
             next.insert(id.clone(), started);
             continue;
         }
         let since = clock.since(id);
-        match rows_since(&home, &entry.group.name, since) {
-            Ok(rows) => {
+        let mut unread = snapshot.unread_assignments(id);
+        let scan_since = unread
+            .values()
+            .copied()
+            .min()
+            .map_or(since, |at| at.min(since));
+        match rows_since(&home, &entry.group.name, scan_since) {
+            Ok(mut rows) => {
+                // Replay only registered older rows after a restart or sleep.
+                rows.retain(|(at, row)| unread.remove(&row.id).is_some() || *at > since);
+                missing.extend(unread.into_keys().map(|row| (id, row)));
                 // The API exposes second-resolution timestamps on older stores.
                 next.insert(id.clone(), since.max(started - Duration::seconds(1)));
                 messages.extend(rows.into_iter().map(|(at, row)| (at, id, row)));
@@ -213,10 +219,6 @@ fn poll(app: &tauri::AppHandle, clock: &mut PollClock) -> Result<(), String> {
     drop(chat_access);
     if clock.resumed(Utc::now(), sleep_offset()) {
         return Ok(());
-    }
-    if messages.is_empty() {
-        clock.advance(next);
-        return notice.map_or(Ok(()), Err);
     }
 
     // A broadcast shares one dispatch address. An explicit selection routes each row separately.
@@ -248,6 +250,10 @@ fn poll(app: &tauri::AppHandle, clock: &mut PollClock) -> Result<(), String> {
     }
     let access = ACCESS.lock().map_err(|_| state::STATE_ERROR)?;
     let mut ledger: Ledger = state::read(&ledger_path)?;
+    let removed = !missing.is_empty();
+    for (group, row) in missing {
+        ledger.forget_assignment(group, &row);
+    }
     let config = config::read(&config_path)?;
     let now = Local::now();
     let mut round = Round::new(
@@ -340,7 +346,7 @@ fn poll(app: &tauri::AppHandle, clock: &mut PollClock) -> Result<(), String> {
     if clock.resumed(Utc::now(), sleep_offset()) {
         return Ok(());
     }
-    if !pending.is_empty() {
+    if removed || !pending.is_empty() {
         ledger.pending = pending;
         state::write(&ledger_path, &ledger)?;
     }
@@ -352,6 +358,9 @@ fn poll(app: &tauri::AppHandle, clock: &mut PollClock) -> Result<(), String> {
         }
     }
     drop(access);
+    if let Err(error) = live::drain(&home, &directory) {
+        notice = Some(error);
+    }
     clock.advance(next);
     notice.map_or(Ok(()), Err)
 }
