@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>AI 模拟盘看板</title>
+<link rel="stylesheet" href="styles.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header class="top"><div class="shell top-inner">
+  <a class="brand" href="#main"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 17v-4m5 4V8m5 9v-6m4 6V5"/></svg></span>模拟盘</a>
+  <nav aria-label="看板导航"><a href="#market">行情</a><a href="#account">账户</a><a href="#review">复盘</a><a href="#risk">资金权限</a></nav>
+  <button id="theme" type="button">切换主题</button>
+</div></header>
+<main id="main" class="shell">
+  <div class="intro">
+    <div><p class="eyebrow">美股练习 <span> / </span> 日线</p><h1>AI 模拟盘看板</h1>
+    <p class="notice">仅限模拟盘，不接真实券商账户</p></div>
+    <div class="snapshot"><span class="pill">演示数据</span><span>2026-12-04 · 纽约收盘</span></div>
+  </div>
+  <div id="halt" class="alert" role="alert" hidden></div>
+  <div id="overview" class="overview"></div>
+  <div class="market-grid">
+    <section id="market" class="panel">
+      <div class="section-head"><h2>行情走势</h2><div id="symbols" class="seg" aria-label="选择标的"></div></div>
+      <div class="quote-bar"><div id="quote"></div><div id="ranges" class="seg" aria-label="选择范围"></div></div>
+      <div class="legend"><span><i class="positive">■</i> 上涨</span><span><i class="negative">■</i> 下跌</span><span><i>┄</i> SPY（按起点价格对齐）</span></div>
+      <div id="chart"></div>
+      <div id="quote-meta" class="meta"></div>
+    </section>
+    <section id="strategy" class="panel strategy">
+      <div class="section-head"><h2>策略信号</h2><span class="pill">规则 v1.0</span></div>
+      <div id="signal"></div>
+      <p class="note">信号仅供模拟练习与复盘。滑点、费用和市场变化会影响结果，策略不承诺收益。</p>
+    </section>
+  </div>
+  <section id="account" class="panel wide">
+    <div class="section-head"><h2>模拟持仓与收益</h2><span class="pill">虚拟美元</span></div>
+    <div id="account-content"></div>
+  </section>
+  <section id="risk" class="panel wide">
+    <div class="section-head"><h2>资金权限</h2><span id="risk-status" class="pill"></span></div>
+    <form id="limits">
+      <div class="limit-grid">
+        <label>总额度（虚拟美元）<input name="cap" type="number" min="1" max="100000" step="0.01" required></label>
+        <label>单笔上限（%）<input name="order" type="number" min="0.01" max="10" step="0.01" required><small id="order-value"></small></label>
+        <label>单股上限（%）<input name="stock" type="number" min="0.01" max="20" step="0.01" required><small id="stock-value"></small></label>
+        <label>止损线（%）<input name="loss" type="number" min="0.01" max="5" step="0.01" required></label>
+      </div>
+      <div class="actions"><button type="submit">保存限额</button><span id="baseline" class="muted"></span></div>
+    </form>
+    <div class="risk-controls"><label for="mode">下单模式</label>
+      <select id="mode"><option value="manual">手动确认</option><option value="auto">全自动</option><option value="pause">暂停</option></select>
+      <button id="resume" type="button" class="primary" hidden>确认恢复（手动模式）</button>
+    </div>
+    <div class="actions">
+      <button id="test-limit" type="button">演练单笔超限</button>
+      <button id="test-loss" type="button">演练触及止损</button>
+      <button id="restore" type="button" hidden>恢复演示估值</button>
+    </div>
+    <p id="feedback" class="meta" role="status"></p>
+  </section>
+  <section id="review" class="panel wide">
+    <div class="section-head"><h2>每周复盘</h2><span class="pill">11.30 – 12.04</span></div>
+    <div id="review-content"></div>
+  </section>
+  <footer>AI 模拟盘看板 · 离线演示原型</footer>
+</main>
+</body>
+</html>
