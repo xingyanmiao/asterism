@@ -536,7 +536,8 @@ pub(crate) fn hud_usage_command(agent: &str, home: &Path) -> Result<Command, Str
     match agent {
         "antigravity" => {
             configure_proxy(&mut command, "")?;
-            command.arg("usage");
+            // agy has no `usage` subcommand; print mode runs its `/usage`.
+            command.args(["-p", "/usage"]);
         }
         "opencode" => {
             command.args(["stats", "--standalone"]);
