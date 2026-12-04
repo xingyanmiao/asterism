@@ -20,6 +20,7 @@ uuid = { version = "1", features = ["v4", "serde"] }
 sha2.workspace = true
 toml = "=1.1.8"
 serde.workspace = true
+tempfile.workspace = true
 agent-hud-messaging.workspace = true
 agent-hud-runtime.workspace = true
 agent-hud-share.workspace = true
@@ -58,6 +59,3 @@ gtk = "=0.18.2"
 gtk-layer-shell = { version = "=0.8.2", features = ["v0_6"] }
 gio = "=0.18.4"
 cairo-rs = { version = "=0.18.5", features = ["png"] }
-
-[dev-dependencies]
-tempfile.workspace = true

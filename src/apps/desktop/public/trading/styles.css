@@ -984,3 +984,18 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+
+.paper-fields {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  max-width: 640px;
+}
+
+#order-confirm {
+  color: var(--fg);
+  background: var(--bg);
+  max-width: min(420px, calc(100% - 32px));
+}
+
+#order-confirm::backdrop {
+  background: rgba(0, 0, 0, .55);
+}

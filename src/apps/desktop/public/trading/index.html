@@ -18,11 +18,27 @@
   <div class="intro">
     <div><p class="eyebrow">美股练习 <span> / </span> 日线</p><h1>AI 模拟盘看板</h1>
     <p class="notice">仅限模拟盘，不接真实券商账户</p></div>
-    <div class="snapshot"><span class="pill">演示数据</span><span>2026-12-04 · 纽约收盘</span></div>
+    <div class="snapshot"><span id="data-badge" class="pill">演示数据</span><span id="data-date">2026-12-04 · 纽约收盘</span></div>
   </div>
+  <section id="paper-connection" class="panel wide" hidden>
+    <div class="section-head"><h2>连接 Alpaca 模拟盘</h2><span id="paper-key" class="meta"></span></div>
+    <form id="paper-keys" hidden>
+      <p class="meta">在 Alpaca 网站切到 Paper Trading 生成 API Key；只连模拟盘。</p>
+      <div class="limit-grid paper-fields">
+        <label>Key ID<input name="keyId" type="text" autocomplete="off" spellcheck="false" required></label>
+        <label>Secret<input name="secret" type="password" autocomplete="off" required></label>
+      </div>
+      <div class="actions"><button type="submit">保存</button></div>
+    </form>
+    <div id="paper-controls" class="actions" hidden>
+      <button id="paper-refresh" type="button">刷新数据</button>
+      <button id="paper-disconnect" type="button" hidden>断开</button>
+    </div>
+    <p id="paper-status" class="meta" role="status"></p>
+  </section>
   <div id="halt" class="alert" role="alert" hidden></div>
   <div id="overview" class="overview"></div>
-  <div class="market-grid">
+  <div id="market-grid" class="market-grid">
     <section id="market" class="panel">
       <div class="section-head"><h2>行情走势</h2><div id="symbols" class="seg" aria-label="选择标的"></div></div>
       <div class="quote-bar"><div id="quote"></div><div id="ranges" class="seg" aria-label="选择范围"></div></div>
@@ -55,7 +71,7 @@
       <select id="mode"><option value="manual">手动确认</option><option value="auto">全自动</option><option value="pause">暂停</option></select>
       <button id="resume" type="button" class="primary" hidden>确认恢复（手动模式）</button>
     </div>
-    <div class="actions">
+    <div id="demo-controls" class="actions">
       <button id="test-limit" type="button">演练单笔超限</button>
       <button id="test-loss" type="button">演练触及止损</button>
       <button id="restore" type="button" hidden>恢复演示估值</button>
@@ -63,10 +79,20 @@
     <p id="feedback" class="meta" role="status"></p>
   </section>
   <section id="review" class="panel wide">
-    <div class="section-head"><h2>每周复盘</h2><span class="pill">11.30 – 12.04</span></div>
+    <div class="section-head"><h2>每周复盘</h2><span id="review-period" class="pill">11.30 – 12.04</span></div>
     <div id="review-content"></div>
   </section>
-  <footer>AI 模拟盘看板 · 离线演示原型</footer>
+  <footer id="footer">AI 模拟盘看板 · 离线演示原型</footer>
+  <dialog id="order-confirm" class="panel" aria-labelledby="order-confirm-title">
+    <form method="dialog">
+      <h2 id="order-confirm-title">确认下单（模拟盘）</h2>
+      <p id="order-confirm-details"></p>
+      <div class="actions">
+        <button value="cancel" autofocus>取消</button>
+        <button value="submit" class="primary">提交模拟盘市价单</button>
+      </div>
+    </form>
+  </dialog>
 </main>
 </body>
 </html>
