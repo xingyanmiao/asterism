@@ -138,6 +138,9 @@ impl Assignment {
 
     pub(super) fn into_task(self, members: &[String], config: &Config) -> Result<Task, String> {
         let to = self.target();
+        if to == "claude-code" {
+            return Err("主管不能把活派给自己，要派给组员".into());
+        }
         if !super::super::mutate::AVAILABLE_AGENTS.contains(&to)
             || !members.iter().any(|member| member == to)
         {
@@ -174,7 +177,8 @@ pub(super) fn prompt(
     for (label, live) in [("可以真实派活", true), ("只演练，暂时叫不醒", false)] {
         let _ = writeln!(prompt, "{label}：");
         for member in job.members.iter().filter(|id| {
-            super::super::mutate::AVAILABLE_AGENTS.contains(&id.as_str())
+            id.as_str() != "claude-code"
+                && super::super::mutate::AVAILABLE_AGENTS.contains(&id.as_str())
                 && config.can_wake(id) == live
         }) {
             let role = role(member).unwrap_or_else(|| "未设置分工".into());
@@ -198,6 +202,7 @@ pub(super) fn prompt(
     prompt.push_str(
         "只输出一个 JSON 对象：{\"reply\":\"对操作者说的话\",\"assign\":[{\"to\":\"codex\",\"task\":\"任务说明\",\"steps\":[\"步骤1\",\"步骤2\"]}],\"line\":\"群里一句话（可省略）\"}。\n\
         空闲聊或无需继续时 assign 为 []。每项必须有 2–6 个可检查的步骤。to 只填上面真实派活列表里的 ID。\n\
+        你只协调不接活：to 不能填 claude-code。要调研、写文件的活都派给组员，你自己做不了。\n\
         只演练的成员不能派活，可以在 reply 告诉操作者谁还没开放。line 是口语化的一句话，只说实际发生的事。\n\
         你是唯一需要向操作者详细说明的人。操作者问了问题，reply 第一句就正面回答，不要只说“已安排”。\n\
         闲聊简短；汇总组员的结果时先说结论，再分点讲清楚，最后说操作者需要做什么（没有就说不用）。不要复述组员已经说过的原话。\n\
@@ -297,8 +302,8 @@ mod tests {
 
     #[test]
     fn parses_assignments_and_validates_each_target_against_live_members() {
-        let payload = r#"{"reply":"收到","assign":[{"to":"codex","task":"检查","steps":["读","验证"]},{"to":"unknown","task":"错误","steps":["读","验证"]},{"to":"cursor","task":"演练","steps":["读","验证"]},{"to":"codex","task":"缺步骤"},{"to":42}],"line":"我把检查交给 Codex"}"#;
-        let members = ["codex".into(), "cursor".into()];
+        let payload = r#"{"reply":"收到","assign":[{"to":"codex","task":"检查","steps":["读","验证"]},{"to":"unknown","task":"错误","steps":["读","验证"]},{"to":"cursor","task":"演练","steps":["读","验证"]},{"to":"codex","task":"缺步骤"},{"to":42},{"to":"claude-code","task":"自己做","steps":["读","写"]}],"line":"我把检查交给 Codex"}"#;
+        let members = ["codex".into(), "cursor".into(), "claude-code".into()];
         let mut config = serde_json::to_value(Config::default()).unwrap();
         config["agents"]["codex"]["live"] = true.into();
         config["agents"]["cursor"]["live"] = true.into();
@@ -327,6 +332,10 @@ mod tests {
         assert_eq!(
             results[4].as_ref().err().unwrap(),
             "收件人不在本群的可派活成员中"
+        );
+        assert_eq!(
+            results[5].as_ref().err().unwrap(),
+            "主管不能把活派给自己，要派给组员"
         );
         let fallback = Reply::parse("普通回复".into());
         assert_eq!(fallback.reply, "普通回复");
