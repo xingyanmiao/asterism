@@ -22,6 +22,8 @@ mod worker;
 #[cfg(target_os = "macos")]
 use super::rules::Task;
 #[cfg(target_os = "macos")]
+pub(super) use handoff::drain;
+#[cfg(target_os = "macos")]
 use history::history;
 #[cfg(target_os = "macos")]
 use worker::minimal_environment;

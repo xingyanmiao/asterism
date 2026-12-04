@@ -141,12 +141,14 @@ impl Assignment {
         if to == "claude-code" {
             return Err("主管不能把活派给自己，要派给组员".into());
         }
-        if !super::super::mutate::AVAILABLE_AGENTS.contains(&to)
-            || !members.iter().any(|member| member == to)
+        let any = to == "any";
+        if !any
+            && (!super::super::mutate::AVAILABLE_AGENTS.contains(&to)
+                || !members.iter().any(|member| member == to))
         {
             return Err("收件人不在本群的可派活成员中".into());
         }
-        if !config.can_wake(to) {
+        if !any && !config.can_wake(to) {
             return Err("收件人的真实叫醒尚未开放".into());
         }
         let Self::Valid { task, steps, .. } = self else {
@@ -199,10 +201,31 @@ pub(super) fn prompt(
             let _ = writeln!(prompt, "{line}");
         }
     }
+    let queued: Vec<String> = agent_hud_runtime::local_tools_directory()
+        .ok()
+        .and_then(|directory| {
+            super::super::state::read::<super::super::rules::Ledger>(
+                &directory.join("dispatch-state.json"),
+            )
+            .ok()
+        })
+        .and_then(|mut ledger| ledger.queue.remove(&job.group))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|item| format!("- {}", item.task.title))
+        .collect();
+    if !queued.is_empty() {
+        let _ = writeln!(
+            prompt,
+            "排队中、还没派出的任务（有组员空下来会自动派出，不要重复派）：\n{}",
+            queued.join("\n")
+        );
+    }
     prompt.push_str(
         "只输出一个 JSON 对象：{\"reply\":\"对操作者说的话\",\"assign\":[{\"to\":\"codex\",\"task\":\"任务说明\",\"steps\":[\"步骤1\",\"步骤2\"]}],\"line\":\"群里一句话（可省略）\"}。\n\
         空闲聊或无需继续时 assign 为 []。每项必须有 2–6 个可检查的步骤。to 只填上面真实派活列表里的 ID。\n\
         你只协调不接活：to 不能填 claude-code。要调研、写文件的活都派给组员，你自己做不了。\n\
+        不必指定人的活 to 填 \"any\"：系统先平均分给空闲的 Codex、Cursor、Gemini，多出来的排队，谁先交活就派给谁。需要特定专长的活（如前端给 Gemini）才写具体 ID。\n\
         只演练的成员不能派活，可以在 reply 告诉操作者谁还没开放。line 是口语化的一句话，只说实际发生的事。\n\
         你是唯一需要向操作者详细说明的人。操作者问了问题，reply 第一句就正面回答，不要只说“已安排”。\n\
         闲聊简短；汇总组员的结果时先说结论，再分点讲清楚，最后说操作者需要做什么（没有就说不用）。不要复述组员已经说过的原话。\n\

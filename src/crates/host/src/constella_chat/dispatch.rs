@@ -178,6 +178,11 @@ fn poll(app: &tauri::AppHandle, clock: &mut PollClock) -> Result<(), String> {
         let mut ledger: Ledger = state::read(&ledger_path)?;
         flush(&home, &ledger_path, &mut ledger)?;
     }
+    // Queued tasks go to whoever has come free since the last poll.
+    #[cfg(target_os = "macos")]
+    let drain_notice = live::drain(&home, &directory).err();
+    #[cfg(not(target_os = "macos"))]
+    let drain_notice: Option<String> = None;
     let supervisor = crate::constella_settings::supervisor_id(&directory)?;
 
     // Wait for any UI send to finish recording its batch/row mapping.
@@ -186,7 +191,7 @@ fn poll(app: &tauri::AppHandle, clock: &mut PollClock) -> Result<(), String> {
     let started = Utc::now();
     let mut next = BTreeMap::new();
     let mut messages = Vec::new();
-    let mut notice = None;
+    let mut notice = drain_notice;
     for (id, entry) in &chat.groups {
         if entry.archived || entry.creating || entry.pending_rename.is_some() {
             next.insert(id.clone(), started);

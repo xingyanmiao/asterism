@@ -161,6 +161,20 @@ pub(super) struct Handoff {
     parent: Link,
     parent_id: String,
     task: Option<Task>,
+    /// Who the task went to: while it is unread, that member is not idle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    target: Option<String>,
+}
+
+/// A task the supervisor left to whoever is free first (`"to": "any"`).
+#[derive(Clone, Serialize, Deserialize)]
+pub(super) struct Queued {
+    /// The supervisor's wake that assigned it, for the chain it joins.
+    pub(super) event: Event,
+    pub(super) name: String,
+    pub(super) members: Vec<String>,
+    pub(super) task: Task,
+    pub(super) line: Option<String>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -179,6 +193,9 @@ pub(super) struct Ledger {
     daily: BTreeMap<String, u32>,
     hourly: VecDeque<Wake>,
     pub(super) pending: BTreeMap<String, Vec<Event>>,
+    /// Per group, tasks waiting for a free member, oldest first.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) queue: BTreeMap<String, Vec<Queued>>,
 }
 
 #[cfg(any(target_os = "macos", test))]
@@ -199,6 +216,17 @@ impl Ledger {
         id: &str,
         task: Option<Task>,
     ) {
+        self.register_assignment(group, wake, id, task, None);
+    }
+
+    pub(super) fn register_assignment(
+        &mut self,
+        group: &str,
+        wake: &Event,
+        id: &str,
+        task: Option<Task>,
+        target: Option<&str>,
+    ) {
         self.groups
             .entry(group.into())
             .or_default()
@@ -212,8 +240,46 @@ impl Ledger {
                     },
                     parent_id: wake.message_id.clone(),
                     task,
+                    target: target.map(str::to_owned),
                 },
             );
+    }
+
+    /// A task was sent to `agent` that it has not picked up yet.
+    pub(super) fn awaits(&self, agent: &str) -> bool {
+        self.groups.values().any(|group| {
+            group
+                .handoffs
+                .values()
+                .any(|handoff| handoff.task.is_some() && handoff.target.as_deref() == Some(agent))
+        })
+    }
+
+    /// Wakes of `agent` in the last hour (only pruned when a poll round starts).
+    pub(super) fn recent_wakes(&self, agent: &str, now: DateTime<Utc>) -> usize {
+        self.hourly
+            .iter()
+            .filter(|wake| wake.agent == agent && wake.at > now - chrono::Duration::hours(1))
+            .count()
+    }
+
+    /// Waking `agent` now would be refused by a daily or hourly limit.
+    pub(super) fn at_limit(
+        &self,
+        config: &Config,
+        group: &str,
+        agent: &str,
+        now: DateTime<Utc>,
+    ) -> bool {
+        let limits = config.limits(group, agent);
+        let total = self
+            .hourly
+            .iter()
+            .filter(|wake| wake.at > now - chrono::Duration::hours(1))
+            .count();
+        self.daily.get(agent).copied().unwrap_or_default() >= limits.daily
+            || self.recent_wakes(agent, now) >= limits.hourly as usize
+            || total >= config.global_hourly as usize
     }
 }
 
