@@ -326,3 +326,15 @@ body:has(.constella-main[data-theme="light"])
   background-color: var(--crayon-green);
   border-color: var(--crayon-black);
 }
+
+.constella-main[data-theme="light"]
+  .constella-members__details
+  .constella-ext__effort-seg {
+  gap: 2px;
+}
+
+.constella-main[data-theme="light"]
+  .constella-members__details
+  .constella-ext__effort-btn {
+  font-size: 11px;
+}

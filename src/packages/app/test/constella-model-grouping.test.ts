@@ -379,7 +379,7 @@ test("groupModels preserves every model from models-cursor.txt with exact compan
   assert.equal(opus5.model.hasThinkingToggle, true);
   assert.equal(opus5.model.defaultVariant.id, "claude-opus-5-medium");
   assert.deepEqual(formatVariantBadges(opus5.variant, opus5.model), [
-    "超高",
+    "Extra",
     "快速",
     "深度思考",
   ]);

@@ -1,10 +1,11 @@
-import { invoke } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { ModelPicker } from "../constella/extensions/ModelPicker";
-import type { AgentProfile, ModelOption } from "../constella/extensions/types";
+import type { AgentProfile } from "../constella/extensions/types";
+import type { useAgentModels } from "../constella/extensions/use-agent-models";
 
 export interface GroupOverrideModelProps {
   agent: AgentProfile;
+  modelQuery: ReturnType<typeof useAgentModels>;
   effectiveModel: string;
   modelInherited: boolean;
   onChange: (model: string) => void;
@@ -13,6 +14,7 @@ export interface GroupOverrideModelProps {
 
 export function GroupOverrideModel({
   agent,
+  modelQuery,
   effectiveModel,
   modelInherited,
   onChange,
@@ -22,57 +24,8 @@ export function GroupOverrideModel({
   const customId = useId();
   const [customModel, setCustomModel] = useState(false);
 
-  const localTool = agent.source.kind === "local" ? agent.source.tool : null;
-  const [modelQuery, setModelQuery] = useState<{
-    tool: NonNullable<typeof localTool>;
-    models?: ModelOption[];
-    error?: string;
-  }>();
-  const requestId = useRef(0);
-
-  const loadModels = useCallback(
-    (refresh: boolean) => {
-      if (!localTool) return;
-      const id = ++requestId.current;
-      setModelQuery({ tool: localTool });
-      void invoke<ModelOption[]>("constella_agent_models", {
-        agent: localTool,
-        refresh,
-      }).then(
-        (models) => {
-          if (id === requestId.current) {
-            setModelQuery({ tool: localTool, models });
-          }
-        },
-        (failure: unknown) => {
-          if (id === requestId.current) {
-            setModelQuery({
-              tool: localTool,
-              error:
-                typeof failure === "string"
-                  ? failure
-                  : "暂时无法读取可用模型。",
-            });
-          }
-        },
-      );
-    },
-    [localTool],
-  );
-
-  useEffect(() => {
-    loadModels(false);
-    return () => {
-      requestId.current += 1;
-    };
-  }, [loadModels]);
-
-  const currentQuery = modelQuery?.tool === localTool ? modelQuery : undefined;
-  const loadingModels =
-    localTool !== null && !currentQuery?.models && !currentQuery?.error;
-  const modelOptions = localTool
-    ? (currentQuery?.models ?? [])
-    : agent.availableModels;
+  const { localTool, modelOptions, loadingModels, error, loadModels } =
+    modelQuery;
 
   return (
     <div className="constella-info__field">
@@ -128,9 +81,9 @@ export function GroupOverrideModel({
         onOpenCustom={() => setCustomModel(true)}
       />
 
-      {loadingModels || currentQuery?.error ? (
+      {loadingModels || error ? (
         <p className="constella-info__hint" role="status">
-          {loadingModels ? "正在读取可用模型…" : currentQuery?.error}
+          {loadingModels ? "正在读取可用模型…" : error}
         </p>
       ) : null}
 

@@ -89,7 +89,7 @@ fn cli_args<'a>(model: Option<&'a str>, effort: Option<&'a str>) -> Vec<&'a str>
         args.extend(["--model", model]);
     }
     if let Some(effort) = effort {
-        args.extend(["--effort", effort]);
+        args.extend(["--effort", if effort == "ultra" { "max" } else { effort }]);
     }
     args
 }
@@ -409,7 +409,7 @@ mod tests {
     #[test]
     fn cli_uses_empty_tools_and_only_the_expected_flags() {
         assert_eq!(
-            cli_args(Some("sonnet"), Some("high")),
+            cli_args(Some("sonnet"), Some("xhigh")),
             [
                 "-p",
                 "--tools",
@@ -423,9 +423,11 @@ mod tests {
                 "--model",
                 "sonnet",
                 "--effort",
-                "high",
+                "xhigh",
             ]
         );
+        assert_eq!(cli_args(None, Some("max")).last(), Some(&"max"));
+        assert_eq!(cli_args(None, Some("ultra")).last(), Some(&"max"));
         assert_eq!(cli_args(None, None).len(), 9);
     }
 

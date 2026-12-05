@@ -1,17 +1,24 @@
-import { invoke } from "@tauri-apps/api/core";
 import { Info } from "lucide-react";
 import * as React from "react";
-import { THINKING_LEVELS } from "./helpers";
+import { AgentFastSwitch } from "./AgentFastSwitch";
+import type { useAgentModels } from "./use-agent-models";
+import {
+  THINKING_LEVELS,
+  modelThinkingSettings,
+  resolveThinkingEffort,
+  thinkingLabel,
+} from "./helpers";
 import { ModelPicker } from "./ModelPicker";
 import type {
   AgentOverrideFields,
   AgentProfile,
-  ModelOption,
   ThinkingEffort,
 } from "./types";
 
 export function AgentModelSettings({
   agent,
+  modelQuery,
+  handleFastChange,
   effective,
   overrides,
   groupName,
@@ -21,6 +28,8 @@ export function AgentModelSettings({
   handleResetThinking,
 }: {
   agent: AgentProfile;
+  modelQuery: ReturnType<typeof useAgentModels>;
+  handleFastChange: (fast: boolean) => void;
   effective: AgentOverrideFields;
   overrides?: AgentOverrideFields;
   groupName?: string;
@@ -33,64 +42,23 @@ export function AgentModelSettings({
   const modelOverridden = overrides?.model !== undefined;
   const thinkingOverridden = overrides?.thinkingEffort !== undefined;
   const effectiveModel = effective.model ?? "";
-  const effectiveThinking = effective.thinkingEffort ?? null;
   const [customModel, setCustomModel] = React.useState(false);
   const modelId = React.useId();
   const pickerId = React.useId();
-  const localTool = agent.source.kind === "local" ? agent.source.tool : null;
-  const [modelQuery, setModelQuery] = React.useState<{
-    tool: NonNullable<typeof localTool>;
-    models?: ModelOption[];
-    error?: string;
-  }>();
-  const requestId = React.useRef(0);
-  const loadModels = React.useCallback(
-    (refresh: boolean) => {
-      if (!localTool) return;
-      const id = ++requestId.current;
-      setModelQuery({ tool: localTool });
-      void invoke<ModelOption[]>("constella_agent_models", {
-        agent: localTool,
-        refresh,
-      }).then(
-        (models) => {
-          if (id === requestId.current)
-            setModelQuery({ tool: localTool, models });
-        },
-        (error: unknown) => {
-          if (id === requestId.current) {
-            setModelQuery({
-              tool: localTool,
-              error:
-                typeof error === "string" ? error : "暂时无法读取可用模型。",
-            });
-          }
-        },
-      );
-    },
-    [localTool],
+  const { localTool, modelOptions, loadingModels, error, loadModels } =
+    modelQuery;
+  const { thinkingCapability, supportsFast } = modelThinkingSettings(
+    agent,
+    effectiveModel,
+    modelOptions,
   );
-
-  React.useEffect(() => {
-    loadModels(false);
-    return () => {
-      requestId.current += 1;
-    };
-  }, [loadModels]);
-
-  const currentQuery = modelQuery?.tool === localTool ? modelQuery : undefined;
-  const loadingModels =
-    localTool !== null && !currentQuery?.models && !currentQuery?.error;
-  const modelOptions = localTool
-    ? (currentQuery?.models ?? [])
-    : agent.availableModels;
-
-  const supportedLevels = agent.thinkingCapability.supportedLevels;
-  const isLevelAllowed = (level: ThinkingEffort): boolean => {
-    if (!agent.thinkingCapability.supported) return false;
-    if (!supportedLevels) return true;
-    return supportedLevels.includes(level);
-  };
+  const effectiveThinking = resolveThinkingEffort(
+    effective.thinkingEffort ?? null,
+    thinkingCapability,
+  );
+  const levels = THINKING_LEVELS.filter(({ value }) =>
+    thinkingCapability.supportedLevels.includes(value),
+  );
 
   return (
     <>
@@ -142,9 +110,9 @@ export function AgentModelSettings({
           }}
           onOpenCustom={() => setCustomModel(true)}
         />
-        {(loadingModels || currentQuery?.error) && (
+        {(loadingModels || error) && (
           <div className="constella-ext__field-hint" role="status">
-            {loadingModels ? "正在读取可用模型…" : currentQuery?.error}
+            {loadingModels ? "正在读取可用模型…" : error}
           </div>
         )}
         {customModel && (
@@ -199,7 +167,7 @@ export function AgentModelSettings({
       <div className="constella-ext__field">
         <div className="constella-ext__label-row">
           <span className="constella-ext__label">思考强度</span>
-          {!agent.thinkingCapability.supported ? (
+          {!thinkingCapability.supported ? (
             <span className="constella-ext__inherit-tag">随模型选</span>
           ) : isGroupScope ? (
             thinkingOverridden ? (
@@ -223,21 +191,18 @@ export function AgentModelSettings({
           className="constella-ext__effort-seg"
           role="radiogroup"
           aria-label="思考强度"
-          aria-disabled={!agent.thinkingCapability.supported}
-          data-disabled={!agent.thinkingCapability.supported ? "true" : "false"}
+          aria-disabled={!thinkingCapability.supported}
+          data-disabled={!thinkingCapability.supported ? "true" : "false"}
           data-inherited={
-            isGroupScope &&
-            agent.thinkingCapability.supported &&
-            !thinkingOverridden
+            isGroupScope && thinkingCapability.supported && !thinkingOverridden
               ? "true"
               : "false"
           }
         >
-          {THINKING_LEVELS.map((level) => {
-            const allowed = isLevelAllowed(level.value);
+          {levels.map((level) => {
+            const allowed = thinkingCapability.supported;
             const selected =
-              agent.thinkingCapability.supported &&
-              effectiveThinking === level.value;
+              thinkingCapability.supported && effectiveThinking === level.value;
             return (
               <button
                 key={level.value}
@@ -250,23 +215,30 @@ export function AgentModelSettings({
                 disabled={!allowed}
                 onClick={() => handleThinkingChange(level.value)}
               >
-                {level.label}
+                {thinkingLabel(level.value)}
               </button>
             );
           })}
         </div>
 
-        {!agent.thinkingCapability.supported ? (
+        {supportsFast && (
+          <AgentFastSwitch
+            checked={effective.fast ?? false}
+            onChange={handleFastChange}
+          />
+        )}
+
+        {!thinkingCapability.supported ? (
           <div className="constella-ext__field-hint constella-ext__field-hint--muted">
             <Info size={12} aria-hidden="true" />
             <span>
-              {agent.thinkingCapability.unsupportedReason ??
+              {thinkingCapability.unsupportedReason ??
                 "思考强度在上面选模型时一起选"}
             </span>
           </div>
-        ) : agent.thinkingCapability.unsupportedReason ? (
+        ) : thinkingCapability.unsupportedReason ? (
           <div className="constella-ext__field-hint">
-            {agent.thinkingCapability.unsupportedReason}
+            {thinkingCapability.unsupportedReason}
           </div>
         ) : isGroupScope && !thinkingOverridden ? (
           <div className="constella-ext__field-hint">

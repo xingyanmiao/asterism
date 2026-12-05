@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  agentProfiles,
+  formatEffortLabel,
+  type Discovery,
+  type ModelEffort,
   formatModelOption,
   resolveAgentFields,
   setGroupOverride,
@@ -66,5 +70,55 @@ test("model labels include the ID once and preserve version numbers", () => {
       label: "opencode/big-pickle",
     }),
     "opencode/big-pickle",
+  );
+});
+
+test("effort labels include all CLI levels and Codex Fast defaults to off", () => {
+  assert.deepEqual(
+    [
+      null,
+      "none",
+      "minimal",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+      "ultra",
+    ].map((effort) => formatEffortLabel(effort as ModelEffort | null)),
+    [
+      "Default",
+      "None",
+      "Minimal",
+      "Low",
+      "Medium",
+      "High",
+      "Extra",
+      "Max",
+      "Ultra",
+    ],
+  );
+  const discovery: Discovery = {
+    defaultSupervisor: "Claude",
+    agents: [
+      { id: "claude-code", name: "Claude", path: null, version: null },
+      { id: "codex", name: "Codex", path: null, version: null },
+    ],
+  };
+  const [claude, codex] = agentProfiles(discovery, {});
+  assert.deepEqual(claude.thinkingCapability.supportedLevels, [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max",
+  ]);
+  assert.equal(claude.fast, undefined);
+  assert.equal(codex.fast, false);
+  assert.equal(
+    agentProfiles(discovery, {
+      codex: { fast: true, thinkingEffort: "ultra" },
+    })[1].thinkingEffort,
+    "ultra",
   );
 });

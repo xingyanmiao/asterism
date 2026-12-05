@@ -20,11 +20,14 @@ import { usePerform } from "../../settings/agents/use-perform";
 import { Notice } from "../../settings/SettingsPrimitives";
 import type { UsageTarget } from "../UsageOverview";
 import { AgentDetails } from "./AgentDetails";
+import { useAgentModels } from "./use-agent-models";
 import { AgentSettings } from "./AgentSettings";
 import {
   AGENT_STATUS_META,
   countGroupsOverridingAgent,
   formatModelLabel,
+  modelThinkingSettings,
+  resolveThinkingEffort,
   thinkingLabel,
 } from "./helpers";
 import type {
@@ -147,6 +150,7 @@ export function MemberCard({
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   const agent = typeof member === "string" ? undefined : member;
+  const modelQuery = useAgentModels(agent, open || agent?.id === "codex");
   const id = typeof member === "string" ? member : member.id;
   const api = agent?.source.kind === "api-key" ? agent.source : undefined;
   const local = agent?.source.kind === "local" ? agent.source : undefined;
@@ -221,7 +225,16 @@ export function MemberCard({
           <span className="constella-ext__meta-chip">
             思考：
             {agent.thinkingCapability.supported
-              ? thinkingLabel(agent.thinkingEffort)
+              ? thinkingLabel(
+                  resolveThinkingEffort(
+                    agent.thinkingEffort,
+                    modelThinkingSettings(
+                      agent,
+                      agent.model,
+                      modelQuery.modelOptions,
+                    ).thinkingCapability,
+                  ),
+                )
               : "随模型选"}
           </span>
           {overrideGroups > 0 && <span>在 {overrideGroups} 个群里有覆盖</span>}
@@ -271,6 +284,7 @@ export function MemberCard({
             <>
               <AgentSettings
                 agent={agent}
+                modelQuery={modelQuery}
                 onUpdateGlobal={callbacks.onUpdateAgentGlobal}
               />
               <AgentDetails

@@ -1,3 +1,4 @@
+import { formatEffortLabel } from "./model-query.ts";
 import type {
   AgentAccentKind,
   AgentOverrideFields,
@@ -5,22 +6,73 @@ import type {
   AgentStatus,
   ApiProviderPreset,
   GroupOverride,
+  ModelOption,
   SupervisorConfig,
   ThinkingEffort,
 } from "./types";
 
 export interface ThinkingLevelMeta {
   readonly value: ThinkingEffort;
-  readonly label: string;
   readonly hint: string;
 }
 
 export const THINKING_LEVELS: readonly ThinkingLevelMeta[] = [
-  { value: "low", label: "低", hint: "快速响应，轻量思考" },
-  { value: "medium", label: "中", hint: "速度与深度均衡" },
-  { value: "high", label: "高", hint: "复杂推理与架构任务" },
-  { value: "max", label: "最高", hint: "深度推演，耗时与额度更高" },
+  { value: "low", hint: "快速响应，轻量思考" },
+  { value: "medium", hint: "速度与深度均衡" },
+  { value: "high", hint: "复杂推理与架构任务" },
+  { value: "xhigh", hint: "深入推理" },
+  { value: "max", hint: "深度推演，耗时与额度更高" },
+  { value: "ultra", hint: "处理特别复杂的任务" },
 ];
+
+export const STANDARD_THINKING_LEVELS = THINKING_LEVELS.filter(
+  ({ value }) => value !== "ultra",
+).map(({ value }) => value);
+
+export function modelThinkingSettings(
+  agent: Pick<
+    AgentProfile,
+    "thinkingCapability" | "source" | "availableModels"
+  >,
+  modelId: string,
+  models: readonly ModelOption[] = agent.availableModels,
+) {
+  const isCodex =
+    agent.source.kind === "local" && agent.source.tool === "codex";
+  const id = modelId.trim();
+  const model = isCodex
+    ? models.find((option) => (id ? option.id === id : option.isDefault))
+    : undefined;
+  const supportedLevels =
+    model?.supportedLevels === undefined
+      ? (agent.thinkingCapability.supportedLevels ?? STANDARD_THINKING_LEVELS)
+      : THINKING_LEVELS.map(({ value }) => value).filter((level) =>
+          model.supportedLevels?.includes(level),
+        );
+  return {
+    thinkingCapability: {
+      ...agent.thinkingCapability,
+      supportedLevels,
+      supported:
+        agent.thinkingCapability.supported && supportedLevels.length > 0,
+    },
+    supportsFast: isCodex && model?.supportsFast !== false,
+  };
+}
+
+export function resolveThinkingEffort(
+  effort: ThinkingEffort | null,
+  capability: AgentProfile["thinkingCapability"],
+): ThinkingEffort | null {
+  if (!capability.supported || effort === null) return null;
+  const levels = capability.supportedLevels ?? STANDARD_THINKING_LEVELS;
+  const index = THINKING_LEVELS.findIndex(({ value }) => value === effort);
+  return (
+    THINKING_LEVELS.slice(0, index + 1).findLast(({ value }) =>
+      levels.includes(value),
+    )?.value ?? null
+  );
+}
 
 export interface StatusMeta {
   readonly label: string;
@@ -246,6 +298,7 @@ export function countOverriddenFields(
   if (overrides.model !== undefined) count += 1;
   if (overrides.roleDescription !== undefined) count += 1;
   if (overrides.thinkingEffort !== undefined) count += 1;
+  if (overrides.fast !== undefined) count += 1;
   return count;
 }
 
@@ -262,11 +315,7 @@ export function countGroupsOverridingAgent(
   return count;
 }
 
-export function thinkingLabel(effort: ThinkingEffort | null): string {
-  if (!effort) return "不支持";
-  const match = THINKING_LEVELS.find((l) => l.value === effort);
-  return match ? match.label : effort;
-}
+export const thinkingLabel = formatEffortLabel;
 
 export function formatModelLabel(agent: AgentProfile, modelId: string): string {
   const opt = agent.availableModels.find((m) => m.id === modelId);

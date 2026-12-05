@@ -1,3 +1,7 @@
+import {
+  modelThinkingSettings,
+  resolveThinkingEffort,
+} from "../constella/extensions/helpers.ts";
 import type { Group, Member } from "./types.ts";
 import type {
   AgentOverrideFields,
@@ -19,13 +23,17 @@ export interface LimitOverride {
 export interface MemberOverrideStatus {
   readonly modelInherited: boolean;
   readonly thinkingInherited: boolean;
+  readonly fastInherited: boolean;
+  readonly supportsFast: boolean;
+  readonly effectiveFast: boolean;
+  readonly thinkingCapability: AgentProfile["thinkingCapability"];
   readonly limitsInherited: boolean;
   readonly dailyInherited: boolean;
   readonly hourlyInherited: boolean;
   readonly roleInherited: boolean;
-  /** True when model, thinking effort, and per-group limits all inherit global defaults. */
+  /** True when model, thinking effort, Fast, and per-group limits all inherit global defaults. */
   readonly isInherited: boolean;
-  /** Count of overridden dimensions among model, thinking effort, and limits (0..3). */
+  /** Count of overridden dimensions among model, thinking effort, Fast, and limits (0..4). */
   readonly overrideCount: number;
   readonly effectiveModel: string;
   readonly effectiveThinking: ThinkingEffort | null;
@@ -90,18 +98,30 @@ export function isLimitsInherited(limitOverride?: LimitOverride): boolean {
 }
 
 export function resolveMemberOverrideStatus(params: {
-  agent: Pick<
-    AgentProfile,
-    "model" | "thinkingEffort" | "thinkingCapability" | "roleDescription"
-  >;
+  agent: AgentProfile;
   overrides?: AgentOverrideFields;
   globalLimits?: LimitValues;
   limitOverride?: LimitOverride;
 }): MemberOverrideStatus {
   const { agent, overrides, globalLimits, limitOverride } = params;
-  const supportsThinking = agent.thinkingCapability.supported;
   const modelInherited = isModelInherited(overrides);
-  const thinkingInherited = isThinkingInherited(overrides, supportsThinking);
+  const effectiveModel = modelInherited
+    ? agent.model
+    : (overrides?.model ?? agent.model);
+  const { thinkingCapability, supportsFast } = modelThinkingSettings(
+    agent,
+    effectiveModel,
+  );
+  const fastInherited =
+    agent.source.kind !== "local" ||
+    agent.source.tool !== "codex" ||
+    overrides?.fast === undefined;
+  const effectiveFast =
+    supportsFast && (overrides?.fast ?? agent.fast ?? false);
+  const thinkingInherited = isThinkingInherited(
+    overrides,
+    agent.thinkingCapability.supported,
+  );
   const dailyInherited = limitOverride?.daily === undefined;
   const hourlyInherited = limitOverride?.hourly === undefined;
   const limitsInherited = dailyInherited && hourlyInherited;
@@ -110,16 +130,13 @@ export function resolveMemberOverrideStatus(params: {
   const overrideCount =
     Number(!modelInherited) +
     Number(!thinkingInherited) +
+    Number(!fastInherited) +
     Number(!limitsInherited);
 
-  const effectiveModel = modelInherited
-    ? agent.model
-    : (overrides?.model ?? agent.model);
-  const effectiveThinking = !supportsThinking
-    ? null
-    : thinkingInherited
-      ? agent.thinkingEffort
-      : (overrides?.thinkingEffort ?? agent.thinkingEffort);
+  const effectiveThinking = resolveThinkingEffort(
+    overrides?.thinkingEffort ?? agent.thinkingEffort,
+    thinkingCapability,
+  );
   const effectiveLimits = globalLimits
     ? {
         daily: limitOverride?.daily ?? globalLimits.daily,
@@ -132,6 +149,10 @@ export function resolveMemberOverrideStatus(params: {
   return {
     modelInherited,
     thinkingInherited,
+    fastInherited,
+    supportsFast,
+    effectiveFast,
+    thinkingCapability,
     limitsInherited,
     dailyInherited,
     hourlyInherited,
@@ -149,21 +170,8 @@ export function clearOverrideFields(
   fields: readonly (keyof AgentOverrideFields)[],
 ): AgentOverrideFields {
   if (!overrides) return {};
-  const drop = new Set<keyof AgentOverrideFields>(fields);
-  const next: {
-    model?: string;
-    roleDescription?: string;
-    thinkingEffort?: ThinkingEffort;
-  } = {};
-  if (!drop.has("model") && overrides.model !== undefined) {
-    next.model = overrides.model;
-  }
-  if (!drop.has("roleDescription") && overrides.roleDescription !== undefined) {
-    next.roleDescription = overrides.roleDescription;
-  }
-  if (!drop.has("thinkingEffort") && overrides.thinkingEffort !== undefined) {
-    next.thinkingEffort = overrides.thinkingEffort;
-  }
+  const next = { ...overrides };
+  for (const field of fields) delete next[field];
   return next;
 }
 

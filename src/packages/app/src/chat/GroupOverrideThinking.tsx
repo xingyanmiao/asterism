@@ -1,5 +1,10 @@
 import { Info } from "lucide-react";
-import { THINKING_LEVELS } from "../constella/extensions/helpers";
+import { AgentFastSwitch } from "../constella/extensions/AgentFastSwitch";
+import {
+  THINKING_LEVELS,
+  STANDARD_THINKING_LEVELS,
+  thinkingLabel,
+} from "../constella/extensions/helpers";
 import type {
   AgentProfile,
   ThinkingEffort,
@@ -7,6 +12,11 @@ import type {
 
 export interface GroupOverrideThinkingProps {
   agent: AgentProfile;
+  supportsFast: boolean;
+  effectiveFast: boolean;
+  fastInherited: boolean;
+  onChangeFast: (fast: boolean) => void;
+  onResetFast: () => void;
   effectiveThinking: ThinkingEffort | null;
   thinkingInherited: boolean;
   onChange: (effort: ThinkingEffort) => void;
@@ -16,6 +26,11 @@ export interface GroupOverrideThinkingProps {
 export function GroupOverrideThinking({
   agent,
   effectiveThinking,
+  supportsFast,
+  effectiveFast,
+  fastInherited,
+  onChangeFast,
+  onResetFast,
   thinkingInherited,
   onChange,
   onReset,
@@ -23,11 +38,9 @@ export function GroupOverrideThinking({
   const { supported, supportedLevels, unsupportedReason } =
     agent.thinkingCapability;
 
-  const isLevelAllowed = (level: ThinkingEffort): boolean => {
-    if (!supported) return false;
-    if (!supportedLevels) return true;
-    return supportedLevels.includes(level);
-  };
+  const levels = THINKING_LEVELS.filter(({ value }) =>
+    (supportedLevels ?? STANDARD_THINKING_LEVELS).includes(value),
+  );
 
   return (
     <div className="constella-info__field">
@@ -67,8 +80,8 @@ export function GroupOverrideThinking({
         data-disabled={!supported ? "true" : "false"}
         data-inherited={supported && thinkingInherited ? "true" : "false"}
       >
-        {THINKING_LEVELS.map((level) => {
-          const allowed = isLevelAllowed(level.value);
+        {levels.map((level) => {
+          const allowed = supported;
           const selected = supported && effectiveThinking === level.value;
           return (
             <button
@@ -82,11 +95,32 @@ export function GroupOverrideThinking({
               disabled={!allowed}
               onClick={() => onChange(level.value)}
             >
-              {level.label}
+              {thinkingLabel(level.value)}
             </button>
           );
         })}
       </div>
+
+      {supportsFast && (
+        <div className="constella-info__label-row">
+          <AgentFastSwitch checked={effectiveFast} onChange={onChangeFast} />
+          <div className="constella-info__field-state">
+            {fastInherited ? (
+              <span className="constella-info__tag constella-info__tag--inherit">
+                继承默认
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="constella-info__link-btn"
+                onClick={onResetFast}
+              >
+                恢复默认
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {!supported ? (
         <p className="constella-info__hint constella-info__hint--inline">

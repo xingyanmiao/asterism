@@ -970,11 +970,12 @@
   text-align: center;
 }
 
-/* ── Thinking Effort 4-Segment Control ─────────────────────────────────── */
+/* ── Thinking Effort Control ─────────────────────────────────── */
 
 .constella-ext__effort-seg {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   padding: 3px;
   gap: 3px;
   border-radius: 10px;
@@ -992,6 +993,9 @@
 }
 
 .constella-ext__effort-btn {
+  min-width: 0;
+  padding-inline: 0;
+  white-space: nowrap;
   height: 30px;
   border: 1px solid transparent;
   border-radius: 7px;

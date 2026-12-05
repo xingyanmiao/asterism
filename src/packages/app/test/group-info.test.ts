@@ -286,3 +286,56 @@ test("orderGroupMemoryNotes returns newest-first copy and formatGroupNoteTime fo
   );
   assert.equal(formatGroupNoteTime("not-a-date", now), "not-a-date");
 });
+
+test("Codex model changes resolve inherited effort and Fast against the effective model", () => {
+  const agent = makeAgent({
+    id: "codex",
+    source: { kind: "local", tool: "codex" },
+    model: "",
+    fast: true,
+    thinkingEffort: "ultra",
+    availableModels: [
+      {
+        id: "deep",
+        label: "Deep",
+        isDefault: true,
+        supportedLevels: ["high", "ultra"],
+        supportsFast: true,
+      },
+      {
+        id: "standard",
+        label: "Standard",
+        supportedLevels: ["low", "xhigh"],
+        supportsFast: false,
+      },
+    ],
+  });
+  const defaults = resolveMemberOverrideStatus({ agent });
+  assert.equal(defaults.effectiveThinking, "ultra");
+  assert.equal(defaults.effectiveFast, true);
+  assert.equal(defaults.fastInherited, true);
+
+  const switched = resolveMemberOverrideStatus({
+    agent,
+    overrides: { model: "standard" },
+  });
+  assert.equal(switched.effectiveThinking, "xhigh");
+  assert.equal(switched.effectiveFast, false);
+  assert.equal(switched.supportsFast, false);
+
+  const override = { fast: false, thinkingEffort: "xhigh" } as const;
+  const explicitlyOff = resolveMemberOverrideStatus({
+    agent,
+    overrides: override,
+  });
+  assert.equal(explicitlyOff.effectiveThinking, "high");
+  assert.equal(explicitlyOff.effectiveFast, false);
+  assert.equal(explicitlyOff.fastInherited, false);
+  assert.equal(explicitlyOff.overrideCount, 2);
+  assert.deepEqual(clearOverrideFields(override, ["fast"]), {
+    thinkingEffort: "xhigh",
+  });
+  assert.deepEqual(clearOverrideFields(override, ["thinkingEffort"]), {
+    fast: false,
+  });
+});

@@ -90,3 +90,41 @@ fn round_trip_preserves_sparse_overrides_and_stable_group_names() {
         expected
     );
 }
+
+#[test]
+fn codex_effort_is_preserved_and_fast_can_be_overridden_in_either_direction() {
+    let settings: AgentSettings = serde_json::from_value(serde_json::json!({
+        "version": 1,
+        "supervisor": {"mode": "auto"},
+        "global": {
+            "codex": {"thinkingEffort": "max", "fast": true},
+            "claude-code": {"thinkingEffort": "xhigh"}
+        },
+        "groups": {
+            "deep": {"codex": {"thinkingEffort": "ultra"}},
+            "standard": {"codex": {"thinkingEffort": "medium", "fast": false}}
+        }
+    }))
+    .unwrap();
+
+    assert_eq!(
+        settings.fields("missing", "codex"),
+        (None, Some("max"), None, true)
+    );
+    assert_eq!(
+        settings.fields("deep", "codex"),
+        (None, Some("ultra"), None, true)
+    );
+    assert_eq!(
+        settings.fields("standard", "codex"),
+        (None, Some("medium"), None, false)
+    );
+    assert_eq!(
+        settings.fields("missing", "claude-code"),
+        (None, Some("xhigh"), None, false)
+    );
+    assert!(!AgentSettings::default().fields("missing", "codex").3);
+    let saved = serde_json::to_value(settings).unwrap();
+    assert_eq!(saved["groups"]["standard"]["codex"]["fast"], false);
+    assert!(saved["groups"]["deep"]["codex"].get("fast").is_none());
+}

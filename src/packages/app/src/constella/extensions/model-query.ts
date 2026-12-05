@@ -8,17 +8,18 @@ import type {
 } from "./model-grouping.ts";
 
 export const EFFORT_LABELS: Readonly<Record<ModelEffort, string>> = {
-  none: "无",
-  minimal: "极低",
-  low: "低",
-  medium: "中",
-  high: "高",
-  xhigh: "超高",
-  max: "最高",
+  none: "None",
+  minimal: "Minimal",
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  xhigh: "Extra",
+  max: "Max",
+  ultra: "Ultra",
 };
 
 export function formatEffortLabel(effort: ModelEffort | null): string {
-  return effort === null ? "默认" : EFFORT_LABELS[effort];
+  return effort === null ? "Default" : EFFORT_LABELS[effort];
 }
 
 export interface ModelSelection {

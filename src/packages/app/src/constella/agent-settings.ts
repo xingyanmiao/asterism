@@ -1,3 +1,4 @@
+import { STANDARD_THINKING_LEVELS } from "./extensions/helpers.ts";
 import { displayNameForId } from "../chat/members.ts";
 import type {
   AgentOverrideFields,
@@ -103,6 +104,7 @@ export function agentProfiles(
       {
         model: "",
         roleDescription: "",
+        ...(id === "codex" ? { fast: false } : {}),
         ...(supportsThinking ? { thinkingEffort: "medium" } : {}),
       },
       global[id],
@@ -121,7 +123,13 @@ export function agentProfiles(
       availableModels: [],
       roleDescription: fields.roleDescription ?? "",
       thinkingEffort: supportsThinking ? (fields.thinkingEffort ?? null) : null,
-      thinkingCapability: { supported: supportsThinking },
+      fast: id === "codex" ? fields.fast : undefined,
+      thinkingCapability: {
+        supported: supportsThinking,
+        supportedLevels: supportsThinking
+          ? STANDARD_THINKING_LEVELS
+          : undefined,
+      },
     };
   });
 }

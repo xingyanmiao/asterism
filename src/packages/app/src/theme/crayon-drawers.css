@@ -273,3 +273,11 @@ body:has(.constella-main[data-theme="light"])
   border: 1px solid var(--crayon-red);
   color: var(--crayon-red-deep);
 }
+
+.constella-main[data-theme="light"] .constella-info .constella-ext__effort-seg {
+  gap: 2px;
+}
+
+.constella-main[data-theme="light"] .constella-info .constella-ext__effort-btn {
+  font-size: 11px;
+}

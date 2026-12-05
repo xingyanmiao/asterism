@@ -52,8 +52,8 @@ export type AgentSource =
 export type AgentStatus =
   "installed" | "not-installed" | "not-logged-in" | "key-valid" | "key-invalid";
 
-/** 思考强度档位：低 / 中 / 高 / 最高 */
-export type ThinkingEffort = "low" | "medium" | "high" | "max";
+export type ThinkingEffort =
+  "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
 
 /**
  * 思考强度支持能力声明：
@@ -62,7 +62,7 @@ export type ThinkingEffort = "low" | "medium" | "high" | "max";
  */
 export interface ThinkingCapability {
   readonly supported: boolean;
-  /** 支持的档位子集；省略时默认支持全部 4 档 */
+  /** 支持的档位子集 */
   readonly supportedLevels?: readonly ThinkingEffort[];
   /** 不支持或部分受限时的原因说明 */
   readonly unsupportedReason?: string;
@@ -74,6 +74,9 @@ export interface ModelOption {
   readonly label: string;
   /** 可选短标签，如 "推荐"、"推理"、"轻量" */
   readonly tag?: string;
+  readonly supportedLevels?: readonly string[];
+  readonly supportsFast?: boolean;
+  readonly isDefault?: boolean;
 }
 
 /** 视觉家族色槽（对齐 src/chat/ 成员色板） */
@@ -99,6 +102,7 @@ export interface AgentProfile {
   /** 全局默认分工 / 角色说明（供调度与群规则引用，Agent 只读） */
   readonly roleDescription: string;
   /** 全局默认思考强度；工具不支持思考强度时为 null */
+  readonly fast?: boolean;
   readonly thinkingEffort: ThinkingEffort | null;
   /** 思考强度能力声明 */
   readonly thinkingCapability: ThinkingCapability;
@@ -121,6 +125,7 @@ export interface ExtensionGroupRef {
 export interface AgentOverrideFields {
   readonly model?: string;
   readonly roleDescription?: string;
+  readonly fast?: boolean;
   readonly thinkingEffort?: ThinkingEffort;
 }
 
@@ -207,6 +212,7 @@ export interface ApiProviderPreset {
 export interface AgentGlobalPatch {
   readonly model?: string;
   readonly roleDescription?: string;
+  readonly fast?: boolean;
   readonly thinkingEffort?: ThinkingEffort | null;
 }
 

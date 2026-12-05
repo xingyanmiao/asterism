@@ -9,6 +9,7 @@ import type {
   AgentOverrideFields,
   AgentProfile,
 } from "../constella/extensions/types";
+import { useAgentModels } from "../constella/extensions/use-agent-models";
 import { GroupOverrideLimits } from "./GroupOverrideLimits";
 import { GroupOverrideModel } from "./GroupOverrideModel";
 import { GroupOverrideThinking } from "./GroupOverrideThinking";
@@ -50,8 +51,9 @@ export function GroupOverrideRow({
   const [expanded, setExpanded] = useState(false);
   const bodyId = useId();
 
+  const modelQuery = useAgentModels(agent, expanded || agent.id === "codex");
   const status = resolveMemberOverrideStatus({
-    agent,
+    agent: { ...agent, availableModels: modelQuery.modelOptions },
     overrides,
     globalLimits,
     limitOverride,
@@ -68,9 +70,13 @@ export function GroupOverrideRow({
     : "—";
 
   function handleResetRow() {
-    if (!status.modelInherited || !status.thinkingInherited) {
+    if (
+      !status.modelInherited ||
+      !status.thinkingInherited ||
+      !status.fastInherited
+    ) {
       onUpdateOverride(
-        clearOverrideFields(overrides, ["model", "thinkingEffort"]),
+        clearOverrideFields(overrides, ["model", "thinkingEffort", "fast"]),
       );
     }
     if (!status.limitsInherited) {
@@ -166,6 +172,7 @@ export function GroupOverrideRow({
         <div id={bodyId} className="constella-info__ov-body">
           <GroupOverrideModel
             agent={agent}
+            modelQuery={modelQuery}
             effectiveModel={status.effectiveModel}
             modelInherited={status.modelInherited}
             onChange={(model) => onUpdateOverride({ ...overrides, model })}
@@ -175,7 +182,14 @@ export function GroupOverrideRow({
           />
 
           <GroupOverrideThinking
-            agent={agent}
+            agent={{ ...agent, thinkingCapability: status.thinkingCapability }}
+            supportsFast={status.supportsFast}
+            fastInherited={status.fastInherited}
+            effectiveFast={status.effectiveFast}
+            onChangeFast={(fast) => onUpdateOverride({ ...overrides, fast })}
+            onResetFast={() =>
+              onUpdateOverride(clearOverrideFields(overrides, ["fast"]))
+            }
             effectiveThinking={status.effectiveThinking}
             thinkingInherited={status.thinkingInherited}
             onChange={(thinkingEffort) =>

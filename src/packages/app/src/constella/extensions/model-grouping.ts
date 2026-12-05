@@ -1,7 +1,7 @@
 import type { ModelOption } from "./types";
 
 export type ModelEffort =
-  "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+  "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
 
 export type ModelCompany =
   | "Anthropic"
@@ -59,6 +59,7 @@ export const EFFORT_ORDER: readonly (ModelEffort | null)[] = [
   "high",
   "xhigh",
   "max",
+  "ultra",
 ];
 
 const EFFORT_SUFFIXES: readonly (readonly [string, ModelEffort])[] = [
@@ -66,6 +67,7 @@ const EFFORT_SUFFIXES: readonly (readonly [string, ModelEffort])[] = [
   ["-minimal", "minimal"],
   ["-medium", "medium"],
   ["-xhigh", "xhigh"],
+  ["-ultra", "ultra"],
   ["-none", "none"],
   ["-high", "high"],
   ["-low", "low"],
@@ -76,10 +78,10 @@ const ZERO_WIDTH_RE = /[\u200B-\u200D\uFEFF]/g;
 const NO_THINKING_RE = /\bno\s+thinking\b/i;
 const THINKING_RE = /\bthinking\b/i;
 const VARIANT_PAREN_RE =
-  /\s*\((?:extra\s+high|no\s+thinking|minimal|medium|xhigh|none|low|high|max|fast|thinking)\)\s*$/i;
+  /\s*\((?:extra\s+high|no\s+thinking|minimal|medium|xhigh|ultra|none|low|high|max|fast|thinking)\)\s*$/i;
 const TRAILING_PAREN_RE = /\s*(\([^)]+\))\s*$/;
 const TRAILING_VARIANT_WORD_RE =
-  /\s+(?:no\s+thinking|extra\s+high|thinking|minimal|medium|xhigh|none|fast|high|low|max)$/i;
+  /\s+(?:no\s+thinking|extra\s+high|thinking|minimal|medium|xhigh|ultra|none|fast|high|low|max)$/i;
 
 function sanitizeText(text: string): string {
   return text.replace(ZERO_WIDTH_RE, "").replace(/\s+/g, " ").trim();

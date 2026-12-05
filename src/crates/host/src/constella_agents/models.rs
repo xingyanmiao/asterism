@@ -6,9 +6,16 @@ use std::{
 };
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct Model {
     id: String,
     label: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) supported_levels: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) supports_fast: Option<bool>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) is_default: bool,
 }
 
 impl Model {
@@ -16,6 +23,9 @@ impl Model {
         Self {
             id: id.into(),
             label: label.into(),
+            supported_levels: None,
+            supports_fast: None,
+            is_default: false,
         }
     }
 }
@@ -64,7 +74,7 @@ pub(super) fn list(agent: &str, refresh: bool) -> Result<Vec<Model>, String> {
 }
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn parse_codex(bytes: &[u8]) -> Result<Vec<Model>, String> {
+fn parse_codex(bytes: &[u8], configured_model: Option<&str>) -> Result<Vec<Model>, String> {
     #[derive(Deserialize)]
     struct CacheFile {
         models: Vec<Entry>,
@@ -74,18 +84,50 @@ fn parse_codex(bytes: &[u8]) -> Result<Vec<Model>, String> {
         visibility: Option<String>,
         slug: Option<String>,
         display_name: Option<String>,
+        priority: Option<u32>,
+        supported_reasoning_levels: Option<Vec<ReasoningLevel>>,
+        service_tiers: Option<Vec<ServiceTier>>,
+    }
+    #[derive(Deserialize)]
+    struct ReasoningLevel {
+        effort: String,
+    }
+    #[derive(Deserialize)]
+    struct ServiceTier {
+        id: String,
     }
     let cache: CacheFile = serde_json::from_slice(bytes).map_err(|_| "Codex 模型缓存格式无效。")?;
+    let default = configured_model.or_else(|| {
+        cache
+            .models
+            .iter()
+            .filter(|entry| entry.visibility.as_deref() == Some("list") && entry.priority.is_some())
+            .min_by_key(|entry| entry.priority)
+            .and_then(|entry| entry.slug.as_deref())
+    });
     Ok(cache
         .models
-        .into_iter()
+        .iter()
         .filter_map(|entry| {
             if entry.visibility.as_deref() != Some("list") {
                 return None;
             }
-            let id = entry.slug?;
-            let label = entry.display_name?;
-            (!id.is_empty() && !label.is_empty()).then(|| Model::new(&id, &label))
+            let id = entry.slug.as_deref()?;
+            let label = entry.display_name.as_deref()?;
+            if id.is_empty() || label.is_empty() {
+                return None;
+            }
+            let mut model = Model::new(id, label);
+            model.supported_levels = entry
+                .supported_reasoning_levels
+                .as_ref()
+                .map(|levels| levels.iter().map(|level| level.effort.clone()).collect());
+            model.supports_fast = entry
+                .service_tiers
+                .as_ref()
+                .map(|tiers| tiers.iter().any(|tier| tier.id == "priority"));
+            model.is_default = default == Some(id);
+            Some(model)
         })
         .collect())
 }
@@ -142,23 +184,46 @@ fn query(_: &str) -> Result<Vec<Model>, String> {
 fn query(agent: &str) -> Result<Vec<Model>, String> {
     let home = agent_hud_runtime::home_directory()?;
     if agent == "codex" {
-        let directory = home.join(".codex");
-        let path = directory.join("models_cache.json");
-        // Only read the named cache and reject links to other files.
-        let metadata = std::fs::symlink_metadata(&path).map_err(|_| "无法读取 Codex 模型缓存。")?;
-        if !metadata.is_file()
-            || std::fs::symlink_metadata(directory).map_or(true, |metadata| !metadata.is_dir())
-        {
-            return Err("无法读取 Codex 模型缓存。".into());
-        }
-        let bytes = std::fs::read(path).map_err(|_| "无法读取 Codex 模型缓存。")?;
-        return parse_codex(&bytes);
+        return codex_models(&home);
     }
 
     let command = crate::constella_chat::dispatch::model_command(agent, &home)?;
     let output = run_cli(command)?;
     let output = std::str::from_utf8(&output).map_err(|_| "模型列表不是有效的 UTF-8。")?;
     Ok(parse_cli(agent, output))
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn codex_models(home: &std::path::Path) -> Result<Vec<Model>, String> {
+    let directory = home.join(".codex");
+    let path = directory.join("models_cache.json");
+    // Only read the named cache and reject links to other files.
+    let metadata = std::fs::symlink_metadata(&path).map_err(|_| "无法读取 Codex 模型缓存。")?;
+    if !metadata.is_file()
+        || std::fs::symlink_metadata(&directory).map_or(true, |metadata| !metadata.is_dir())
+    {
+        return Err("无法读取 Codex 模型缓存。".into());
+    }
+    let bytes = std::fs::read(path).map_err(|_| "无法读取 Codex 模型缓存。")?;
+    let config_path = directory.join("config.toml");
+    let config = std::fs::symlink_metadata(&config_path)
+        .ok()
+        .filter(|metadata| metadata.is_file())
+        .and_then(|_| std::fs::read_to_string(config_path).ok())
+        .and_then(|content| toml::from_str::<toml::Table>(&content).ok());
+    let configured_model = config
+        .as_ref()
+        .and_then(|table| table.get("model"))
+        .and_then(toml::Value::as_str);
+    parse_codex(&bytes, configured_model)
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn selected_codex_model<'a>(models: &'a [Model], id: Option<&str>) -> Option<&'a Model> {
+    models.iter().find(|model| match id {
+        Some(id) => model.id == id,
+        None => model.is_default,
+    })
 }
 
 #[cfg(target_os = "macos")]
@@ -264,11 +329,30 @@ mod tests {
     }
 
     #[test]
+    fn codex_exposes_model_effort_fast_and_default_metadata() {
+        let bytes = br#"{"models":[
+            {"slug":"deep","display_name":"Deep","visibility":"list","priority":1,
+             "supported_reasoning_levels":[{"effort":"max"},{"effort":"ultra"}],
+             "service_tiers":[{"id":"priority"}]},
+            {"slug":"standard","display_name":"Standard","visibility":"list","priority":2,"service_tiers":[]}
+        ]}"#;
+        let catalog = parse_codex(bytes, None).unwrap();
+        assert!(catalog[0].is_default);
+        assert_eq!(
+            catalog[0].supported_levels.as_deref().unwrap(),
+            ["max", "ultra"]
+        );
+        assert_eq!(catalog[0].supports_fast, Some(true));
+        assert_eq!(catalog[1].supports_fast, Some(false));
+        assert!(parse_codex(bytes, Some("standard")).unwrap()[1].is_default);
+    }
+
+    #[test]
     fn codex_only_lists_visible_entries() {
         assert_eq!(
-            parse_codex(br#"{"models":[{"visibility":"list","slug":"gpt-5.5","display_name":"GPT-5.5"},{"visibility":"hide","slug":"hidden"}]}"#).unwrap(),
+            parse_codex(br#"{"models":[{"visibility":"list","slug":"gpt-5.5","display_name":"GPT-5.5"},{"visibility":"hide","slug":"hidden"}]}"#, None).unwrap(),
             [Model::new("gpt-5.5", "GPT-5.5")],
         );
-        assert!(parse_codex(b"{}").is_err());
+        assert!(parse_codex(b"{}", None).is_err());
     }
 }

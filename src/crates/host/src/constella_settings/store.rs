@@ -35,7 +35,9 @@ enum ThinkingEffort {
     Low,
     Medium,
     High,
+    Xhigh,
     Max,
+    Ultra,
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -47,6 +49,8 @@ struct Fields {
     role_description: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     thinking_effort: Option<ThinkingEffort>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fast: Option<bool>,
 }
 
 type Defaults = BTreeMap<AgentId, Fields>;
@@ -72,19 +76,19 @@ impl Default for AgentSettings {
 }
 
 impl AgentSettings {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", test))]
     pub(crate) fn fields(
         &self,
         group: &str,
         agent: &str,
-    ) -> (Option<String>, Option<&'static str>, Option<String>) {
+    ) -> (Option<String>, Option<&'static str>, Option<String>, bool) {
         let id = match agent {
             "claude-code" => AgentId::ClaudeCode,
             "codex" => AgentId::Codex,
             "cursor" => AgentId::Cursor,
             "opencode" => AgentId::Opencode,
             "antigravity" => AgentId::Antigravity,
-            _ => return (None, None, None),
+            _ => return (None, None, None, false),
         };
         let local = self.groups.get(group).and_then(|agents| agents.get(&id));
         let global = self.global.get(&id);
@@ -99,14 +103,20 @@ impl AgentSettings {
                 ThinkingEffort::Low => "low",
                 ThinkingEffort::Medium => "medium",
                 ThinkingEffort::High => "high",
-                ThinkingEffort::Max if id == AgentId::Codex => "xhigh",
+                ThinkingEffort::Xhigh => "xhigh",
                 ThinkingEffort::Max => "max",
+                ThinkingEffort::Ultra => "ultra",
             });
         let role = local
             .and_then(|fields| fields.role_description.as_ref())
             .or_else(|| global.and_then(|fields| fields.role_description.as_ref()))
             .cloned();
-        (model, effort, role)
+        let fast = id == AgentId::Codex
+            && local
+                .and_then(|fields| fields.fast)
+                .or_else(|| global.and_then(|fields| fields.fast))
+                .unwrap_or(false);
+        (model, effort, role, fast)
     }
 
     pub(super) fn supervisor_id(&self, auto: &'static str) -> &'static str {

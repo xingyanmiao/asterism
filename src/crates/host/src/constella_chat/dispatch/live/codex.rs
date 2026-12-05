@@ -57,6 +57,7 @@ fn cli(
     files: &Path,
     model: Option<&str>,
     effort: Option<&str>,
+    fast: bool,
 ) -> Command {
     let mut command = Command::new(binary);
     command.arg("exec").arg("-C").arg(files).args([
@@ -76,6 +77,14 @@ fn cli(
             .arg("-c")
             .arg(format!("model_reasoning_effort={effort}"));
     }
+    command.args([
+        "-c",
+        if fast {
+            "service_tier=fast"
+        } else {
+            "service_tier=default"
+        },
+    ]);
     command.arg("-").current_dir(files);
     minimal_environment(&mut command, home);
     command
@@ -86,13 +95,36 @@ pub(super) fn command(
     job: &Job,
     model: Option<&str>,
     effort: Option<&str>,
+    fast: bool,
 ) -> Result<Command, String> {
     let binary = crate::constella_agents::codex_path()
         .and_then(|path| executable(home, &path))
         .ok_or("未找到位于官方安装目录的 Codex CLI。")?;
     // Chat stays quick: unless the user picked an effort, direct talk thinks less.
     let effort = effort.or((job.event.rule == super::super::rules::Rule::Direct).then_some("low"));
-    Ok(cli(&binary, home, &workspace(home, job)?, model, effort))
+    let models = crate::constella_agents::models::codex_models(home).unwrap_or_default();
+    let selected = crate::constella_agents::models::selected_codex_model(&models, model);
+    let levels = selected.and_then(|model| model.supported_levels.as_deref());
+    let effort = effort.and_then(|level| supported_effort(level, levels));
+    let fast = fast && selected.and_then(|model| model.supports_fast) != Some(false);
+    Ok(cli(
+        &binary,
+        home,
+        &workspace(home, job)?,
+        model,
+        effort,
+        fast,
+    ))
+}
+
+fn supported_effort(level: &str, supported: Option<&[String]>) -> Option<&'static str> {
+    const LEVELS: [&str; 6] = ["low", "medium", "high", "xhigh", "max", "ultra"];
+    let index = LEVELS.iter().position(|&value| value == level)?;
+    LEVELS[..=index].iter().copied().rev().find(|&value| {
+        supported.map_or(value != "ultra", |levels| {
+            levels.iter().any(|level| level == value)
+        })
+    })
 }
 
 pub(super) fn workspace(home: &Path, job: &Job) -> Result<PathBuf, String> {
@@ -391,7 +423,7 @@ printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":4,"output_tokens
             .start(
                 "codex",
                 1,
-                &mut cli(&binary, temp.path(), &files, None, None),
+                &mut cli(&binary, temp.path(), &files, None, None, false),
             )
             .unwrap();
         child
@@ -416,6 +448,30 @@ printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":4,"output_tokens
     }
 
     #[test]
+    fn codex_effort_falls_back_only_to_supported_lower_levels() {
+        let levels = ["high".to_owned(), "xhigh".to_owned(), "ultra".to_owned()];
+        assert_eq!(supported_effort("ultra", Some(&levels)), Some("ultra"));
+        assert_eq!(supported_effort("max", Some(&levels)), Some("xhigh"));
+        assert_eq!(supported_effort("low", Some(&levels)), None);
+        assert_eq!(supported_effort("ultra", None), Some("max"));
+        assert_eq!(supported_effort("max", None), Some("max"));
+    }
+
+    #[test]
+    fn fast_off_overrides_the_cli_default_tier() {
+        let command = cli(
+            Path::new("codex"),
+            Path::new("/home"),
+            Path::new("/files"),
+            None,
+            None,
+            false,
+        );
+        assert!(command.get_args().any(|arg| arg == "service_tier=default"));
+        assert!(!command.get_args().any(|arg| arg == "service_tier=fast"));
+    }
+
+    #[test]
     fn command_uses_only_expected_arguments_and_environment() {
         let files = Path::new("/group/files");
         let command = cli(
@@ -423,7 +479,8 @@ printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":4,"output_tokens
             Path::new("/fake/home"),
             files,
             Some("model"),
-            Some("high"),
+            Some("max"),
+            true,
         );
         assert_eq!(command.get_program(), "/fake/codex");
         assert_eq!(command.get_current_dir(), Some(files));
@@ -443,7 +500,9 @@ printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":4,"output_tokens
                 "-m",
                 "model",
                 "-c",
-                "model_reasoning_effort=high",
+                "model_reasoning_effort=max",
+                "-c",
+                "service_tier=fast",
                 "-",
             ]
         );

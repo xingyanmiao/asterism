@@ -71,7 +71,7 @@ pub(in crate::constella_chat::dispatch) fn launch(
     let mut start = || -> Result<_, String> {
         let settings = config::read(&directory.join("dispatch.json"))?.settings;
         let agents = crate::constella_settings::dispatch_options(directory)?;
-        let (model, effort, _) = agents.fields(&job.group, job.agent());
+        let (model, effort, _, fast) = agents.fields(&job.group, job.agent());
         let model = model
             .as_deref()
             .map(str::trim)
@@ -82,7 +82,7 @@ pub(in crate::constella_chat::dispatch) fn launch(
         }
         let (mut command, prompt) = match job.agent() {
             "codex" => (
-                codex::command(home, &job, model, effort)?,
+                codex::command(home, &job, model, effort, fast)?,
                 codex::prompt(home, &job, true)?,
             ),
             "claude-code" => (

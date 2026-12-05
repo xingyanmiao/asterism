@@ -80,8 +80,8 @@ export function useAgentSettings(active: boolean) {
     onUpdateAgentGlobal: (agentId, patch) =>
       change((current) => {
         const id = agentId as LocalToolKind;
-        const { model, thinkingEffort, ...role } = patch;
-        const fields = { ...current.global[id], ...role };
+        const { model, thinkingEffort, ...otherFields } = patch;
+        const fields = { ...current.global[id], ...otherFields };
         if (model !== undefined) {
           if (model) fields.model = model;
           else delete fields.model;
