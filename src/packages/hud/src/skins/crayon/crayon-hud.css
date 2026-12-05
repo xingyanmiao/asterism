@@ -1,0 +1,132 @@
+/* 星汇 Asterism HUD · 蜡笔皮肤核心样式（刘海、屏边窄条、额度条/环、蜡笔晕染）
+ * 严格限定在 .hud-scene[data-skin="crayon"] 下，经典皮肤完全不受影响。
+ * 主色只用暖白画纸 #fffdf8 / #f7f3ea、蜡笔黑 #1f1f1f、蜡笔红 #d9412b、蜡笔绿 #3a9a4f，不用蓝和黄。 */
+
+.hud-scene[data-skin="crayon"] {
+  --hud-crayon-paper: #fffdf8;
+  --hud-crayon-paper-card: #f7f3ea;
+  --hud-crayon-paper-red: #fdf2f0;
+  --hud-crayon-paper-green: #f1f8f2;
+  --hud-crayon-black: #1f1f1f;
+  --hud-crayon-ink-soft: #3d3934;
+  --hud-crayon-muted: #6c665d;
+  --hud-crayon-red: #d9412b;
+  --hud-crayon-red-deep: #b83220;
+  --hud-crayon-green: #3a9a4f;
+  --hud-crayon-green-deep: #2c7c3e;
+  --hud-crayon-line: rgba(31, 31, 31, 0.22);
+  --hud-crayon-border: rgba(31, 31, 31, 0.84);
+  --hud-crayon-shadow: 2px 3px 0 rgba(31, 31, 31, 0.14);
+  --hud-crayon-shadow-pop: 3px 4px 0 rgba(31, 31, 31, 0.16);
+  --hud-crayon-hand-font:
+    "Chalkboard SE", "Marker Felt", "PingFang SC", -apple-system,
+    BlinkMacSystemFont, sans-serif;
+
+  --hud-crayon-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.038'/%3E%3C/svg%3E");
+
+  --hud-crayon-hatch-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M-3 17 L17 -3 M4 22 L23 3' stroke='%23d9412b' stroke-width='2' stroke-linecap='round' opacity='0.14'/%3E%3C/svg%3E");
+
+  --hud-crayon-hatch-green: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M-3 17 L17 -3 M4 22 L23 3' stroke='%233a9a4f' stroke-width='2' stroke-linecap='round' opacity='0.14'/%3E%3C/svg%3E");
+
+  --hud-crayon-bar-tex: repeating-linear-gradient(
+    -48deg,
+    transparent 0 3px,
+    rgba(255, 253, 248, 0.3) 3px 4.5px
+  );
+
+  color: var(--hud-crayon-black) !important;
+}
+
+/* 1. 刘海模式：暖白画纸轮廓 + 蜡笔黑描边（滤镜仅作用在轮廓路径，正文与数字清晰） */
+.hud-scene[data-skin="crayon"] .hud-notch-svg {
+  filter: drop-shadow(2px 3px 0 rgba(31, 31, 31, 0.14)) !important;
+}
+
+.hud-scene[data-skin="crayon"] .hud-notch-path {
+  fill: var(--hud-crayon-paper) !important;
+  stroke: var(--hud-crayon-black) !important;
+  stroke-width: 1.85 !important;
+  stroke-linejoin: round;
+  filter: url(#hud-crayon-stroke-sm);
+}
+
+/* 2. 屏边窄条模式：暖白画纸底 + ::before 手绘描边层（不碰图标和数字） */
+.hud-scene[data-skin="crayon"] .hud-mark-strip {
+  background-color: var(--hud-crayon-paper) !important;
+  background-image: var(--hud-crayon-grain);
+  color: var(--hud-crayon-black) !important;
+  box-shadow: var(--hud-crayon-shadow) !important;
+}
+
+.hud-scene[data-skin="crayon"] .hud-mark-strip::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.8px solid var(--hud-crayon-black);
+  filter: url(#hud-crayon-stroke-sm);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* 屏边收起成细条时的蜡笔纸条 */
+.hud-scene[data-skin="crayon"] .hud-rest-bar {
+  background-color: var(--hud-crayon-paper) !important;
+  background-image: var(--hud-crayon-hatch-red);
+  border: 1.5px solid var(--hud-crayon-black);
+  box-shadow: 1px 2px 0 rgba(31, 31, 31, 0.16) !important;
+  box-sizing: border-box;
+}
+
+/* 3. 发光 -> 蜡笔晕染：边缘淡淡彩色蜡笔涂抹感，柔和呼吸 */
+.hud-scene[data-skin="crayon"] [data-hud-glow] {
+  filter: url(#hud-crayon-smudge);
+  opacity: 0.88;
+}
+
+.hud-scene[data-skin="crayon"] [data-hud-glow] canvas {
+  filter: saturate(0.92) contrast(1.06);
+}
+
+/* 4. 窄条内图标与数字：清晰无滤镜，悬停轻微蜡笔纸片响应 */
+.hud-scene[data-skin="crayon"] .hud-agent-mark {
+  border-radius: 9px 7px 10px 8px / 7px 9px 8px 10px;
+  transition:
+    transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 140ms ease;
+}
+
+.hud-scene[data-skin="crayon"] .hud-agent-mark:hover {
+  background-color: rgba(217, 65, 43, 0.07);
+  transform: rotate(-1.5deg);
+}
+
+.hud-scene[data-skin="crayon"] .hud-agent-waiting-dot {
+  background: var(--hud-crayon-red) !important;
+  box-shadow: 0 0 0 1.8px var(--hud-crayon-paper) !important;
+}
+
+/* 5. 额度条 & 额度环：红/绿蜡笔涂抹填充，数字绝不加滤镜 */
+.hud-scene[data-skin="crayon"] .hud-usage-bar-track {
+  background: rgba(31, 31, 31, 0.11) !important;
+  box-shadow: inset 0 0 0 0.8px rgba(31, 31, 31, 0.32);
+}
+
+.hud-scene[data-skin="crayon"] .hud-usage-bar-fill {
+  background-image: var(--hud-crayon-bar-tex) !important;
+}
+
+.hud-scene[data-skin="crayon"] .hud-usage-ring {
+  filter: url(#hud-crayon-stroke-sm);
+}
+
+/* 尊重 prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .hud-scene[data-skin="crayon"] .hud-agent-mark {
+    transition: background-color 120ms ease !important;
+  }
+
+  .hud-scene[data-skin="crayon"] .hud-agent-mark:hover {
+    transform: none !important;
+  }
+}

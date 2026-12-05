@@ -204,6 +204,7 @@ export function HUDExpandedSurface({
             {config.mode === "notch" && (
               <svg
                 aria-hidden="true"
+                className="hud-notch-svg"
                 style={{
                   position: "absolute",
                   inset: 0,
@@ -221,6 +222,7 @@ export function HUDExpandedSurface({
                 }}
               >
                 <motion.path
+                  className="hud-notch-path"
                   d={notchGeometry.path}
                   fill={inNotchRow ? "#000" : fill}
                   stroke={outline}

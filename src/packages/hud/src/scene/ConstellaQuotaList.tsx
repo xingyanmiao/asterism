@@ -143,6 +143,7 @@ export function ConstellaQuotaList({
                       {constellaWindowShortLabel(row)}
                     </span>
                     <span
+                      className="hud-constella-quota-track"
                       style={{
                         flex: 1,
                         height: 5,
@@ -152,6 +153,7 @@ export function ConstellaQuotaList({
                       }}
                     >
                       <span
+                        className="hud-constella-quota-fill"
                         style={{
                           display: "block",
                           height: "100%",

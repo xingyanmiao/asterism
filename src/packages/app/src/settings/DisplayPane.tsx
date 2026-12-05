@@ -19,6 +19,7 @@ import { AutoHideSection } from "./display/RestRows";
 import { HUDSection } from "./display/HUDSection";
 import { PanelSection } from "./display/PanelSection";
 import { ResetSection } from "./display/ResetSection";
+import { SkinSection } from "./display/SkinSection";
 
 export function DisplayPane({
   snapshot,
@@ -45,6 +46,7 @@ export function DisplayPane({
   const shared = { config, update, t };
   return (
     <Page>
+      <SkinSection {...shared} />
       <Columns>
         <Column>
           <Section

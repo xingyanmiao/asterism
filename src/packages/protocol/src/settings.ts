@@ -2,6 +2,7 @@
 import type { CustomPrice } from "./prices-relays.ts";
 
 export type ApprovalWaitMinutes = 1 | 3 | 5 | 10 | 30 | 60;
+export type HUDSkin = "classic" | "crayon";
 export interface PanelBlockLayout {
   /**
    * `rings` are concentric (年轮) and `segments` split one ring (分段环), one

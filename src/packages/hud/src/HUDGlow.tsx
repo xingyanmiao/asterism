@@ -6,6 +6,7 @@ import { useGlowBreath } from "./glow-breath";
 import { useGlowFlash } from "./glow-flash";
 import { GpuRim } from "./GpuRim";
 import { StaticRim } from "./StaticRim";
+import { crayonGlowColors, type HUDSkin } from "./skins/crayon/skin.ts";
 
 export { glowAlert, type GlowAlert } from "./glow-alert";
 
@@ -46,6 +47,7 @@ export interface HUDGlowProps {
   /** The island alert that just arrived: the rim flashes in its colour over
    * its sender's part of the gradient (`glowAlert`). */
   alert?: GlowAlert | null;
+  skin?: HUDSkin;
   className?: string;
 }
 
@@ -104,6 +106,7 @@ export const HUDGlow = memo(function HUDGlow({
   attached = true,
   reduceMotion = false,
   alert = null,
+  skin = "classic",
   track,
   className,
 }: HUDGlowProps) {
@@ -124,25 +127,41 @@ export const HUDGlow = memo(function HUDGlow({
     media.addEventListener("change", change);
     return () => media.removeEventListener("change", change);
   }, []);
+  const isCrayon = skin === "crayon";
   const colorKey = JSON.stringify(colors);
-  const stops = useMemo(() => palette(JSON.parse(colorKey)), [colorKey]);
+  const stops = useMemo(() => {
+    const parsed: string[] = JSON.parse(colorKey);
+    if (!isCrayon) return palette(parsed);
+    const mapped = parsed.length ? crayonGlowColors(parsed) : ["#6c665d"];
+    return palette(mapped);
+  }, [colorKey, isCrayon]);
   const stopCount = clamp(colors.length, 1, 4);
   // GlowAppearance.resolve: without quota readings, or while detection is
   // paused (no colours are passed then), the rim is StatusPalette.idle grey
   // at 0.35 and still. Do not start the GPU at all.
   const noReadings = colors.length === 0;
-  const strength = noReadings ? 0.35 : brightness;
+  const strength = (noReadings ? 0.35 : brightness) * (isCrayon ? 0.56 : 1);
+  const rimStyle: GlowStyle = isCrayon ? "blur" : style;
+  const rimEffect: GlowEffect = isCrayon ? "breathe" : effect;
   const padding =
-    style === "blur" ? range + blur * 3 : (core + fade) * pitch + pitch;
+    rimStyle === "blur" ? range + blur * 3 : (core + fade) * pitch + pitch;
   const moves = !(noReadings || reduceMotion || systemReduced || !visible);
-  const still = !moves || gpuFailed;
+  const still = !moves || gpuFailed || isCrayon;
   const cycle = period ?? (active ? 3 : 7);
-  const motion = glowMotion(style, effect, cycle, moves, !gpuFailed);
+  const breathCycle = isCrayon ? Math.max(cycle * 1.35, 4.2) : cycle;
+  const breathDepth = isCrayon ? Math.min(amplitude * 0.52, 0.34) : amplitude;
+  const motion = glowMotion(
+    rimStyle,
+    rimEffect,
+    breathCycle,
+    moves,
+    !gpuFailed && !isCrayon,
+  );
   useEffect(() => {
     if (still) setGpuReady(false);
   }, [still]);
   const drawn = width > 0 && height > 0 && strength > 0;
-  const breath = useGlowBreath(motion.pulse, drawn, amplitude, cycle);
+  const breath = useGlowBreath(motion.pulse, drawn, breathDepth, breathCycle);
   // Without a track the silhouette fills the box, as it always did.
   const box = useMemo(() => ({ width, height }), [width, height]);
   const fixed = useMemo(
@@ -158,8 +177,13 @@ export const HUDGlow = memo(function HUDGlow({
     width,
   });
   const flashStops = useMemo(
-    () => (flashing ? palette([flashing.color]) : []),
-    [flashing?.color],
+    () =>
+      flashing
+        ? palette(
+            isCrayon ? crayonGlowColors([flashing.color]) : [flashing.color],
+          )
+        : [],
+    [flashing?.color, isCrayon],
   );
   if (!drawn) return null;
   const mask = maskAt(shape.get());
@@ -167,7 +191,8 @@ export const HUDGlow = memo(function HUDGlow({
     <div
       aria-hidden="true"
       className={className}
-      data-hud-glow={style}
+      data-hud-glow={rimStyle}
+      data-hud-skin={skin}
       data-renderer={still || !gpuReady ? "static" : "webgpu"}
       data-motion={
         motion.pulse
@@ -209,7 +234,7 @@ export const HUDGlow = memo(function HUDGlow({
             track={shape}
             padding={padding}
             attached={attached}
-            style={style}
+            style={rimStyle}
             colors={stops}
             range={range}
             outwardOnly={outwardOnly}
@@ -279,7 +304,7 @@ export const HUDGlow = memo(function HUDGlow({
             track={shape}
             padding={padding}
             attached={attached}
-            style={style}
+            style={rimStyle}
             colors={flashStops}
             range={range}
             outwardOnly={outwardOnly}

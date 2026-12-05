@@ -13,6 +13,7 @@ import type { DisplayProps } from "./controls";
 
 /** Everything "HUD style" resets: mode, place, sizes, look and glow. */
 const styleKeys = [
+  "skin",
   "mode",
   "glowEnabled",
   "glowStyle",

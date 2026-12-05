@@ -13,6 +13,7 @@ import { islandPath, type HUDRect } from "../geometry";
 import { rimBox, rimCore, type RimRect, type RimTrack } from "../rim-track";
 import {
   HUD_METRICS,
+  resolveHUDSkin,
   type HUDConfig,
   type HUDEdge,
   type HUDVendor,
@@ -57,6 +58,7 @@ export function Silhouette({
   return (
     <svg
       aria-hidden="true"
+      className="hud-notch-svg"
       style={{
         position: "absolute",
         inset: 0,
@@ -67,6 +69,7 @@ export function Silhouette({
       }}
     >
       <motion.path
+        className="hud-notch-path"
         initial={initialShape ? { d: from } : false}
         animate={{ d: path }}
         exit={{ d: from }}
@@ -243,6 +246,7 @@ export const NotchGlow = memo(function NotchGlow({
         density={config.glowGridDensity}
         reduceMotion={reduceMotion}
         alert={alert}
+        skin={resolveHUDSkin(config.skin)}
       />
     </div>
   );

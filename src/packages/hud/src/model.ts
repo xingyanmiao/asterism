@@ -1,5 +1,6 @@
 import hudDefaults from "@agent-hud/protocol/hud-defaults.json" with { type: "json" };
 import type {
+  HUDSkin,
   PanelLayout,
   RequestDecision,
   Snapshot,
@@ -12,6 +13,13 @@ import { heldUsed, tightestWindow, windowReading } from "./held-reading.ts";
 import { shownRows } from "./quota-rows.ts";
 import type { GlowEffect, GlowStyle } from "./HUDGlow";
 import type { UsageStyle } from "./usage-meter/arcs";
+export {
+  DEFAULT_HUD_SKIN,
+  HUD_SKINS,
+  isCrayonSkin,
+  resolveHUDSkin,
+} from "./skins/crayon/skin.ts";
+export type { HUDSkin };
 import {
   snapshotLanguage,
   quotaPercentLabel,
@@ -36,6 +44,7 @@ export interface HUDUpdateNotice {
 
 export interface HUDConfig {
   panelLayout: PanelLayout;
+  skin: HUDSkin;
   mode: HUDMode;
   /** The glow round the notch, and round an auto-hide bar: off leaves both
    * without one. The tray's switch hides it until the app quits. */

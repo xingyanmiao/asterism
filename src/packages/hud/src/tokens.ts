@@ -5,6 +5,13 @@
 // paler shades on dark and deeper ones on light, and the greys become tints
 // of the ink (Open's Theme.under).
 
+import {
+  CRAYON_HUD,
+  crayonLevelFill,
+  crayonLevelText,
+  type HUDSkin,
+} from "./skins/crayon/skin.ts";
+
 export type Level = "ok" | "warning" | "critical";
 export type AlertTone = "turn" | "calm" | "warning";
 /** A mark's level as the HUD's vendors carry it: a quota level, or none. */
@@ -14,16 +21,21 @@ export interface Ground {
   light: boolean;
   /** A solid look with transparency. */
   seeThrough?: boolean;
+  /** Visual skin; omitted or "classic" keeps classic tokens unchanged. */
+  skin?: HUDSkin;
 }
 
 /** The ground a screen's look gives the HUD drawn on it (Open's
  * HUDLook.seeThrough): a solid surface with a transparency lets the desktop
  * through; an opaque one does not. */
 export function lookGround(
-  look: { solidTransparency: number },
+  look: { solidTransparency: number; skin?: HUDSkin },
   light: boolean,
 ): Ground {
-  return { light, seeThrough: look.solidTransparency > 0 };
+  const seeThrough = look.solidTransparency > 0;
+  return look.skin === "crayon"
+    ? { light: true, seeThrough, skin: "crayon" }
+    : { light, seeThrough };
 }
 
 /** The shares of the ink, white on dark and black on light, that the greys
@@ -61,11 +73,33 @@ const SURFACE = {
   },
 };
 
+const CRAYON_SURFACE = {
+  text: CRAYON_HUD.black,
+  secondary: CRAYON_HUD.muted,
+  tertiary: "rgba(31,31,31,0.48)",
+  divider: "rgba(31,31,31,0.16)",
+  track: "rgba(31,31,31,0.12)",
+  card: CRAYON_HUD.paperCard,
+  selected: CRAYON_HUD.paperRed,
+  accent: CRAYON_HUD.red,
+};
+
 /** The panel's tokens on `ground`. Hairlines, tracks and the chosen chip are
  * tints of the ink already and hold on any ground; on a see-through one the
  * greys become tints too, and a level written as text takes its see-through
  * shade, while its fill keeps its hue. */
 export function hudPalette(ground: Ground) {
+  if (ground.skin === "crayon") {
+    return {
+      ...CRAYON_SURFACE,
+      ok: levelFill("ok", ground),
+      warning: levelFill("warning", ground),
+      critical: levelFill("critical", ground),
+      okText: levelText("ok", ground),
+      warningText: levelText("warning", ground),
+      criticalText: levelText("critical", ground),
+    };
+  }
   const surface = SURFACE[ground.light ? "light" : "dark"];
   const greys = ground.seeThrough ? seeThroughGreys(ground) : null;
   const ink = ground.light ? "0,0,0" : "255,255,255";
@@ -101,11 +135,13 @@ const LEVEL_SEE_THROUGH = {
 
 /** A level as a fill: a ring, a bar, a dot. */
 export function levelFill(level: Level, ground: Ground): string {
+  if (ground.skin === "crayon") return crayonLevelFill(level);
   return LEVEL_FILL[ground.light ? "light" : "dark"][level];
 }
 
 /** A level as text or a thin glyph. */
 export function levelText(level: Level, ground: Ground): string {
+  if (ground.skin === "crayon") return crayonLevelText(level);
   if (ground.seeThrough)
     return LEVEL_SEE_THROUGH[ground.light ? "light" : "dark"][level];
   return ground.light ? LEVEL_TEXT_LIGHT[level] : LEVEL_FILL.dark[level];
@@ -115,6 +151,7 @@ export function levelText(level: Level, ground: Ground): string {
  * idleText): #9a9aa0 on dark, the light window's secondary on light, and the
  * see-through secondary on a ground the desktop shows through. */
 export function idleText(ground: Ground): string {
+  if (ground.skin === "crayon") return CRAYON_HUD.muted;
   if (ground.seeThrough) return hudPalette(ground).secondary;
   return ground.light ? "#6e6e73" : "#9a9aa0";
 }
@@ -137,11 +174,15 @@ const ALERT_SEE_THROUGH = {
 
 /** An alert's accent as a fill: a button, a dot, a bar. */
 export function alertFill(tone: AlertTone, ground: Ground): string {
+  if (ground.skin === "crayon")
+    return tone === "calm" ? CRAYON_HUD.green : CRAYON_HUD.red;
   return ALERT_FILL[ground.light ? "light" : "dark"][tone];
 }
 
 /** An alert's accent as text or a thin glyph. */
 export function alertText(tone: AlertTone, ground: Ground): string {
+  if (ground.skin === "crayon")
+    return tone === "calm" ? CRAYON_HUD.greenDeep : CRAYON_HUD.redDeep;
   if (ground.seeThrough)
     return ALERT_SEE_THROUGH[ground.light ? "light" : "dark"][tone];
   return alertFill(tone, ground);
@@ -150,12 +191,15 @@ export function alertText(tone: AlertTone, ground: Ground): string {
 /** Ink on an alert's fill: black on the dark HUD's bright accents, white on
  * a light HUD's deep shades. */
 export function onAlertFill(ground: Ground): string {
+  if (ground.skin === "crayon") return CRAYON_HUD.paper;
   return ground.light ? "#ffffff" : "#000000";
 }
 
 /** The alerts' ink at `opacity` for captions, account lines and times; a
  * light theme lifts it by 0.2 to stay about as legible as on dark. */
 export function alertInk(opacity: number, ground: Ground): string {
+  if (ground.skin === "crayon")
+    return `rgba(31,31,31,${Math.min(1, opacity + 0.25)})`;
   return ground.light
     ? `rgba(29,29,31,${Math.min(1, opacity + 0.2)})`
     : `rgba(255,255,255,${opacity})`;
@@ -165,6 +209,17 @@ export function alertInk(opacity: number, ground: Ground): string {
  * green with black ink in every theme; Deny takes the critical level at
  * .14/.3; Always allow is drawn in the ok level. */
 export function permissionColors(ground: Ground) {
+  if (ground.skin === "crayon") {
+    return {
+      allowFill: CRAYON_HUD.green,
+      onAllow: CRAYON_HUD.paper,
+      denyFill: CRAYON_HUD.paperRed,
+      denyEdge: CRAYON_HUD.red,
+      denyText: CRAYON_HUD.redDeep,
+      alwaysEdge: CRAYON_HUD.green,
+      alwaysText: CRAYON_HUD.greenDeep,
+    };
+  }
   const critical = levelFill("critical", ground);
   return {
     allowFill: "#3ddc84",

@@ -12,6 +12,8 @@ import type { HUDConfig } from "../model";
 import { ConstellaEnvelopes } from "./ConstellaEnvelopes";
 import { FlightLayer } from "./FlightLayer";
 import { HUDInstructions } from "./HUDInstructions";
+import { CrayonHudFilters } from "../skins/crayon/CrayonHudFilters";
+import { isCrayonSkin } from "../skins/crayon/skin.ts";
 import type { useHUDLayout } from "./useHUDLayout";
 import type { HUDNativePointer } from "./useHUDInteraction";
 
@@ -126,6 +128,7 @@ export function SceneOverlays({
         reduceMotion={reduceMotion}
       />
       <HUDInstructions id={`hud-instructions-${id}`} />
+      {isCrayonSkin(config) && <CrayonHudFilters />}
     </>
   );
 }

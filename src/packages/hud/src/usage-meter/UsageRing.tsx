@@ -56,7 +56,7 @@ export function UsageRing({
       width={spec.size}
       height={spec.size}
       aria-hidden="true"
-      className={className}
+      className={className ? `hud-usage-ring ${className}` : "hud-usage-ring"}
       style={{ overflow: "visible", ...styles }}
     >
       {frame.map((arc, i) => {

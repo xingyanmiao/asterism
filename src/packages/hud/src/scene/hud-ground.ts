@@ -1,8 +1,17 @@
+import type { HUDSkin } from "../skins/crayon/skin.ts";
+
 /** The HUD's ground: its fill, and the outline and shadow that belong to it.
  * Transparency runs it from opaque (`alpha` 1) to fully clear, the outline
  * and shadow fading with it; logos, bots and text are drawn over it at full
  * strength. */
-export function hudGround(light: boolean, alpha: number) {
+export function hudGround(light: boolean, alpha: number, skin?: HUDSkin) {
+  if (skin === "crayon") {
+    return {
+      fill: `rgba(255,253,248,${alpha})`,
+      outline: `rgba(31,31,31,${(0.82 * alpha).toFixed(3)})`,
+      shadow: `2px 3px 0 rgba(31,31,31,${(0.14 * alpha).toFixed(3)})`,
+    };
+  }
   return {
     fill: light ? `rgba(245,245,247,${alpha})` : `rgba(0,0,0,${alpha})`,
     outline: light

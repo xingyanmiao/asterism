@@ -89,7 +89,13 @@ export function AgentMark({
       : Math.max(metrics.logo, compactLogoSize ?? metrics.logo);
   const bars = config.mode === "simple" && metrics.bar > 0 && (
     <MarkBars
-      items={markItems(vendor, quotaDisplay, config.panelLayout)}
+      items={markItems(
+        vendor,
+        quotaDisplay,
+        config.panelLayout,
+        undefined,
+        config.skin,
+      )}
       length={stacked ? Math.min(metrics.bar, 36) : metrics.bar}
       height={stacked ? 12 : metrics.mark}
       size={metrics.sideNotch ? metrics.mark : clampedSize(config.simpleSize)}
@@ -164,7 +170,13 @@ export function AgentMark({
         {config.mode === "simple" && isRingStyle(config.simpleStyle) && (
           <MarkRing
             style={config.simpleStyle}
-            items={markItems(vendor, quotaDisplay, config.panelLayout)}
+            items={markItems(
+              vendor,
+              quotaDisplay,
+              config.panelLayout,
+              undefined,
+              config.skin,
+            )}
             size={metrics.mark}
             ringWidth={config.ringWidth}
             light={light}
@@ -257,6 +269,7 @@ export function AgentMark({
         {vendor.waiting > 0 && (
           <span
             aria-hidden="true"
+            className="hud-agent-waiting-dot"
             style={{
               position: "absolute",
               right: -2,

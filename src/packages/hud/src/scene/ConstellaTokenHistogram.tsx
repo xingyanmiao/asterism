@@ -100,7 +100,8 @@ export function ConstellaTokenHistogram({
 
   const hoveredBar =
     hoveredIndex != null ? (series.bars[hoveredIndex] ?? null) : null;
-  const barFill = light ? "#0a84ff" : "#5ac8fa";
+  const classic = light ? "#0a84ff" : "#5ac8fa";
+  const barFill = ground.skin === "crayon" ? colors.ok : classic;
   const countFormat = numberFormat(intlLocale(language));
 
   return (

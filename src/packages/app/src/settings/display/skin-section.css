@@ -1,0 +1,133 @@
+/* 设置 → HUD 显示 · 顶部「风格」切换卡片与双预览 */
+
+.settings-skin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px var(--settings-inset, 14px);
+}
+
+.settings-skin-option {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 9px;
+  border: 1.5px solid var(--border);
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.settings-skin-option:hover {
+  border-color: color-mix(in srgb, var(--foreground) 32%, transparent);
+  background: color-mix(in srgb, var(--foreground) 3%, transparent);
+}
+
+.settings-skin-option:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.settings-skin-option[aria-checked="true"] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 26%, transparent);
+}
+
+.settings-skin-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+
+.settings-skin-stage svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.settings-skin-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.settings-skin-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.settings-skin-title {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.settings-skin-desc {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--muted-foreground);
+}
+
+.settings-skin-radio {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--foreground) 32%, transparent);
+  display: grid;
+  place-items: center;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.settings-skin-option[aria-checked="true"] .settings-skin-radio {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.settings-skin-radio-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary-foreground, #ffffff);
+  opacity: 0;
+  transform: scale(0.5);
+  transition:
+    opacity 120ms ease,
+    transform 140ms ease;
+}
+
+.settings-skin-option[aria-checked="true"] .settings-skin-radio-dot {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (max-width: 420px) {
+  .settings-skin-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-skin-option,
+  .settings-skin-radio,
+  .settings-skin-radio-dot {
+    transition: none;
+  }
+}

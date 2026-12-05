@@ -157,6 +157,7 @@ export function ConstellaEnvelopes({
             {count > 1 && (
               <span
                 aria-hidden="true"
+                className="hud-envelope-badge"
                 style={{
                   position: "absolute",
                   right: -5,

@@ -57,6 +57,8 @@ const PRESENCE: &[&str] = &[
     "restBarThickness",
     "restBarColor",
     "simpleStripPad",
+    // Asterism's classic / crayon HUD skin: a Settings choice, not a look tools draft.
+    "skin",
 ];
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]

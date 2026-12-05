@@ -5,6 +5,7 @@ import type { CSSProperties } from "react";
 import type { PanelLayout } from "@agent-hud/protocol";
 import { quotaPercent, type QuotaDisplay } from "@agent-hud/ui/format";
 import { statusColor, type HUDVendor } from "../model";
+import { crayonStatusColor, type HUDSkin } from "../skins/crayon/skin.ts";
 import { simpleRingSpec, type RingStyle } from "./arcs";
 import { resetPassed } from "../held-reading";
 import { markTrack, markWindows, type RingItem } from "./mark-windows";
@@ -20,10 +21,12 @@ export function markItems(
   display: QuotaDisplay | undefined,
   layout?: PanelLayout,
   now = Date.now(),
+  skin?: HUDSkin,
 ): RingItem[] {
   return markWindows(vendor, layout, now).map((q) => ({
     percent: resetPassed(q, now) ? 0 : quotaPercent(q.usedPercent, display),
-    color: statusColor(q.status),
+    color:
+      skin === "crayon" ? crayonStatusColor(q.status) : statusColor(q.status),
   }));
 }
 

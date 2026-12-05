@@ -38,6 +38,7 @@ export function UsageBars({
       {items.map((item, i) => (
         <span
           key={i}
+          className="hud-usage-bar-track"
           style={{
             display: "block",
             height: thickness,
@@ -47,6 +48,7 @@ export function UsageBars({
           }}
         >
           <span
+            className="hud-usage-bar-fill"
             style={{
               display: "block",
               height: "100%",

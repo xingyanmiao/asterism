@@ -1,6 +1,7 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { position } from "../geometry";
 import { HUDGlow } from "../HUDGlow";
+import { resolveHUDSkin } from "../model";
 import type { Rest } from "./rest";
 import { innerCorners, intoEdge, restTransition } from "./rest-style";
 import type { HUDNativePointer } from "./useHUDInteraction";
@@ -122,6 +123,7 @@ export function RestZone({
               outwardOnly={glow.config.glowOutwardOnly}
               reduceMotion={rest.reduceMotion}
               alert={glow.alert}
+              skin={resolveHUDSkin(glow.config.skin)}
             />
           </div>
         </div>

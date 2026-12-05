@@ -1,0 +1,190 @@
+/* 星汇 Asterism HUD · 蜡笔皮肤面板样式（展开详情面板、悬停胶囊、白色信封、停靠端） */
+
+/* 1. 独立/屏边展开卡片与悬停胶囊：暖白画纸 + 手绘蜡笔描边 */
+.hud-scene[data-skin="crayon"][data-mode="simple"] .hud-expanded-surface,
+.hud-scene[data-skin="crayon"] .hud-expanded-surface.hud-detached-card {
+  background-color: var(--hud-crayon-paper) !important;
+  background-image: var(--hud-crayon-grain);
+  color: var(--hud-crayon-black) !important;
+  border: 1.8px solid var(--hud-crayon-black) !important;
+  box-shadow: var(--hud-crayon-shadow-pop) !important;
+}
+
+.hud-scene[data-skin="crayon"] .hud-expanded-surface.hud-peek {
+  border-radius: 16px 13px 17px 14px / 13px 16px 14px 17px !important;
+}
+
+.hud-scene[data-skin="crayon"][data-mode="simple"] .hud-expanded-surface::after,
+.hud-scene[data-skin="crayon"] .hud-expanded-surface.hud-detached-card::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  border: 1.2px solid rgba(31, 31, 31, 0.36);
+  filter: url(#hud-crayon-stroke-sm);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* 2. 悬停胶囊与刘海总览卡片 */
+.hud-scene[data-skin="crayon"] .hud-constella-hover-capsule,
+.hud-scene[data-skin="crayon"] .hud-agent-peek-line,
+.hud-scene[data-skin="crayon"] .hud-agent-peek-bubble {
+  color: var(--hud-crayon-black);
+}
+
+.hud-scene[data-skin="crayon"] .hud-constella-notch-overview button {
+  border-radius: 12px 10px 13px 9px / 10px 12px 9px 11px !important;
+  background-color: var(--hud-crayon-paper-card) !important;
+  box-shadow:
+    inset 0 0 0 1.4px rgba(31, 31, 31, 0.45),
+    1.5px 2px 0 rgba(31, 31, 31, 0.08) !important;
+  transition:
+    background-color 140ms ease,
+    transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.hud-scene[data-skin="crayon"] .hud-constella-notch-overview button:hover {
+  background-color: var(--hud-crayon-paper-red) !important;
+  background-image: var(--hud-crayon-hatch-red);
+  box-shadow:
+    inset 0 0 0 1.5px var(--hud-crayon-red),
+    2px 2.5px 0 rgba(217, 65, 43, 0.14) !important;
+  transform: translateY(-1px);
+}
+
+/* 3. 详情面板：纸片区块、红绿涂抹进度条、手绘按钮 */
+.hud-scene[data-skin="crayon"] .hud-constella-detail-panel header strong,
+.hud-scene[data-skin="crayon"] .hud-constella-envelope-panel strong {
+  font-family: var(--hud-crayon-hand-font);
+}
+
+.hud-scene[data-skin="crayon"] .hud-constella-detail-panel section {
+  border-radius: 13px 11px 14px 10px / 11px 13px 10px 12px !important;
+  background-color: var(--hud-crayon-paper-card) !important;
+  box-shadow:
+    inset 0 0 0 1.4px rgba(31, 31, 31, 0.42),
+    1.5px 2px 0 rgba(31, 31, 31, 0.08) !important;
+}
+
+.hud-scene[data-skin="crayon"] .hud-constella-back,
+.hud-scene[data-skin="crayon"] .hud-constella-envelope-panel button {
+  border-radius: 9px 7px 10px 8px / 7px 9px 8px 10px !important;
+  background: var(--hud-crayon-paper) !important;
+  box-shadow: inset 0 0 0 1.3px rgba(31, 31, 31, 0.55);
+  color: var(--hud-crayon-black) !important;
+  transition:
+    background-color 140ms ease,
+    transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.hud-scene[data-skin="crayon"] .hud-constella-back:hover,
+.hud-scene[data-skin="crayon"] .hud-constella-envelope-panel button:hover {
+  background-color: var(--hud-crayon-paper-red) !important;
+  background-image: var(--hud-crayon-hatch-red);
+  box-shadow: inset 0 0 0 1.4px var(--hud-crayon-red);
+  color: var(--hud-crayon-red-deep) !important;
+  transform: rotate(-1.2deg);
+}
+
+.hud-scene[data-skin="crayon"] .hud-constella-quota-track {
+  background: rgba(31, 31, 31, 0.11) !important;
+  box-shadow: inset 0 0 0 0.9px rgba(31, 31, 31, 0.34);
+}
+
+.hud-scene[data-skin="crayon"] .hud-constella-quota-fill {
+  background-image: var(--hud-crayon-bar-tex) !important;
+}
+
+.hud-scene[data-skin="crayon"] .hud-constella-api-price {
+  background-color: var(--hud-crayon-paper-green) !important;
+  background-image: var(--hud-crayon-hatch-green);
+  box-shadow: inset 0 0 0 1px rgba(58, 154, 79, 0.45);
+}
+
+.hud-scene[data-skin="crayon"] .hud-constella-histogram > div > div {
+  background-image: var(--hud-crayon-bar-tex);
+}
+
+.hud-scene[data-skin="crayon"] .hud-constella-histogram [role="tooltip"],
+.hud-scene[data-skin="crayon"] .hud-constella-quota-estimate [role="tooltip"] {
+  background: var(--hud-crayon-paper) !important;
+  color: var(--hud-crayon-black) !important;
+  border: 1.4px solid var(--hud-crayon-black);
+  box-shadow: var(--hud-crayon-shadow) !important;
+}
+
+.hud-scene[data-skin="crayon"] .hud-constella-token-section [role="group"] {
+  background: var(--hud-crayon-paper) !important;
+  box-shadow: inset 0 0 0 1.2px rgba(31, 31, 31, 0.45);
+}
+
+.hud-scene[data-skin="crayon"]
+  .hud-constella-token-section
+  [role="group"]
+  button[aria-pressed="true"] {
+  background-color: var(--hud-crayon-paper-red) !important;
+  background-image: var(--hud-crayon-hatch-red);
+  color: var(--hud-crayon-red-deep) !important;
+  box-shadow: inset 0 0 0 1px var(--hud-crayon-red);
+}
+
+/* 4. 白色信封消息：暖纸片 + 蜡笔黑描边 + 蜡笔红激活描边（去蓝） */
+.hud-scene[data-skin="crayon"] .hud-envelope {
+  filter: drop-shadow(1.5px 2px 0 rgba(31, 31, 31, 0.24)) !important;
+}
+
+.hud-scene[data-skin="crayon"] .hud-envelope[aria-expanded="true"] {
+  filter: drop-shadow(0 0 1px #d9412b)
+    drop-shadow(2px 3px 0 rgba(217, 65, 43, 0.28)) !important;
+}
+
+.hud-scene[data-skin="crayon"] .hud-envelope svg {
+  filter: url(#hud-crayon-stroke-sm);
+}
+
+.hud-scene[data-skin="crayon"] .hud-envelope svg rect {
+  fill: var(--hud-crayon-paper) !important;
+  stroke: var(--hud-crayon-black) !important;
+  stroke-width: 1.45 !important;
+}
+
+.hud-scene[data-skin="crayon"] .hud-envelope[aria-expanded="true"] svg rect {
+  fill: var(--hud-crayon-paper-red) !important;
+  stroke: var(--hud-crayon-red) !important;
+}
+
+.hud-scene[data-skin="crayon"] .hud-envelope svg path {
+  stroke: var(--hud-crayon-black) !important;
+}
+
+.hud-scene[data-skin="crayon"] .hud-envelope-badge {
+  background: var(--hud-crayon-red) !important;
+  color: var(--hud-crayon-paper) !important;
+  box-shadow:
+    0 0 0 1.3px var(--hud-crayon-paper),
+    1px 1.5px 0 rgba(31, 31, 31, 0.2) !important;
+}
+
+/* 5. 停靠端胶囊 */
+.hud-scene[data-skin="crayon"] .hud-dock-end {
+  background-color: var(--hud-crayon-paper) !important;
+  background-image: var(--hud-crayon-grain);
+  color: var(--hud-crayon-black) !important;
+  border: 1.5px solid var(--hud-crayon-black) !important;
+  box-shadow: var(--hud-crayon-shadow) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-scene[data-skin="crayon"] .hud-constella-notch-overview button,
+  .hud-scene[data-skin="crayon"] .hud-constella-back,
+  .hud-scene[data-skin="crayon"] .hud-constella-envelope-panel button {
+    transition: background-color 120ms ease !important;
+  }
+
+  .hud-scene[data-skin="crayon"] .hud-constella-notch-overview button:hover,
+  .hud-scene[data-skin="crayon"] .hud-constella-back:hover,
+  .hud-scene[data-skin="crayon"] .hud-constella-envelope-panel button:hover {
+    transform: none !important;
+  }
+}

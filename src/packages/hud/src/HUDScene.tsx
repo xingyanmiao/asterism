@@ -471,6 +471,7 @@ export function HUDScene({
           data-open={open}
           data-pinned={pinned}
           data-appearance={light ? "light" : "dark"}
+          data-skin={config.skin === "crayon" ? "crayon" : "classic"}
           aria-label={`星汇 Asterism ${config.mode === "notch" ? "Classic" : "Simple"} preview`}
           style={{
             position: "relative",

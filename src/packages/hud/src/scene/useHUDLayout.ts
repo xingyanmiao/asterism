@@ -80,11 +80,13 @@ export function useHUDLayout({
   // A card an end opens comes out of that end, not out of its agent's mark.
   const fromEnd = ends.view ? endRects[ends.view] : undefined;
   const light =
+    config.skin === "crayon" ||
     config.appearance === "light" ||
     (config.appearance === "system" && systemLight);
   const { fill, outline, shadow } = hudGround(
     light,
     1 - config.solidTransparency,
+    config.skin,
   );
 
   const sender = fromEnd ? undefined : (request ?? event);
