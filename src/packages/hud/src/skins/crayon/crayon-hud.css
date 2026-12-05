@@ -33,16 +33,19 @@
     transparent 0 3px,
     rgba(255, 253, 248, 0.3) 3px 4.5px
   );
+}
 
+/* 收起的刘海保持经典黑色，文字保持经典颜色；展开或屏边模式才用画纸配色 */
+.hud-scene[data-skin="crayon"]:not([data-mode="notch"][data-open="false"]) {
   color: var(--hud-crayon-black) !important;
 }
 
-/* 1. 刘海模式：暖白画纸轮廓 + 蜡笔黑描边（滤镜仅作用在轮廓路径，正文与数字清晰） */
-.hud-scene[data-skin="crayon"] .hud-notch-svg {
+/* 1. 刘海模式（只在展开时）：暖白画纸轮廓 + 蜡笔黑描边（滤镜仅作用在轮廓路径，正文与数字清晰） */
+.hud-scene[data-skin="crayon"][data-open="true"] .hud-notch-svg {
   filter: drop-shadow(2px 3px 0 rgba(31, 31, 31, 0.14)) !important;
 }
 
-.hud-scene[data-skin="crayon"] .hud-notch-path {
+.hud-scene[data-skin="crayon"][data-open="true"] .hud-notch-path {
   fill: var(--hud-crayon-paper) !important;
   stroke: var(--hud-crayon-black) !important;
   stroke-width: 1.85 !important;
