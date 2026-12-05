@@ -1,0 +1,234 @@
+/* 群聊消息气泡、三家 AI 形状记号、空状态与弹出层 · 浅色蜡笔手绘主题 */
+
+/* 日期分隔条：手绘纸条 */
+.constella-main[data-theme="light"] .constella-chat__day {
+  background-color: var(--crayon-paper-panel);
+  border: 1.5px solid var(--crayon-line-strong);
+  border-radius: 12px 9px 13px 10px / 10px 12px 9px 11px;
+  color: var(--crayon-muted);
+  font-family: var(--crayon-hand-font);
+  font-size: 11.5px;
+}
+
+/* 新消息气泡从下方轻轻弹入 */
+.constella-main[data-theme="light"] .constella-chat__row {
+  animation: crayon-bubble-in 230ms cubic-bezier(0.22, 1.24, 0.36, 1);
+}
+
+/* 对方气泡：暖白画纸 + 不规则圆角 + 伪元素蜡笔描边（正文不加滤镜） */
+.constella-main[data-theme="light"] .constella-chat__bubble {
+  border: 0;
+  background-color: var(--crayon-paper);
+  box-shadow: var(--crayon-shadow);
+}
+
+.constella-main[data-theme="light"] .constella-chat__bubble::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.65px solid var(--crayon-ink-border);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+}
+
+.constella-main[data-theme="light"]
+  .constella-chat__row[data-mine="false"][data-pos="single"]
+  .constella-chat__bubble,
+.constella-main[data-theme="light"]
+  .constella-chat__row[data-mine="false"][data-pos="start"]
+  .constella-chat__bubble {
+  border-radius: 15px 18px 14px 5px / 14px 16px 17px 6px;
+}
+
+.constella-main[data-theme="light"]
+  .constella-chat__row[data-mine="false"][data-pos="middle"]
+  .constella-chat__bubble {
+  border-radius: 6px 17px 15px 5px / 6px 15px 17px 6px;
+}
+
+.constella-main[data-theme="light"]
+  .constella-chat__row[data-mine="false"][data-pos="end"]
+  .constella-chat__bubble {
+  border-radius: 6px 17px 14px 16px / 5px 15px 17px 14px;
+}
+
+/* 我方气泡：极淡暖绿底 + 绿色蜡笔描边 + 顶部细斜线绿蜡笔点缀（不压住文字） */
+.constella-main[data-theme="light"]
+  .constella-chat__row[data-mine="true"]
+  .constella-chat__bubble {
+  background-color: var(--crayon-paper-green);
+  background-image: linear-gradient(
+    to bottom,
+    rgba(58, 154, 79, 0.14) 0,
+    rgba(58, 154, 79, 0.14) 4px,
+    transparent 4px
+  );
+  color: var(--crayon-black);
+  box-shadow: 2px 3px 0 rgba(58, 154, 79, 0.14);
+}
+
+.constella-main[data-theme="light"]
+  .constella-chat__row[data-mine="true"]
+  .constella-chat__bubble::before {
+  border-color: var(--crayon-green);
+}
+
+.constella-main[data-theme="light"]
+  .constella-chat__row[data-mine="true"][data-pos="single"]
+  .constella-chat__bubble,
+.constella-main[data-theme="light"]
+  .constella-chat__row[data-mine="true"][data-pos="start"]
+  .constella-chat__bubble {
+  border-radius: 18px 14px 5px 16px / 15px 16px 6px 14px;
+}
+
+.constella-main[data-theme="light"]
+  .constella-chat__row[data-mine="true"][data-pos="middle"]
+  .constella-chat__bubble {
+  border-radius: 16px 6px 5px 17px / 15px 6px 6px 16px;
+}
+
+.constella-main[data-theme="light"]
+  .constella-chat__row[data-mine="true"][data-pos="end"]
+  .constella-chat__bubble {
+  border-radius: 17px 5px 16px 14px / 14px 6px 15px 17px;
+}
+
+/* 失败气泡：蜡笔红描边 + 浅红底 */
+.constella-main[data-theme="light"]
+  .constella-chat__row[data-mine="true"]
+  .constella-chat__bubble[data-status="failed"],
+.constella-main[data-theme="light"]
+  .constella-chat__row[data-mine="false"]
+  .constella-chat__bubble[data-status="failed"] {
+  background-color: var(--crayon-paper-red);
+  background-image: none;
+  box-shadow: 2px 3px 0 rgba(217, 65, 43, 0.16);
+}
+
+.constella-main[data-theme="light"]
+  .constella-chat__row[data-mine="true"]
+  .constella-chat__bubble[data-status="failed"]::before,
+.constella-main[data-theme="light"]
+  .constella-chat__row[data-mine="false"]
+  .constella-chat__bubble[data-status="failed"]::before {
+  border-color: var(--crayon-red);
+}
+
+/* 发送中：小蜡笔来回涂抹的线代替静止时钟 */
+.constella-main[data-theme="light"] .constella-chat__status-sending svg {
+  display: none;
+}
+
+.constella-main[data-theme="light"] .constella-chat__status-sending::before {
+  content: "";
+  width: 20px;
+  height: 7px;
+  background-image: var(--crayon-scribble-green);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  animation: crayon-scribble 860ms ease-in-out infinite;
+}
+
+/* 三家 AI 身份区分：红圆 / 绿三角 / 黑线圈（呼应 docs/design/crayon-ref.jpg） */
+.constella-main[data-theme="light"] .constella-chat__sender {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--crayon-hand-font);
+  font-size: 12.5px;
+}
+
+.constella-main[data-theme="light"] .constella-chat__sender::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+
+.constella-main[data-theme="light"] .constella-chat__kind-claude::before {
+  background-image: var(--crayon-mark-circle-red);
+}
+
+.constella-main[data-theme="light"] .constella-chat__kind-codex::before,
+.constella-main[data-theme="light"] .constella-chat__kind-cursor::before {
+  background-image: var(--crayon-mark-triangle-green);
+}
+
+.constella-main[data-theme="light"] .constella-chat__kind-gemini::before,
+.constella-main[data-theme="light"] .constella-chat__kind-opencode::before,
+.constella-main[data-theme="light"] .constella-chat__kind-other::before {
+  width: 13px;
+  background-image: var(--crayon-mark-loop-black);
+}
+
+/* Agent 交接轻气泡 */
+.constella-main[data-theme="light"] .constella-chat__handoff {
+  background-color: var(--crayon-paper-panel);
+  border: 1.25px dashed rgba(31, 31, 31, 0.42);
+  border-radius: 13px 10px 14px 11px / 10px 13px 11px 12px;
+  color: var(--crayon-ink-soft);
+}
+
+/* 空状态与引导文案：手写感标题 */
+.constella-main[data-theme="light"] .constella-chat__empty-icon {
+  border-radius: 17px 13px 16px 14px / 14px 17px 13px 16px;
+  background-color: var(--crayon-paper-red);
+  background-image: var(--crayon-hatch-red);
+  border: 1.75px solid var(--crayon-red);
+  color: var(--crayon-red);
+  box-shadow: 2px 3px 0 rgba(217, 65, 43, 0.14);
+}
+
+.constella-main[data-theme="light"] .constella-chat__empty-title {
+  font-family: var(--crayon-hand-font);
+  font-size: 16px;
+  color: var(--crayon-black);
+}
+
+.constella-main[data-theme="light"] .constella-chat__empty-sub {
+  font-family: var(--crayon-hand-font);
+  font-size: 12.5px;
+  color: var(--crayon-muted);
+}
+
+/* 搜索栏、@ 菜单、顶部下拉菜单与附件卡片 */
+.constella-main[data-theme="light"] .constella-chat__search-bar,
+.constella-main[data-theme="light"] .constella-chat__mentions,
+.constella-main[data-theme="light"] .constella-chat__to-menu,
+.constella-main[data-theme="light"] .constella-chat__group-menu > div {
+  border: 1.5px solid var(--crayon-ink-border);
+  border-radius: 13px 10px 14px 11px / 10px 13px 11px 14px;
+  background-color: var(--crayon-paper);
+  background-image: var(--crayon-paper-grain);
+  box-shadow: var(--crayon-shadow-pop);
+}
+
+.constella-main[data-theme="light"] .constella-chat__file-card {
+  border: 1.5px solid var(--crayon-line-strong);
+  border-radius: 11px 9px 12px 8px / 9px 11px 8px 12px;
+  background: var(--crayon-paper);
+}
+
+/* 群信息抽屉外壳与卡片同步纸面感 */
+.constella-main[data-theme="light"] .constella-chat__info-slot,
+.constella-main[data-theme="light"] .constella-info {
+  background-color: var(--crayon-paper-panel);
+  background-image: var(--crayon-paper-grain);
+}
+
+.constella-main[data-theme="light"] .constella-info__card {
+  border: 1.5px solid var(--crayon-line-strong);
+  border-radius: 14px 12px 15px 11px / 12px 15px 11px 14px;
+  background-color: var(--crayon-paper);
+  box-shadow: var(--crayon-shadow);
+}
+
+.constella-main[data-theme="light"] .constella-info__header-title,
+.constella-main[data-theme="light"] .constella-info__card-title {
+  font-family: var(--crayon-hand-font);
+}

@@ -24,7 +24,9 @@ import { useConstellaHudData } from "../lib/use-constella-hud-data";
 import { ConstellaUsage, type UsageTarget } from "./UsageOverview";
 import type { MemberAccountSettings } from "./extensions/MemberCard";
 import { useAgentSettings } from "./use-agent-settings";
+import { CrayonFilters } from "../theme/crayon-filters";
 import "./main-window.css";
+import "../theme/crayon.css";
 
 /** 模拟盘 has its own window with its own look, not a page in this one. */
 function openTrading() {
@@ -201,6 +203,7 @@ function MainWindowContent({
 
   return (
     <div className="constella-main constella-colors" data-theme={props.theme}>
+      {props.theme === "light" && <CrayonFilters />}
       <IconRail
         items={railItems}
         activeId={page ?? ""}

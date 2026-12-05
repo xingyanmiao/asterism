@@ -286,6 +286,8 @@ function AppContent({
       constellaMain ? (
         <ConstellaMain
           {...statisticsView}
+          // Crayon theme is light-only for now (星衍 2026-12-05).
+          theme="light"
           version={version}
           memberAccounts={{
             action: act,

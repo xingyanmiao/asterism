@@ -1,0 +1,184 @@
+/* 蜡笔手绘主题交互动画（短促 120–300ms）与 prefers-reduced-motion 兜底 */
+
+/* 新消息气泡从下方轻轻弹入 */
+@keyframes crayon-bubble-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-1.5px) scale(1.008);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 选中项左侧蜡笔竖标画入（带垂直居中位移的图标栏竖标） */
+@keyframes crayon-pop-stroke {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%) scaleY(0.25);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(-50%) scaleY(1);
+  }
+}
+
+/* 选中群左侧蜡笔竖标画入（无 translateY 位移） */
+@keyframes crayon-bar-grow {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.25);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+/* 选中群时背景轻弹 */
+@keyframes crayon-select-pop {
+  0% {
+    transform: scale(0.985);
+  }
+  65% {
+    transform: scale(1.008);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 输入框聚焦时，蜡笔描边像被重描了一遍（仅作用于 ::before 描边层） */
+@keyframes crayon-focus-redraw {
+  0% {
+    transform: rotate(0deg) scale(0.996);
+  }
+  35% {
+    transform: rotate(-0.35deg) scale(1.004);
+  }
+  70% {
+    transform: rotate(0.25deg) scale(1.002);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+/* 加载 / 思考中：一根小蜡笔线来回涂抹 */
+@keyframes crayon-scribble {
+  0% {
+    clip-path: inset(0 78% 0 0);
+    transform: translateX(-1px);
+  }
+  45% {
+    clip-path: inset(0 0 0 0);
+    transform: translateX(1px);
+  }
+  55% {
+    clip-path: inset(0 0 0 0);
+    transform: translateX(1px);
+  }
+  100% {
+    clip-path: inset(0 0 0 78%);
+    transform: translateX(-1px);
+  }
+}
+
+/* 严格尊重系统减弱动态效果偏好：关闭位移、晃动与弹跳，只保留颜色与描边变化 */
+@media (prefers-reduced-motion: reduce) {
+  .constella-main[data-theme="light"] .constella-rail__btn,
+  .constella-main[data-theme="light"] .constella-rail__crayon-ring path,
+  .constella-main[data-theme="light"] .constella-rail__crayon-underline path,
+  .constella-main[data-theme="light"] .constella-chat__group,
+  .constella-main[data-theme="light"] .constella-chat__group::after,
+  .constella-main[data-theme="light"] .constella-chat__new-group,
+  .constella-main[data-theme="light"] .constella-chat__icon-btn,
+  .constella-main[data-theme="light"] .constella-chat__icon-btn::after,
+  .constella-main[data-theme="light"] .constella-chat__info-btn,
+  .constella-main[data-theme="light"] .constella-chat__info-btn::after,
+  .constella-main[data-theme="light"] .constella-chat__send,
+  .constella-main[data-theme="light"] .constella-chat__recipient-chips button,
+  .constella-main[data-theme="light"] .constella-chat__to-btn,
+  .constella-main[data-theme="light"] .constella-dispatch-pause,
+  .constella-main[data-theme="light"] .constella-ss__btn,
+  .constella-main[data-theme="light"] .constella-ss__btn::after,
+  .constella-main[data-theme="light"] .constella-ss__address {
+    transition-property:
+      background-color, border-color, color, opacity !important;
+    transition-duration: 120ms !important;
+  }
+
+  .constella-main[data-theme="light"] .constella-rail__btn:hover,
+  .constella-main[data-theme="light"] .constella-rail__btn:active,
+  .constella-main[data-theme="light"] .constella-chat__group:hover,
+  .constella-main[data-theme="light"] .constella-chat__group:active,
+  .constella-main[data-theme="light"] .constella-chat__new-group:hover,
+  .constella-main[data-theme="light"] .constella-chat__new-group:active,
+  .constella-main[data-theme="light"] .constella-chat__icon-btn:hover,
+  .constella-main[data-theme="light"] .constella-chat__icon-btn:active,
+  .constella-main[data-theme="light"] .constella-chat__info-btn:hover,
+  .constella-main[data-theme="light"] .constella-chat__info-btn:active,
+  .constella-main[data-theme="light"] .constella-chat__send:hover,
+  .constella-main[data-theme="light"] .constella-chat__send:active,
+  .constella-main[data-theme="light"]
+    .constella-chat__recipient-chips
+    button:hover,
+  .constella-main[data-theme="light"]
+    .constella-chat__recipient-chips
+    button:active,
+  .constella-main[data-theme="light"] .constella-chat__to-btn:hover,
+  .constella-main[data-theme="light"] .constella-chat__to-btn:active,
+  .constella-main[data-theme="light"] .constella-dispatch-pause:hover,
+  .constella-main[data-theme="light"] .constella-dispatch-pause:active,
+  .constella-main[data-theme="light"] .constella-ss__btn:hover,
+  .constella-main[data-theme="light"] .constella-ss__btn:active,
+  .constella-main[data-theme="light"] .constella-ss__address:hover,
+  .constella-main[data-theme="light"] .constella-ss__address:active {
+    transform: none !important;
+  }
+
+  .constella-main[data-theme="light"] .constella-chat__row,
+  .constella-main[data-theme="light"]
+    .constella-chat__group[data-active="true"],
+  .constella-main[data-theme="light"]
+    .constella-chat__group[data-active="true"]::before,
+  .constella-main[data-theme="light"]
+    .constella-rail__item-wrap[data-active="true"]::before,
+  .constella-main[data-theme="light"]
+    .constella-chat__composer:focus-within::before,
+  .constella-main[data-theme="light"]
+    [aria-label="群聊"]
+    > main
+    > p[role="status"]::before,
+  .constella-main[data-theme="light"]
+    .constella-chat__composer-wrap
+    > p[role="status"]::before,
+  .constella-main[data-theme="light"] .constella-chat__status-sending::before,
+  .constella-main[data-theme="light"]
+    .constella-ss__btn[data-status="working"]::after,
+  .constella-main[data-theme="light"]
+    .constella-ss__card-status[data-status="working"]::before {
+    animation: none !important;
+  }
+
+  .constella-main[data-theme="light"]
+    [aria-label="群聊"]
+    > main
+    > p[role="status"]::before,
+  .constella-main[data-theme="light"]
+    .constella-chat__composer-wrap
+    > p[role="status"]::before,
+  .constella-main[data-theme="light"] .constella-chat__status-sending::before,
+  .constella-main[data-theme="light"]
+    .constella-ss__btn[data-status="working"]::after,
+  .constella-main[data-theme="light"]
+    .constella-ss__card-status[data-status="working"]::before {
+    clip-path: none !important;
+    transform: none !important;
+  }
+}

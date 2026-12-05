@@ -184,6 +184,11 @@
   pointer-events: none;
 }
 
+.constella-rail__crayon-ring,
+.constella-rail__crayon-underline {
+  display: none;
+}
+
 .constella-rail__icon {
   display: inline-flex;
   align-items: center;

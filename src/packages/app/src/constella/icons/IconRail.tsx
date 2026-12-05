@@ -155,6 +155,17 @@ export function IconRail({
           disabled={Boolean(item.disabled)}
           onClick={() => onSelect(item.id)}
         >
+          <svg
+            className="constella-rail__crayon-ring"
+            viewBox="0 0 46 46"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              pathLength={100}
+              d="M23 4.2 C35 3.6, 42.6 11.4, 42.2 23.4 C41.8 35.2, 34 42.5, 22.4 42 C10.8 41.5, 3.8 34.4, 4.2 22.6 C4.6 11.2, 12.2 4.6, 25 4.4"
+            />
+          </svg>
           <span
             className={
               isAvatar ? "constella-rail__avatar" : "constella-rail__icon"
@@ -163,6 +174,17 @@ export function IconRail({
           >
             {item.icon}
           </span>
+          {!isAvatar ? (
+            <svg
+              className="constella-rail__crayon-underline"
+              viewBox="0 0 36 8"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path pathLength={100} d="M2 5.2 Q 11 2.4, 18 4.6 T 34 4.2" />
+            </svg>
+          ) : null}
           {badgeCount > 0 ? (
             <span
               className="constella-rail__badge"

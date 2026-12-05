@@ -1,0 +1,162 @@
+/* 星汇 Constella · 蜡笔手绘主题（第一轮：主窗口浅色模式）
+ * 严格限定在 .constella-main[data-theme="light"] 下，不触碰深色模式。
+ * 主色只用蜡笔黑 #1f1f1f、蜡笔红 #d9412b、蜡笔绿 #3a9a4f + 暖白画纸。 */
+
+@import "./crayon-rail.css";
+@import "./crayon-chat.css";
+@import "./crayon-chat-composer.css";
+@import "./crayon-chat-bubbles.css";
+@import "./crayon-status-strip.css";
+@import "./crayon-motion.css";
+
+.constella-main[data-theme="light"] {
+  --crayon-paper: #fffdf8;
+  --crayon-paper-panel: #f7f3ea;
+  --crayon-paper-elevated: #fffef9;
+  --crayon-paper-green: #f1f8f2;
+  --crayon-paper-red: #fdf2f0;
+
+  --crayon-black: #1f1f1f;
+  --crayon-ink-soft: #3d3934;
+  --crayon-muted: #6c665d;
+  --crayon-red: #d9412b;
+  --crayon-red-deep: #b83220;
+  --crayon-green: #3a9a4f;
+  --crayon-green-deep: #2c7c3e;
+
+  --crayon-line: rgba(31, 31, 31, 0.18);
+  --crayon-line-strong: rgba(31, 31, 31, 0.34);
+  --crayon-ink-border: rgba(31, 31, 31, 0.72);
+  --crayon-hover: rgba(31, 31, 31, 0.055);
+  --crayon-shadow: 2px 3px 0 rgba(31, 31, 31, 0.09);
+  --crayon-shadow-pop: 3px 4px 0 rgba(31, 31, 31, 0.14);
+
+  --crayon-hand-font:
+    "Chalkboard SE", "Marker Felt", "PingFang SC", -apple-system,
+    BlinkMacSystemFont, sans-serif;
+
+  /* 极淡纸面颗粒纹（内联 SVG，保证正文高可读性） */
+  --crayon-paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.036'/%3E%3C/svg%3E");
+
+  /* 斜线蜡笔涂抹底纹：用于选中态、主按钮与点缀，不压住大段正文 */
+  --crayon-hatch-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cpath d='M-3 19 L19 -3 M4 24 L25 3 M-5 9 L9 -5' stroke='%23d9412b' stroke-width='2.1' stroke-linecap='round' opacity='0.14'/%3E%3Cpath d='M0 22 L22 0' stroke='%23d9412b' stroke-width='1.1' stroke-linecap='round' opacity='0.09'/%3E%3C/svg%3E");
+
+  --crayon-hatch-red-strong: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 18 18'%3E%3Cpath d='M-2 16 L16 -2 M4 20 L20 4 M-4 8 L8 -4' stroke='%23fffdf8' stroke-width='1.8' stroke-linecap='round' opacity='0.2'/%3E%3C/svg%3E");
+
+  --crayon-hatch-green: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cpath d='M-3 19 L19 -3 M4 24 L25 3 M-5 9 L9 -5' stroke='%233a9a4f' stroke-width='2' stroke-linecap='round' opacity='0.13'/%3E%3C/svg%3E");
+
+  --crayon-hatch-black: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M-2 18 L18 -2 M5 22 L22 5' stroke='%231f1f1f' stroke-width='1.6' stroke-linecap='round' opacity='0.08'/%3E%3C/svg%3E");
+
+  /* 悬停手绘蜡笔下划线（红 / 黑） */
+  --crayon-underline-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'%3E%3Cpath d='M2 5.2 Q 19 2.2, 38 4.8 T 74 3.4 T 98 4.6' fill='none' stroke='%23d9412b' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+
+  --crayon-underline-black: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'%3E%3Cpath d='M2 4.8 Q 22 2.4, 44 5 T 80 3.2 T 98 4.8' fill='none' stroke='%231f1f1f' stroke-width='2.1' stroke-linecap='round'/%3E%3C/svg%3E");
+
+  /* 加载/思考中：小蜡笔来回涂抹波浪线 */
+  --crayon-scribble-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 10'%3E%3Cpath d='M2 6.5 L7 2.8 L12 7.2 L17.5 2.5 L23 7.2 L28.5 2.8 L34 6.5' fill='none' stroke='%23d9412b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  --crayon-scribble-green: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 10'%3E%3Cpath d='M2 6.5 L7 2.8 L12 7.2 L17.5 2.5 L23 7.2 L28.5 2.8 L34 6.5' fill='none' stroke='%233a9a4f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  /* 三家 AI 手绘形状记号（呼应参考图：红圆 / 绿三角 / 黑线圈） */
+  --crayon-mark-circle-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='7' cy='7' r='4.6' fill='%23d9412b' fill-opacity='0.22' stroke='%23d9412b' stroke-width='1.9'/%3E%3C/svg%3E");
+
+  --crayon-mark-triangle-green: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7 2.2 L11.8 11.2 L2.2 11.2 Z' fill='%233a9a4f' fill-opacity='0.22' stroke='%233a9a4f' stroke-width='1.85' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  --crayon-mark-loop-black: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 14'%3E%3Cpath d='M2 9.5 C3.5 3.5, 9 2.5, 8.5 7 C8 10.5, 12.5 11.5, 14 4.5' fill='none' stroke='%231f1f1f' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E");
+
+  background-color: var(--crayon-paper);
+  background-image: var(--crayon-paper-grain);
+}
+
+/* 浅色主窗口内（图标栏、群聊、状态条）图标统一略粗的蜡笔黑描边 */
+.constella-main[data-theme="light"]
+  .constella-rail
+  svg:not(.constella-rail__crayon-ring):not(.constella-rail__crayon-underline),
+.constella-main[data-theme="light"] .constella-chat .lucide,
+.constella-main[data-theme="light"] .constella-ss .lucide {
+  stroke-width: 2.15;
+}
+
+/* 群聊页的顶部提示/加载条：纸面质感 + 蜡笔来回涂抹 */
+.constella-main[data-theme="light"]
+  [aria-label="群聊"]
+  > main
+  > p[role="status"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--crayon-paper-panel);
+  border-bottom: 1.5px solid var(--crayon-line-strong);
+  color: var(--crayon-black);
+  font-family: var(--crayon-hand-font);
+  font-size: 13px;
+}
+
+.constella-main[data-theme="light"]
+  [aria-label="群聊"]
+  > main
+  > p[role="status"]::before {
+  content: "";
+  width: 28px;
+  height: 9px;
+  flex-shrink: 0;
+  background-image: var(--crayon-scribble-red);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  animation: crayon-scribble 860ms ease-in-out infinite;
+}
+
+.constella-main[data-theme="light"]
+  [aria-label="群聊"]
+  > main
+  > p[role="alert"] {
+  background: var(--crayon-paper-red);
+  border-bottom: 1.5px solid var(--crayon-red);
+  color: var(--crayon-red-deep);
+  font-size: 12.5px;
+}
+
+/* 顶部「全部暂停」按钮（PauseDispatch）去掉默认黄色，改用蜡笔红/绿/黑 */
+.constella-main[data-theme="light"] .constella-dispatch-pause {
+  position: relative;
+  border: 1.5px solid var(--crayon-ink-border);
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  background: var(--crayon-paper);
+  color: var(--crayon-black);
+  font-weight: 500;
+  box-shadow: 1px 2px 0 rgba(31, 31, 31, 0.1);
+  transition:
+    transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.constella-main[data-theme="light"]
+  .constella-dispatch-pause:hover:not(:disabled) {
+  transform: rotate(-1.5deg) translateY(-1px);
+  background: var(--crayon-paper-panel);
+}
+
+.constella-main[data-theme="light"]
+  .constella-dispatch-pause:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.constella-main[data-theme="light"]
+  .constella-dispatch-pause[data-running="true"] {
+  background-color: var(--crayon-paper-green);
+  background-image: var(--crayon-hatch-green);
+  border-color: var(--crayon-green);
+  color: var(--crayon-green-deep);
+  font-weight: 600;
+}
+
+.constella-main[data-theme="light"]
+  .constella-dispatch-pause[data-paused="true"] {
+  background-color: var(--crayon-red);
+  background-image: var(--crayon-hatch-red-strong);
+  border-color: var(--crayon-black);
+  color: var(--crayon-paper);
+  font-weight: 600;
+}

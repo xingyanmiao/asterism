@@ -1,0 +1,261 @@
+/* 成员状态条（StatusStrip）· 浅色蜡笔手绘主题 */
+
+.constella-main[data-theme="light"] .constella-ss {
+  --ss-brand: #d9412b;
+  --ss-brand-soft: rgba(217, 65, 43, 0.1);
+  --ss-brand-ring: rgba(217, 65, 43, 0.36);
+
+  --ss-bg: transparent;
+  --ss-card: #fffdf8;
+  --ss-card-border: rgba(31, 31, 31, 0.72);
+  --ss-ink: #1f1f1f;
+  --ss-ink-secondary: #3d3934;
+  --ss-muted: #6c665d;
+  --ss-line: rgba(31, 31, 31, 0.16);
+  --ss-hover: rgba(31, 31, 31, 0.055);
+  --ss-surface-chip: #f7f3ea;
+  --ss-shadow-card: 3px 4px 0 rgba(31, 31, 31, 0.14);
+
+  --ss-ok: #3a9a4f;
+  --ss-warn: #d9412b;
+  --ss-danger: #d9412b;
+
+  /* 严格只用蜡笔红 / 绿 / 黑区分三家与成员，不用蓝和黄 */
+  --ss-claude: #d9412b;
+  --ss-codex: #3a9a4f;
+  --ss-gemini: #1f1f1f;
+  --ss-cursor: #3a9a4f;
+  --ss-opencode: #1f1f1f;
+  --ss-other: #1f1f1f;
+}
+
+.constella-main[data-theme="light"] .constella-ss::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 1.5px;
+  background: rgba(31, 31, 31, 0.18);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+}
+
+.constella-main[data-theme="light"] .constella-ss__btn {
+  border-radius: 52% 48% 50% 50% / 48% 52% 50% 50%;
+  transition:
+    transform 190ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background 140ms ease;
+}
+
+/* 悬停手绘蜡笔下划线 */
+.constella-main[data-theme="light"] .constella-ss__btn::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: -4px;
+  height: 6px;
+  background-image: var(--crayon-underline-black);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  clip-path: inset(0 100% 0 0);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    clip-path 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 120ms ease;
+}
+
+.constella-main[data-theme="light"] .constella-ss__btn:hover {
+  background: var(--crayon-hover);
+  transform: rotate(-1.5deg) translateY(-1.5px);
+}
+
+.constella-main[data-theme="light"] .constella-ss__btn:hover::after {
+  clip-path: inset(0 0 0 0);
+  opacity: 0.9;
+}
+
+.constella-main[data-theme="light"] .constella-ss__btn:active {
+  transform: scale(0.95);
+  transition-duration: 90ms;
+}
+
+/* 进行中：底部用小蜡笔来回涂抹的线代替机械转圈 */
+.constella-main[data-theme="light"]
+  .constella-ss__btn[data-status="working"]::after {
+  left: 3px;
+  right: 3px;
+  bottom: -5px;
+  height: 7px;
+  background-image: var(--crayon-scribble-red);
+  clip-path: inset(0 0 0 0);
+  opacity: 0.95;
+  animation: crayon-scribble 880ms ease-in-out infinite;
+}
+
+/* 进度环描边加轻微蜡笔抖动（仅作用于 SVG 弧线，绝不作用于文字） */
+.constella-main[data-theme="light"] .constella-ss .constella-ring__track,
+.constella-main[data-theme="light"] .constella-ss .constella-ring__arc {
+  filter: url(#crayon-stroke-sm);
+}
+
+.constella-main[data-theme="light"]
+  .constella-ss
+  .constella-ring[data-status="done"] {
+  --ring-accent: #3a9a4f;
+}
+
+.constella-main[data-theme="light"]
+  .constella-ss
+  .constella-ring[data-status="error"] {
+  --ring-accent: #d9412b;
+}
+
+.constella-main[data-theme="light"] .constella-ss .constella-ring__shimmer,
+.constella-main[data-theme="light"] .constella-ss .constella-ring__tip-group {
+  display: none;
+}
+
+.constella-main[data-theme="light"] .constella-ss__idle-tag {
+  border: 1px solid rgba(31, 31, 31, 0.35);
+  border-radius: 9px 7px 10px 8px / 7px 10px 8px 9px;
+  background: var(--crayon-paper-panel);
+  color: var(--crayon-muted);
+  box-shadow: 1px 1px 0 rgba(31, 31, 31, 0.08);
+}
+
+.constella-main[data-theme="light"] .constella-ss__hover-name {
+  font-family: var(--crayon-hand-font);
+  color: var(--crayon-black);
+}
+
+/* 成员悬浮卡片：暖白纸片 + 不规则圆角 + 蜡笔描边伪元素 */
+.constella-main[data-theme="light"] .constella-ss__card {
+  border: 0;
+  border-radius: 15px 13px 16px 12px / 13px 16px 12px 15px;
+  background-color: var(--crayon-paper);
+  background-image: var(--crayon-paper-grain);
+  box-shadow: var(--crayon-shadow-pop);
+}
+
+.constella-main[data-theme="light"] .constella-ss__card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.75px solid var(--crayon-ink-border);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+}
+
+.constella-main[data-theme="light"]
+  .constella-ss__card[data-status="done"]::before {
+  border-color: var(--crayon-green);
+}
+
+.constella-main[data-theme="light"]
+  .constella-ss__card[data-status="error"]::before,
+.constella-main[data-theme="light"]
+  .constella-ss__card[data-status="partial"]::before {
+  border-color: var(--crayon-red);
+}
+
+.constella-main[data-theme="light"] .constella-ss__card-caret {
+  border-right: 1.5px solid var(--crayon-ink-border);
+  border-bottom: 1.5px solid var(--crayon-ink-border);
+  background: var(--crayon-paper);
+}
+
+.constella-main[data-theme="light"] .constella-ss__card-name {
+  font-family: var(--crayon-hand-font);
+  font-size: 14px;
+}
+
+.constella-main[data-theme="light"] .constella-ss__supervisor-tag {
+  background-color: var(--crayon-paper-red);
+  background-image: var(--crayon-hatch-red);
+  border: 1px solid rgba(217, 65, 43, 0.55);
+  color: var(--crayon-red);
+  border-radius: 9px 7px 10px 8px / 8px 9px 7px 10px;
+}
+
+.constella-main[data-theme="light"] .constella-ss__card-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  border: 1px solid var(--crayon-line);
+}
+
+.constella-main[data-theme="light"]
+  .constella-ss__card-status[data-status="working"] {
+  background-color: var(--crayon-paper-red);
+  background-image: var(--crayon-hatch-red);
+  border-color: rgba(217, 65, 43, 0.45);
+  color: var(--crayon-red);
+}
+
+.constella-main[data-theme="light"]
+  .constella-ss__card-status[data-status="working"]::before {
+  content: "";
+  width: 18px;
+  height: 7px;
+  background-image: var(--crayon-scribble-red);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  animation: crayon-scribble 860ms ease-in-out infinite;
+}
+
+.constella-main[data-theme="light"]
+  .constella-ss__card-status[data-status="done"] {
+  background-color: var(--crayon-paper-green);
+  background-image: var(--crayon-hatch-green);
+  border-color: rgba(58, 154, 79, 0.48);
+  color: var(--crayon-green-deep);
+}
+
+.constella-main[data-theme="light"] .constella-ss__address {
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  border: 1.5px solid var(--ss-accent);
+  background-color: var(--crayon-paper);
+  background-image: var(--crayon-hatch-black);
+  color: var(--crayon-black);
+  transition:
+    transform 170ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background 130ms ease;
+}
+
+.constella-main[data-theme="light"] .constella-ss__address:hover {
+  transform: rotate(-1.5deg) translateY(-1px);
+  background-color: var(--crayon-paper-red);
+  background-image: var(--crayon-hatch-red);
+  color: var(--crayon-red-deep);
+}
+
+.constella-main[data-theme="light"] .constella-ss__address:active {
+  transform: scale(0.96);
+}
+
+/* 完成纸屑也严格限定为红 / 绿 / 黑三色 */
+.constella-main[data-theme="light"]
+  .constella-ss__confetti-bit:nth-child(3n + 1) {
+  background: var(--crayon-red);
+}
+
+.constella-main[data-theme="light"]
+  .constella-ss__confetti-bit:nth-child(3n + 2) {
+  background: var(--crayon-green);
+}
+
+.constella-main[data-theme="light"]
+  .constella-ss__confetti-bit:nth-child(3n + 3) {
+  background: var(--crayon-black);
+}
+
+.constella-main[data-theme="light"] .constella-ss__summary {
+  font-family: var(--crayon-hand-font);
+  font-size: 12px;
+  color: var(--crayon-muted);
+}
