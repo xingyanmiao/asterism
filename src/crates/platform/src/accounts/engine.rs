@@ -48,6 +48,9 @@ impl Engine {
         for (key, value) in extra {
             command.env(key, value);
         }
+        if context.constella_reader.is_some() {
+            crate::net_proxy::current().apply_environment(&mut command);
+        }
         crate::os::configure_command(&mut command);
         let mut child =
             crate::os::spawn(&mut command).map_err(|_| tr!("Account engine could not start"))?;

@@ -98,7 +98,7 @@ pub(super) fn process_cwds() -> io::Result<Vec<PathBuf>> {
     // SAFETY: the buffer is initialized and capacity is its size in bytes.
     let bytes =
         unsafe { libc::proc_listpids(PROC_ALL_PIDS, 0, pids.as_mut_ptr().cast(), capacity) };
-    if bytes <= 0 || bytes >= capacity || bytes as usize % size_of::<i32>() != 0 {
+    if bytes <= 0 || bytes >= capacity || !(bytes as usize).is_multiple_of(size_of::<i32>()) {
         return Err(io::Error::other("PID enumeration incomplete"));
     }
     let mut cwds = Vec::new();

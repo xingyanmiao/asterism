@@ -33,12 +33,21 @@ pub(super) fn percent(done: u8, total: u8) -> u8 {
 }
 
 pub(super) fn minimal_environment(command: &mut Command, home: &Path) {
+    set_environment(command, home, &agent_hud_runtime::net_proxy::current());
+}
+
+fn set_environment(
+    command: &mut Command,
+    home: &Path,
+    proxy: &agent_hud_runtime::net_proxy::Resolved,
+) {
     command
         .env_clear()
         .env("HOME", home)
         .env("PATH", "/usr/bin:/bin")
         .env("USER", std::env::var_os("USER").unwrap_or_default())
         .env("LANG", "en_US.UTF-8");
+    proxy.apply_environment(command);
 }
 
 pub(in crate::constella_chat::dispatch) fn busy(concurrent: u32) -> bool {
@@ -286,5 +295,42 @@ fn finish(home: &Path, directory: &Path, mut job: Job, mut child: Child, prompt:
         {
             runtime.activities.remove(job.agent());
         }
+    }
+}
+
+#[cfg(test)]
+mod proxy_tests {
+    use super::*;
+    use agent_hud_runtime::net_proxy::{resolve, Settings};
+
+    #[test]
+    fn minimal_cli_environment_has_only_base_and_proxy_variables() {
+        let proxy = resolve(
+            &Settings {
+                enabled: true,
+                address: "http://127.0.0.1:7897".into(),
+            },
+            Default::default(),
+            Default::default(),
+        );
+        let mut command = Command::new("/usr/bin/env");
+        set_environment(&mut command, Path::new("/fixture"), &proxy);
+        let output = command.output().unwrap();
+        assert!(output.status.success());
+        let output = String::from_utf8(output.stdout).unwrap();
+        let vars: std::collections::BTreeMap<_, _> = output
+            .lines()
+            .map(|line| line.split_once('=').unwrap())
+            .collect();
+        assert_eq!(vars.len(), 12);
+        for name in ["HOME", "PATH", "USER", "LANG"] {
+            assert!(vars.contains_key(name));
+        }
+        for key in ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"] {
+            assert_eq!(vars[key], "http://127.0.0.1:7897/");
+            assert_eq!(vars[key], vars[key.to_ascii_lowercase().as_str()]);
+        }
+        assert!(vars["NO_PROXY"].contains("127.0.0.0/8"));
+        assert_eq!(vars["NO_PROXY"], vars["no_proxy"]);
     }
 }

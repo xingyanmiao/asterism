@@ -1,3 +1,6 @@
+mod usage;
+pub(crate) use usage::hud_usage_command;
+
 use super::{codex, minimal_environment, Job};
 use crate::constella_chat::dispatch::{config::Config, rules::agent_name};
 use serde_json::Value;
@@ -181,7 +184,7 @@ fn cli(
     command.arg("-p").arg(profile).arg(binary);
     match agent {
         "antigravity" => {
-            configure_proxy(&mut command, &settings.antigravity.proxy)?;
+            disable_agy_update(&mut command);
             command.args([
                 "--model",
                 model.unwrap_or("gemini-4-neon-high"),
@@ -291,96 +294,18 @@ pub(crate) fn model_command(agent: &str, home: &Path) -> Result<Command, String>
         command.arg("--standalone");
     }
     if agent == "antigravity" {
-        let proxy = {
-            let path = agent_hud_runtime::local_tools_directory()?.join("dispatch.json");
-            let _access = super::super::ACCESS
-                .lock()
-                .map_err(|_| "无法读取星汇刹车设置。")?;
-            super::super::config::read(&path)?
-                .settings
-                .antigravity
-                .proxy
-        };
-        configure_proxy(&mut command, &proxy)?;
+        disable_agy_update(&mut command);
     }
     Ok(command)
 }
 
-fn configure_proxy(command: &mut Command, manual: &str) -> Result<(), String> {
-    // agy is the Gemini app's own helper. Left to itself it updates in place,
-    // which replaced the app's copy with one the app could not start and
-    // broke the app's signature (2026-12-04). 星汇 must never change it.
+fn disable_agy_update(command: &mut Command) {
+    // agy updating in place would break the official app bundle's signature.
     command.env("AGY_CLI_DISABLE_AUTO_UPDATE", "1");
-    if !super::super::config::valid_proxy(manual) {
-        return Err("Gemini 代理须为 http://127.0.0.1:端口 或 http://localhost:端口。".into());
-    }
-    let proxy = if manual.is_empty() {
-        system_proxy().unwrap_or_default()
-    } else {
-        manual.to_owned()
-    };
-    if !proxy.is_empty() {
-        for name in ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"] {
-            command.env(name, &proxy);
-        }
-    }
-    Ok(())
-}
-
-/// The HTTPS (else HTTP) proxy from the macOS network settings, if enabled.
-pub(super) fn system_proxy() -> Option<String> {
-    let output = std::process::Command::new("/usr/sbin/scutil")
-        .arg("--proxy")
-        .env_clear()
-        .output()
-        .ok()?;
-    parse_system_proxy(&String::from_utf8_lossy(&output.stdout))
-}
-
-fn parse_system_proxy(text: &str) -> Option<String> {
-    let field = |key: &str| {
-        text.lines().find_map(|line| {
-            let (name, value) = line.split_once(" : ")?;
-            (name.trim() == key).then(|| value.trim().to_owned())
-        })
-    };
-    ["HTTPS", "HTTP"].iter().find_map(|kind| {
-        if field(&format!("{kind}Enable")).as_deref() != Some("1") {
-            return None;
-        }
-        let host = field(&format!("{kind}Proxy"))?;
-        let port: u16 = field(&format!("{kind}Port"))?.parse().ok()?;
-        let host_ok = !host.is_empty()
-            && host.len() <= 253
-            && host
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
-        (host_ok && port > 0).then(|| format!("http://{host}:{port}"))
-    })
 }
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn follows_the_system_https_proxy_then_http() {
-        let both = "<dictionary> {\n  HTTPEnable : 1\n  HTTPPort : 8080\n  HTTPProxy : 10.0.0.2\n  HTTPSEnable : 1\n  HTTPSPort : 7897\n  HTTPSProxy : 127.0.0.1\n}";
-        assert_eq!(
-            super::parse_system_proxy(both).as_deref(),
-            Some("http://127.0.0.1:7897")
-        );
-        let http =
-            "  HTTPEnable : 1\n  HTTPPort : 8080\n  HTTPProxy : proxy.lan\n  HTTPSEnable : 0";
-        assert_eq!(
-            super::parse_system_proxy(http).as_deref(),
-            Some("http://proxy.lan:8080")
-        );
-        assert_eq!(super::parse_system_proxy("  HTTPSEnable : 0\n"), None);
-        assert_eq!(
-            super::parse_system_proxy("  HTTPSEnable : 1\n  HTTPSPort : 1\n  HTTPSProxy : a;rm\n"),
-            None
-        );
-    }
-
     use super::*;
     use std::{fs, os::unix::fs::symlink};
 
@@ -415,8 +340,7 @@ mod tests {
 
     #[test]
     fn commands_set_workspace_and_use_only_expected_cli_flags() {
-        let mut settings = Config::default();
-        settings.antigravity.proxy = "http://127.0.0.1:7897".into();
+        let settings = Config::default();
         let home = Path::new("/test-home");
         let files = Path::new("/test-group/files");
         let binary = Path::new("/fake-agent");
@@ -466,10 +390,12 @@ mod tests {
                 .skip_while(|arg| *arg != binary.as_os_str())
                 .skip(1);
             assert_eq!(args.collect::<Vec<_>>(), expected);
-            for key in ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"] {
-                let value = command.get_envs().find(|(name, _)| *name == key);
-                assert_eq!(value.is_some(), agent == "antigravity");
-            }
+            assert_eq!(
+                command
+                    .get_envs()
+                    .any(|(name, _)| name == "AGY_CLI_DISABLE_AUTO_UPDATE"),
+                agent == "antigravity"
+            );
         }
     }
 
@@ -505,44 +431,4 @@ mod tests {
         assert!(parse("opencode", br#"{"type":"error"}"#, true).is_err());
         assert!(parse("antigravity", b"{bad json}", true).is_err());
     }
-}
-
-/// A home-scoped CLI query with the same binary validation as live dispatch.
-pub(crate) fn hud_usage_command(agent: &str, home: &Path) -> Result<Command, String> {
-    let mut command = if agent == "opencode" {
-        let mut command = Command::new("/usr/bin/sandbox-exec");
-        let binary = official_binary(agent, home)
-            .ok()
-            .or_else(|| agent_hud_runtime::constella_client_executable("opencode"))
-            .ok_or("未找到 OpenCode CLI。")?;
-        // Standalone starts its own local server.
-        command
-            .args([
-                "-p",
-                r#"(version 1)
-            (allow default)
-            (deny network*)
-            (allow network-bind)
-            (allow network-inbound (remote ip "localhost:*"))
-            (allow network-outbound (remote ip "localhost:*"))"#,
-            ])
-            .arg(binary);
-        command
-    } else {
-        Command::new(official_binary(agent, home)?)
-    };
-    minimal_environment(&mut command, home);
-    command.current_dir(home);
-    match agent {
-        "antigravity" => {
-            configure_proxy(&mut command, "")?;
-            // agy has no `usage` subcommand; print mode runs its `/usage`.
-            command.args(["-p", "/usage"]);
-        }
-        "opencode" => {
-            command.args(["stats", "--standalone"]);
-        }
-        _ => return Err("未知的用量查询。".into()),
-    }
-    Ok(command)
 }

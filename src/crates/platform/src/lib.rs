@@ -23,6 +23,7 @@ pub mod json_text;
 pub mod local_ipc;
 pub mod local_tools;
 mod navigation;
+pub mod net_proxy;
 mod os;
 mod packaged;
 pub use packaged::packaged;

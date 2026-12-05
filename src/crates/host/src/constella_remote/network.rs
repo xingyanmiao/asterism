@@ -1,16 +1,17 @@
 use super::{chat::Outgoing, Credentials, Remote};
+use agent_hud_runtime::net_proxy::Resolved;
 use reqwest::blocking::{Client, RequestBuilder};
-use rustls_platform_verifier::BuilderVerifierExt;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
     io::Read,
-    net::{TcpStream, ToSocketAddrs},
     sync::{mpsc::Receiver, Arc},
     time::{Duration, Instant},
 };
 use tungstenite::{protocol::WebSocketConfig, WebSocket};
 use url::Url;
+
+mod tunnel;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 const API_ERROR: &str = "无法访问飞书接口，请检查网络和应用权限。";
@@ -46,9 +47,9 @@ struct Endpoint {
     config: Option<Config>,
 }
 
-pub(super) fn client() -> Result<Client, &'static str> {
-    Client::builder()
-        .no_proxy()
+pub(super) fn client(policy: &Resolved) -> Result<Client, &'static str> {
+    policy
+        .http(Client::builder())
         .redirect(reqwest::redirect::Policy::none())
         .timeout(TIMEOUT)
         .build()
@@ -71,12 +72,14 @@ fn request(request: RequestBuilder) -> Result<Value, &'static str> {
     serde_json::from_slice(&body).map_err(|_| API_ERROR)
 }
 
-pub(super) type Socket = WebSocket<rustls::StreamOwned<rustls::ClientConnection, TcpStream>>;
+pub(super) type Socket =
+    WebSocket<rustls::StreamOwned<rustls::ClientConnection, tunnel::Transport>>;
 
 pub(super) fn connect(
     client: &Client,
     credentials: &Credentials,
     config: &mut Config,
+    policy: &Resolved,
     active: impl Fn() -> bool,
 ) -> Result<(Socket, i32), &'static str> {
     if !active() {
@@ -118,36 +121,8 @@ pub(super) fn connect(
     if !active() {
         return Err(WS_ERROR);
     }
-    let addresses = (host.trim_matches(['[', ']']), port)
-        .to_socket_addrs()
-        .map_err(|_| WS_ERROR)?;
-    let deadline = Instant::now() + TIMEOUT;
-    let tcp = addresses
-        .filter_map(|address| {
-            let remaining = deadline.saturating_duration_since(Instant::now());
-            if remaining.is_zero() {
-                return None;
-            }
-            TcpStream::connect_timeout(&address, remaining.min(Duration::from_secs(3))).ok()
-        })
-        .next()
-        .ok_or(WS_ERROR)?;
-    tcp.set_read_timeout(Some(TIMEOUT)).map_err(|_| WS_ERROR)?;
-    tcp.set_write_timeout(Some(TIMEOUT)).map_err(|_| WS_ERROR)?;
-
-    let tls = rustls::ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .map_err(|_| WS_ERROR)?
-    .with_platform_verifier()
-    .map_err(|_| WS_ERROR)?
-    .with_no_client_auth();
-    let server_name =
-        rustls::pki_types::ServerName::try_from(host.trim_matches(['[', ']']).to_owned())
-            .map_err(|_| WS_ERROR)?;
-    let tls = rustls::ClientConnection::new(Arc::new(tls), server_name).map_err(|_| WS_ERROR)?;
-    let stream = rustls::StreamOwned::new(tls, tcp);
+    let transport = tunnel::connect(policy, &url, host, port)?;
+    let stream = rustls::StreamOwned::new(tunnel::tls(host)?, transport);
     if !active() {
         return Err(WS_ERROR);
     }
@@ -161,6 +136,7 @@ pub(super) fn connect(
     socket
         .get_ref()
         .sock
+        .tcp()
         .set_read_timeout(Some(Duration::from_millis(250)))
         .map_err(|_| WS_ERROR)?;
     Ok((socket, service))

@@ -32,6 +32,7 @@ pub use agent_hud_platform::hooks;
 pub use agent_hud_platform::hud_tools;
 pub use agent_hud_platform::instance;
 pub use agent_hud_platform::local_tools;
+pub use agent_hud_platform::net_proxy;
 pub use agent_hud_platform::open_link_in;
 pub use agent_hud_platform::packaged;
 #[cfg(target_os = "macos")]

@@ -190,7 +190,8 @@ impl Batch {
         }
         self.recipients
             .iter()
-            .filter_map(|(name, state)| matches!(state, Delivery::Pending(_)).then(|| name.clone()))
+            .filter(|(_, state)| matches!(state, Delivery::Pending(_)))
+            .map(|(name, _)| name.clone())
             .collect()
     }
 }

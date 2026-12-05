@@ -447,7 +447,28 @@ printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":4,"output_tokens
                 "-",
             ]
         );
-        assert_eq!(command.get_envs().count(), 4);
+        let mut names: Vec<_> = command
+            .get_envs()
+            .map(|(name, _)| name.to_str().unwrap())
+            .collect();
+        names.sort_unstable();
+        assert_eq!(
+            names,
+            [
+                "ALL_PROXY",
+                "HOME",
+                "HTTPS_PROXY",
+                "HTTP_PROXY",
+                "LANG",
+                "NO_PROXY",
+                "PATH",
+                "USER",
+                "all_proxy",
+                "http_proxy",
+                "https_proxy",
+                "no_proxy"
+            ]
+        );
     }
 
     #[test]

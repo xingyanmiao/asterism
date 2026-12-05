@@ -22,6 +22,7 @@ import {
   DispatchSettings,
   type DispatchSettingsState,
 } from "./DispatchSettings";
+import { NetworkSettings } from "./NetworkSettings";
 import { RemoteSettings } from "./remote/RemoteSettings";
 
 const settingsGroups = {
@@ -102,7 +103,14 @@ export function ConstellaSettings({
       );
       break;
     case "dispatch":
-      content = <DispatchSettings dispatch={dispatch} />;
+      content = (
+        <>
+          <DispatchSettings dispatch={dispatch} />
+          <Page>
+            <NetworkSettings />
+          </Page>
+        </>
+      );
       break;
     case "remote":
       content = <RemoteSettings groups={groups} />;

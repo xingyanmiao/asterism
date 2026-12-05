@@ -24,7 +24,8 @@ pub(super) fn run(
     credentials: Credentials,
     outbox: Receiver<Outgoing>,
 ) {
-    let client = match network::client() {
+    let policy = agent_hud_runtime::net_proxy::current();
+    let client = match network::client(&policy) {
         Ok(client) => client,
         Err(error) => {
             remote.update_connection(generation, Connection::Error, Some(error));
@@ -77,7 +78,7 @@ pub(super) fn run(
         }
         remote.update_connection(generation, Connection::Connecting, None);
         retry = Some(
-            match network::connect(&client, &credentials, &mut config, || {
+            match network::connect(&client, &credentials, &mut config, &policy, || {
                 remote.current(generation)
             }) {
                 Ok((socket, service)) => {

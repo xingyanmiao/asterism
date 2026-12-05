@@ -52,10 +52,9 @@ fn present(result: Result<AccountReading, Unread>) -> Value {
                     json!({
                         "id":row["id"], "vendor":row["vendor"], "name":row["name"],
                         "shortLabel":row["shortLabel"].as_str().unwrap_or_default(),
-                        "status":match row["status"].as_str() {
-                            Some(status @ ("normal" | "warning" | "critical")) => status,
-                            _ => "stale",
-                        },
+                        "status":row["status"].as_str()
+                            .filter(|status| matches!(*status, "normal" | "warning" | "critical"))
+                            .unwrap_or("stale"),
                         "allModels":row["allModels"].as_bool().unwrap_or(false),
                         "observedAt":row["observedAt"],
                         "usedPercent":row["usedPercent"], "resetAt":row["resetAt"],
@@ -106,9 +105,9 @@ fn query(
     reader: &'static str,
     cursor_consent: bool,
 ) -> Result<AccountReading, Unread> {
-    let http = Client::builder()
+    let http = crate::net_proxy::current()
+        .http(Client::builder())
         .redirect(reqwest::redirect::Policy::none())
-        .no_proxy()
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(15))
         .build()

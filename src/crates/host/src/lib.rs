@@ -80,6 +80,7 @@ pub fn run_with_options(
     let extension = if constella { None } else { extension };
     let arguments = std::env::args().collect::<Vec<_>>();
     if constella {
+        agent_hud_runtime::net_proxy::capture_environment();
         if arguments.len() > 1 {
             eprintln!("Constella uses its macOS application entry point.");
             std::process::exit(2);
