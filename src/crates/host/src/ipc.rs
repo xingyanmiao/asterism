@@ -7,20 +7,6 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
         backend::cached_snapshot,
         startup_mode,
         #[cfg(target_os = "macos")]
-        constella_trading::trading_status,
-        #[cfg(target_os = "macos")]
-        constella_trading::trading_save_keys,
-        #[cfg(target_os = "macos")]
-        constella_trading::trading_clear_keys,
-        #[cfg(target_os = "macos")]
-        constella_trading::trading_snapshot,
-        #[cfg(target_os = "macos")]
-        constella_trading::trading_place_order,
-        #[cfg(target_os = "macos")]
-        constella_trading::trading_limits,
-        #[cfg(target_os = "macos")]
-        constella_trading::trading_save_limits,
-        #[cfg(target_os = "macos")]
         constella_chat::attachments::constella_attachment_copy,
         #[cfg(target_os = "macos")]
         constella_chat::attachments::constella_attachment_upload,
@@ -53,7 +39,6 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
         constella_agents::constella_discover_agents,
         constella_agents::constella_agent_models,
         constella_main::constella_page,
-        constella_main::constella_open_trading,
         constella_settings::constella_agent_settings,
         constella_settings::account_readers::constella_account_readers,
         constella_hud::constella_hud_data,
@@ -97,17 +82,10 @@ pub(crate) fn handler(constella: bool) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>
     // A sign-in window shows another site's page: none of Agent
     // HUD's commands answer it, whatever its capabilities say.
     move |invoke| {
-        let trading_window = invoke.message.webview_ref().label() == constella_main::TRADING;
-        let trading_command = invoke.message.command().starts_with("trading_");
-        if trading_window != trading_command {
-            invoke.resolver.reject("此窗口无权调用该命令。");
-            return true;
-        }
         if invoke.message.webview_ref().label() == constella_main::LABEL
             && !matches!(
                 invoke.message.command(),
                 "constella_chat_snapshot"
-                    | "constella_open_trading"
                     | "constella_attachment_copy"
                     | "constella_attachment_upload"
                     | "constella_attachment_preview"

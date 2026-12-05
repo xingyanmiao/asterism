@@ -20,11 +20,13 @@ uuid = { version = "1", features = ["v4", "serde"] }
 sha2.workspace = true
 toml = "=1.1.8"
 serde.workspace = true
-tempfile.workspace = true
 agent-hud-messaging.workspace = true
 agent-hud-runtime.workspace = true
 agent-hud-share.workspace = true
 agent-hud-hud.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 libc.workspace = true

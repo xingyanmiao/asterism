@@ -20,8 +20,6 @@ mod constella_profile;
 #[cfg(target_os = "macos")]
 mod constella_remote;
 mod constella_settings;
-#[cfg(target_os = "macos")]
-mod constella_trading;
 mod coordinator;
 mod deepseek_plugin;
 mod demo;

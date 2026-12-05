@@ -1,11 +1,5 @@
 import * as React from "react";
-import {
-  ChatIcon,
-  ExtensionsIcon,
-  HudIcon,
-  SettingsIcon,
-  TradingIcon,
-} from "./RailIcons";
+import { ChatIcon, ExtensionsIcon, HudIcon, SettingsIcon } from "./RailIcons";
 import "./icon-rail.css";
 
 export interface IconRailItem {
@@ -68,13 +62,6 @@ export function createDefaultRailItems(options?: {
       icon: <HudIcon size={20} />,
       placement: "top",
       shortcut: "⌘3",
-    },
-    {
-      id: "trading",
-      label: "模拟盘",
-      icon: <TradingIcon size={20} />,
-      placement: "top",
-      shortcut: "⌘4",
     },
     {
       id: "settings",

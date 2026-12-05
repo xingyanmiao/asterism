@@ -57,7 +57,7 @@ pub(crate) fn windows_changed(app: &tauri::AppHandle) {
     let any_open = app.webview_windows().iter().any(|(label, w)| {
         (matches!(
             label.as_str(),
-            "main" | "statistics" | crate::constella_main::LABEL | crate::constella_main::TRADING
+            "main" | "statistics" | crate::constella_main::LABEL
         ) || crate::web_sign_in::foreign(label))
             && (w.is_visible().unwrap_or(false) || w.is_minimized().unwrap_or(false))
     });

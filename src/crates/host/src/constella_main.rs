@@ -8,9 +8,6 @@ use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use crate::{appearance, shell};
 
 pub(crate) const LABEL: &str = "constella-main";
-/// The paper-trading dashboard: its own window and its own black/white look,
-/// served from the bundled `trading/` folder (owner, 2026-12-04).
-pub(crate) const TRADING: &str = "constella-trading";
 
 #[derive(Default)]
 pub(crate) struct MainWindow {
@@ -193,7 +190,6 @@ pub(crate) fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wr
             ("constella-window-chat", "群聊…"),
             ("constella-window-extensions", "成员…"),
             ("constella-window-hud", "用量…"),
-            ("constella-window-trading", "模拟盘…"),
         ] {
             window.append(&MenuItem::with_id(app, id, title, true, None::<&str>)?)?;
         }
@@ -206,47 +202,7 @@ pub(crate) fn menu_event(app: &AppHandle, event: tauri::menu::MenuEvent) {
         "constella-window-hud" => Page::Hud,
         "constella-window-chat" => Page::Chat,
         "constella-window-extensions" => Page::Extensions,
-        "constella-window-trading" => return open_trading(app),
         _ => return,
     };
     show(app, page);
-}
-
-/// The 模拟盘 icon in the main window's rail.
-#[tauri::command]
-pub(crate) fn constella_open_trading(window: WebviewWindow) -> Result<(), String> {
-    if window.label() != LABEL || !window.state::<crate::AppState>().constella {
-        return Err("此命令仅在星汇主窗口中可用。".into());
-    }
-    open_trading(window.app_handle());
-    Ok(())
-}
-
-pub(crate) fn open_trading(app: &AppHandle) {
-    let app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let result = (|| -> Result<(), String> {
-            let window = match app.get_webview_window(TRADING) {
-                Some(window) => window,
-                None => tauri::WebviewWindowBuilder::new(
-                    &app,
-                    TRADING,
-                    tauri::WebviewUrl::App("trading/index.html".into()),
-                )
-                .title("模拟盘 · 星汇")
-                .inner_size(1280.0, 860.0)
-                .min_inner_size(380.0, 480.0)
-                .center()
-                .build()
-                .map_err(|e| e.to_string())?,
-            };
-            shell::window_opened(&window);
-            window.unminimize().map_err(|e| e.to_string())?;
-            window.show().map_err(|e| e.to_string())?;
-            window.set_focus().map_err(|e| e.to_string())
-        })();
-        if let Err(error) = result {
-            eprintln!("模拟盘窗口: {error}");
-        }
-    });
 }

@@ -108,32 +108,3 @@ export function SettingsIcon({
     </svg>
   );
 }
-
-/** Candlesticks: the paper-trading dashboard, which opens in its own window. */
-export function TradingIcon({
-  size = 20,
-  strokeWidth = 1.85,
-  ...rest
-}: RailIconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      {...rest}
-    >
-      <path d="M6 3.75V7.5M6 15.5V20.25" />
-      <rect x="3.75" y="7.5" width="4.5" height="8" rx="1" />
-      <path d="M12 6.75V10M12 16.5V19" />
-      <rect x="9.75" y="10" width="4.5" height="6.5" rx="1" />
-      <path d="M18 3.75V5.5M18 12.5V15.75" />
-      <rect x="15.75" y="5.5" width="4.5" height="7" rx="1" />
-    </svg>
-  );
-}
