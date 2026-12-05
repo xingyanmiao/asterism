@@ -1,0 +1,54 @@
+.constella-plugins {
+  max-width: 800px;
+  margin-inline: auto;
+  padding: 24px;
+}
+
+.constella-plugins h1 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.constella-plugins p {
+  margin: 8px 0 12px;
+  color: var(--chat-muted);
+  line-height: 1.6;
+}
+
+.constella-plugins-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1px solid var(--chat-line-strong);
+  border-radius: 6px;
+  color: var(--chat-muted);
+  font-size: 12px;
+}
+
+.constella-plugins-members {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 12px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.constella-plugins-members li {
+  padding: 12px;
+  border: 1px solid var(--chat-line-strong);
+  border-radius: 10px;
+}
+
+.constella-plugins-members h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.constella-plugins-slot {
+  padding: 14px 8px;
+  border: 1px dashed var(--chat-muted);
+  border-radius: 6px;
+  color: var(--chat-muted);
+  font-size: 13px;
+  text-align: center;
+}

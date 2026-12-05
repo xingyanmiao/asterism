@@ -84,6 +84,29 @@ export function ExtensionsIcon({
   );
 }
 
+export function PluginsIcon({
+  size = 20,
+  strokeWidth = 1.85,
+  ...rest
+}: RailIconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...rest}
+    >
+      <path d="M9 3v5m6-5v5M5 8h14M7 8v4a5 5 0 0 0 10 0V8m-5 9v4" />
+    </svg>
+  );
+}
+
 /** 设置 · 六齿精密齿轮图标（与 settings.svg 路径一致） */
 export function SettingsIcon({
   size = 20,

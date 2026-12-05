@@ -25,10 +25,11 @@ import { ConstellaUsage, type UsageTarget } from "./UsageOverview";
 import type { MemberAccountSettings } from "./extensions/MemberCard";
 import { useAgentSettings } from "./use-agent-settings";
 import { CrayonFilters } from "../theme/crayon-filters";
+import { PluginsPage } from "./PluginsPage";
 import "./main-window.css";
 import "../theme/crayon.css";
 
-type Page = "hud" | "chat" | "extensions" | "settings" | "profile";
+type Page = "hud" | "chat" | "extensions" | "plugins" | "settings" | "profile";
 type Destination = Page | "hud-settings";
 
 type MainWindowProps = Omit<
@@ -181,6 +182,9 @@ function MainWindowContent({
         case "3":
           selectPage("hud");
           break;
+        case "4":
+          selectPage("plugins");
+          break;
         case ",":
           selectPage("settings");
           break;
@@ -204,6 +208,7 @@ function MainWindowContent({
             id === "hud" ||
             id === "chat" ||
             id === "extensions" ||
+            id === "plugins" ||
             id === "settings" ||
             id === "profile"
           )
@@ -308,6 +313,11 @@ function MainWindowContent({
               }}
               dark={props.theme === "dark"}
             />
+          </section>
+        )}
+        {page === "plugins" && (
+          <section className="constella-main-page" aria-label="插件">
+            <PluginsPage />
           </section>
         )}
         {page === "profile" && (

@@ -1,5 +1,11 @@
 import * as React from "react";
-import { ChatIcon, ExtensionsIcon, HudIcon, SettingsIcon } from "./RailIcons";
+import {
+  ChatIcon,
+  ExtensionsIcon,
+  HudIcon,
+  PluginsIcon,
+  SettingsIcon,
+} from "./RailIcons";
 import "./icon-rail.css";
 
 export interface IconRailItem {
@@ -34,7 +40,7 @@ export interface IconRailProps {
   ariaLabel?: string;
 }
 
-/** 快捷生成星汇默认图标栏数据（群聊 / 成员 / 用量 + 底部设置与可选个人中心头像） */
+/** 快捷生成星汇默认图标栏数据（群聊 / 成员 / 用量 / 插件 + 底部设置与可选个人中心头像） */
 export function createDefaultRailItems(options?: {
   chatUnread?: number;
   profileAvatar?: React.ReactNode;
@@ -62,6 +68,13 @@ export function createDefaultRailItems(options?: {
       icon: <HudIcon size={20} />,
       placement: "top",
       shortcut: "⌘3",
+    },
+    {
+      id: "plugins",
+      label: "插件",
+      icon: <PluginsIcon size={20} />,
+      placement: "top",
+      shortcut: "⌘4",
     },
     {
       id: "settings",
