@@ -1,0 +1,309 @@
+/* 星汇 Asterism · 设置页蜡笔手绘主题（严格限定在 .constella-main[data-theme="light"] 下）
+ * 主色只用暖白画纸 #fffdf8 / #f7f3ea、蜡笔黑 #1f1f1f、蜡笔红 #d9412b、蜡笔绿 #3a9a4f，去掉所有系统蓝与黄。 */
+
+.constella-main[data-theme="light"],
+.constella-main[data-theme="light"] .apple-app[data-theme="light"],
+.constella-main[data-theme="light"]
+  .apple-app.constella-settings-page[data-theme="light"] {
+  --background: var(--crayon-paper);
+  --foreground: var(--crayon-black);
+  --card: var(--crayon-paper);
+  --card-foreground: var(--crayon-black);
+  --popover: var(--crayon-paper);
+  --popover-foreground: var(--crayon-black);
+  --primary: var(--crayon-red);
+  --primary-foreground: var(--crayon-paper);
+  --secondary: var(--crayon-paper-panel);
+  --secondary-foreground: var(--crayon-black);
+  --muted: var(--crayon-paper-panel);
+  --muted-foreground: var(--crayon-muted);
+  --accent: var(--crayon-paper-red);
+  --accent-foreground: var(--crayon-black);
+  --destructive: var(--crayon-red);
+  --border: var(--crayon-line);
+  --input: var(--crayon-line-strong);
+  --ring: var(--crayon-red);
+  --sidebar: var(--crayon-paper-panel);
+  --panel: var(--crayon-paper);
+  --dim: var(--crayon-muted);
+  --mint: var(--crayon-green);
+  --segment-selected: var(--crayon-paper);
+  --settings-card: var(--crayon-paper);
+  --settings-card-border: transparent;
+}
+
+.constella-main[data-theme="light"] ::selection {
+  background: rgba(217, 65, 43, 0.22);
+  color: var(--crayon-black);
+}
+
+/* 主设置页外壳与顶栏 */
+.constella-main[data-theme="light"] .constella-settings-page {
+  background-color: var(--crayon-paper);
+  background-image: var(--crayon-paper-grain);
+  color: var(--crayon-black);
+}
+
+.constella-main[data-theme="light"] .constella-settings-page .apple-content {
+  background-color: var(--crayon-paper);
+  background-image: var(--crayon-paper-grain);
+}
+
+.constella-main[data-theme="light"] .constella-settings-page .settings-header {
+  position: relative;
+  background-color: var(--crayon-paper);
+  background-image: var(--crayon-paper-grain);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 0;
+}
+
+.constella-main[data-theme="light"]
+  .constella-settings-page
+  .settings-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(31, 31, 31, 0.22);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+}
+
+.constella-main[data-theme="light"]
+  .constella-settings-page
+  .settings-header
+  h1 {
+  font-family: var(--crayon-hand-font);
+  color: var(--crayon-black);
+  font-weight: 700;
+}
+
+/* 左侧分组栏：暖纸底 + 手绘右边线 + 红色蜡笔选中态（去蓝块） */
+.constella-main[data-theme="light"] .constella-settings-page .apple-sidebar {
+  position: relative;
+  background-color: var(--crayon-paper-panel);
+  background-image: var(--crayon-paper-grain);
+  border-right: 0;
+}
+
+.constella-main[data-theme="light"]
+  .constella-settings-page
+  .apple-sidebar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(31, 31, 31, 0.26);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+}
+
+.constella-main[data-theme="light"] .constella-settings-page .apple-navigation {
+  position: relative;
+  justify-content: flex-start;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1.5px solid transparent;
+  border-radius: 11px 9px 12px 8px / 9px 11px 8px 12px;
+  background: transparent;
+  color: var(--crayon-ink-soft);
+  font-weight: 500;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.constella-main[data-theme="light"]
+  .constella-settings-page
+  .apple-navigation::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 2px;
+  height: 5px;
+  background-image: var(--crayon-underline-red);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  clip-path: inset(0 100% 0 0);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    clip-path 210ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 120ms ease;
+}
+
+.constella-main[data-theme="light"]
+  .constella-settings-page
+  .apple-navigation:not(.is-selected):is(:hover, :focus-visible) {
+  background-color: var(--crayon-preselect-bg);
+  background-image: var(--crayon-hatch-preselect);
+  border: 1.5px dashed rgba(31, 31, 31, 0.36);
+  color: var(--crayon-black);
+  transform: rotate(-1deg) translateY(-1px);
+  outline: none;
+}
+
+.constella-main[data-theme="light"]
+  .constella-settings-page
+  .apple-navigation:not(.is-selected):is(:hover, :focus-visible)::after {
+  clip-path: inset(0 0 0 0);
+  opacity: 0.85;
+}
+
+.constella-main[data-theme="light"]
+  .constella-settings-page
+  .apple-navigation:active {
+  transform: translateY(1px) scale(0.97);
+}
+
+.constella-main[data-theme="light"]
+  .constella-settings-page
+  .apple-navigation.is-selected {
+  background-color: var(--crayon-paper-red);
+  background-image: var(--crayon-hatch-red);
+  border: 1.5px solid var(--crayon-red);
+  color: var(--crayon-red-deep);
+  font-weight: 600;
+  box-shadow: 2px 2.5px 0 rgba(217, 65, 43, 0.16);
+}
+
+.constella-main[data-theme="light"]
+  .constella-settings-page
+  .apple-navigation.is-selected::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 6px;
+  bottom: 6px;
+  width: 3.5px;
+  border-radius: 99px;
+  background: var(--crayon-red);
+  filter: url(#crayon-stroke-sm);
+}
+
+/* 设置分组标题、纸片卡片、折叠区与提示条 */
+.constella-main[data-theme="light"] .settings-section-header h2 {
+  font-family: var(--crayon-hand-font);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--crayon-black);
+}
+
+.constella-main[data-theme="light"] .settings-card {
+  position: relative;
+  overflow: visible;
+  border: 0;
+  border-radius: 14px 12px 15px 11px / 12px 15px 11px 14px;
+  background-color: var(--crayon-paper);
+  box-shadow: var(--crayon-shadow);
+}
+
+.constella-main[data-theme="light"] .settings-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.6px solid var(--crayon-ink-border);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.constella-main[data-theme="light"] .settings-card > * + *::before,
+.constella-main[data-theme="light"] .settings-collapsible-body > * + *::before,
+.constella-main[data-theme="light"]
+  .settings-collapsible.is-open
+  .settings-collapsible-body::before {
+  background: var(--crayon-line);
+}
+
+.constella-main[data-theme="light"] .settings-tag {
+  background: var(--crayon-paper-panel);
+  border: 1px solid var(--crayon-line-strong);
+  color: var(--crayon-muted);
+}
+
+.constella-main[data-theme="light"] .settings-link,
+.constella-main[data-theme="light"] .settings-footnote a {
+  color: var(--crayon-red);
+}
+
+.constella-main[data-theme="light"] .settings-pill.is-green {
+  --pill: var(--crayon-green-deep);
+  --pill-fill: var(--crayon-paper-green);
+  border: 1px solid rgba(58, 154, 79, 0.45);
+}
+
+.constella-main[data-theme="light"] .settings-pill.is-blue {
+  --pill: var(--crayon-black);
+  --pill-fill: var(--crayon-paper-panel);
+  border: 1px solid var(--crayon-line-strong);
+}
+
+.constella-main[data-theme="light"] .settings-pill.is-orange,
+.constella-main[data-theme="light"] .settings-pill.is-red {
+  --pill: var(--crayon-red-deep);
+  --pill-fill: var(--crayon-paper-red);
+  border: 1px solid rgba(217, 65, 43, 0.45);
+}
+
+.constella-main[data-theme="light"] .settings-notice.is-info {
+  background-color: var(--crayon-paper-panel);
+  border: 1.5px solid var(--crayon-line-strong);
+  border-radius: 12px 10px 13px 9px / 10px 12px 9px 11px;
+  color: var(--crayon-black);
+}
+
+.constella-main[data-theme="light"] .settings-notice.is-warning,
+.constella-main[data-theme="light"] .settings-notice.is-error {
+  background-color: var(--crayon-paper-red);
+  border: 1.5px dashed var(--crayon-red);
+  border-radius: 12px 10px 13px 9px / 10px 12px 9px 11px;
+  color: var(--crayon-red-deep);
+}
+
+/* 手机遥控、派发设置与 HUD 风格预览卡的蜡笔统一 */
+.constella-main[data-theme="light"]
+  .constella-remote__status[data-tone="gray"] {
+  --remote-dot: var(--crayon-muted);
+  --remote-bg: var(--crayon-paper-panel);
+  border: 1px solid var(--crayon-line-strong);
+}
+
+.constella-main[data-theme="light"]
+  .constella-remote__status[data-tone="yellow"],
+.constella-main[data-theme="light"] .constella-remote__status[data-tone="red"] {
+  --remote-dot: var(--crayon-red-deep);
+  --remote-bg: var(--crayon-paper-red);
+  border: 1px solid rgba(217, 65, 43, 0.48);
+}
+
+.constella-main[data-theme="light"]
+  .constella-remote__status[data-tone="green"] {
+  --remote-dot: var(--crayon-green-deep);
+  --remote-bg: var(--crayon-paper-green);
+  border: 1px solid rgba(58, 154, 79, 0.48);
+}
+
+.constella-main[data-theme="light"] .constella-remote__confirm {
+  background-color: var(--crayon-paper-red);
+  border: 1.5px dashed var(--crayon-red);
+  color: var(--crayon-red-deep);
+}
+
+.constella-main[data-theme="light"] .constella-dispatch-settings {
+  position: relative;
+  border: 1.6px solid var(--crayon-ink-border);
+  border-radius: 14px 12px 15px 11px / 12px 15px 11px 14px;
+  background-color: var(--crayon-paper);
+  box-shadow: var(--crayon-shadow);
+}

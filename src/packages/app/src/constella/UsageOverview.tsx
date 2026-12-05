@@ -194,7 +194,14 @@ function UsageOverview({
                   ))}
                 </ul>
               ) : (
-                <span>
+                <span
+                  className="constella-usage-status"
+                  data-error={
+                    status && /失败|错误|无法|error|failed/i.test(status)
+                      ? "true"
+                      : undefined
+                  }
+                >
                   {status || (loading ? "正在读取额度…" : "暂无额度数据")}
                 </span>
               )}
@@ -226,6 +233,11 @@ function QuotaWindow({
       ? "即将重置"
       : `${forecast(seconds, language)}后重置`;
   const estimate = stale ? null : formatQuotaFullValue(quota, language);
+  const pct =
+    !stale && quota.usedPercent != null && Number.isFinite(quota.usedPercent)
+      ? Math.max(0, Math.min(100, quota.usedPercent))
+      : null;
+  const tone = pct == null ? undefined : pct >= 70 ? "high" : "ok";
   return (
     <li>
       <div>
@@ -234,7 +246,7 @@ function QuotaWindow({
             .filter(Boolean)
             .join(" · ")}
         </span>
-        <strong>
+        <strong data-tone={tone} data-stale={stale || undefined}>
           {stale
             ? "读数已过期"
             : quota.usedPercent == null
@@ -242,6 +254,15 @@ function QuotaWindow({
               : `已用 ${quotaPercentLabel(quota.usedPercent, "consumed")}`}
         </strong>
       </div>
+      {pct != null && (
+        <div
+          className="constella-usage-bar"
+          data-tone={tone}
+          aria-hidden="true"
+        >
+          <span style={{ width: `${pct}%` }} />
+        </div>
+      )}
       <span
         title={
           Number.isFinite(resetAt)

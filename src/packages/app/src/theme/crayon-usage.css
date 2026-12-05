@@ -1,0 +1,314 @@
+/* 星汇 Asterism · 用量与统计页蜡笔手绘主题（严格限定在 .constella-main[data-theme="light"] 下）
+ * 各家 AI 官方 logo 保持原样不加滤镜；仅用暖白画纸 + 蜡笔黑/红/绿。 */
+
+.constella-main[data-theme="light"] .statistics-window,
+.constella-main[data-theme="light"] .statistics-window[data-theme="light"],
+.constella-main[data-theme="light"] .statistics-native,
+.constella-main[data-theme="light"] .session-statistics-native {
+  --statistics-ground: var(--crayon-paper);
+  --statistics-card: var(--crayon-paper);
+  --statistics-text: var(--crayon-black);
+  --statistics-hover: var(--crayon-preselect-bg);
+  background-color: var(--crayon-paper) !important;
+  background-image: var(--crayon-paper-grain);
+  color: var(--crayon-black) !important;
+}
+
+/* 顶部工具栏（用量 / 会话分段切换） */
+.constella-main[data-theme="light"] .statistics-toolbar {
+  position: sticky;
+  top: 0;
+  background-color: var(--crayon-paper) !important;
+  background-image: var(--crayon-paper-grain);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 0 !important;
+}
+
+.constella-main[data-theme="light"] .statistics-toolbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(31, 31, 31, 0.22);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+}
+
+/* 1. 各家额度总览（整齐对齐的纸片卡片 + 红/绿蜡笔进度条 + 失败红标） */
+.constella-main[data-theme="light"] .constella-usage-overview,
+.constella-main[data-theme="light"] .constella-usage-prices {
+  max-width: 1120px;
+  margin: 16px auto 20px;
+  padding-inline: 22px;
+}
+
+.constella-main[data-theme="light"] .constella-usage-overview h2,
+.constella-main[data-theme="light"] .constella-usage-prices summary {
+  font-family: var(--crayon-hand-font);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--crayon-black);
+}
+
+.constella-main[data-theme="light"] .constella-usage-providers {
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.constella-main[data-theme="light"] .constella-usage-provider {
+  position: relative;
+  grid-template-columns: minmax(132px, 164px) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  padding: 13px 16px;
+  border: 0;
+  border-radius: 14px 12px 15px 11px / 12px 15px 11px 14px;
+  background-color: var(--crayon-paper);
+  box-shadow: var(--crayon-shadow);
+  transition:
+    background-color 140ms ease,
+    transform 170ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.constella-main[data-theme="light"] .constella-usage-provider::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.6px solid var(--crayon-ink-border);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+}
+
+.constella-main[data-theme="light"] .constella-usage-provider:hover {
+  background-color: var(--crayon-preselect-bg);
+}
+
+.constella-main[data-theme="light"]
+  .constella-usage-provider[data-highlighted] {
+  background-color: var(--crayon-paper-red);
+  background-image: var(--crayon-hatch-red);
+}
+
+.constella-main[data-theme="light"]
+  .constella-usage-provider[data-highlighted]::before {
+  border-color: var(--crayon-red);
+}
+
+.constella-main[data-theme="light"] .constella-usage-provider > strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--crayon-black);
+  padding-top: 1px;
+}
+
+.constella-main[data-theme="light"] .constella-usage-windows {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 10px 18px;
+}
+
+.constella-main[data-theme="light"] .constella-usage-windows li {
+  gap: 4px;
+}
+
+.constella-main[data-theme="light"]
+  .constella-usage-windows
+  li
+  strong[data-tone="ok"] {
+  color: var(--crayon-green-deep);
+}
+
+.constella-main[data-theme="light"]
+  .constella-usage-windows
+  li
+  strong[data-tone="high"],
+.constella-main[data-theme="light"]
+  .constella-usage-windows
+  li
+  strong[data-stale="true"] {
+  color: var(--crayon-red-deep);
+}
+
+/* 额度红/绿蜡笔涂抹进度条（<70% 绿，>=70% 红） */
+.constella-main[data-theme="light"] .constella-usage-bar {
+  height: 7px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(31, 31, 31, 0.09);
+  border: 1px solid rgba(31, 31, 31, 0.34);
+  overflow: hidden;
+}
+
+.constella-main[data-theme="light"] .constella-usage-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--crayon-green);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 3px,
+    rgba(255, 253, 248, 0.32) 3px 4.5px
+  );
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.constella-main[data-theme="light"]
+  .constella-usage-bar[data-tone="high"]
+  > span {
+  background-color: var(--crayon-red);
+}
+
+/* 「读取失败」红色醒目标记 */
+.constella-main[data-theme="light"] .constella-usage-status[data-error="true"] {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 2px 9px;
+  border-radius: 9px 7px 10px 8px / 7px 9px 8px 10px;
+  background-color: var(--crayon-paper-red);
+  background-image: var(--crayon-hatch-red);
+  border: 1.3px dashed var(--crayon-red);
+  color: var(--crayon-red-deep);
+  font-weight: 600;
+}
+
+/* 2. Agent 筛选胶囊 & 时间范围分段条 */
+.constella-main[data-theme="light"] .stats-filter-bar {
+  border-bottom: 1.5px dashed rgba(31, 31, 31, 0.22) !important;
+  padding: 8px 0 12px !important;
+}
+
+.constella-main[data-theme="light"] .stats-agent-chips button,
+.constella-main[data-theme="light"] .stats-filter-bar > button,
+.constella-main[data-theme="light"]
+  .stats-filter-bar
+  [role="radiogroup"]
+  button {
+  border-radius: 12px 10px 13px 9px / 10px 12px 9px 11px !important;
+  border: 1.4px solid var(--crayon-line-strong) !important;
+  background-color: var(--crayon-paper) !important;
+  color: var(--crayon-ink-soft) !important;
+  box-shadow: 1px 1.5px 0 rgba(31, 31, 31, 0.08) !important;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+
+.constella-main[data-theme="light"]
+  :is(
+    .stats-agent-chips button,
+    .stats-filter-bar > button,
+    .stats-filter-bar [role="radiogroup"] button
+  ):not([aria-checked="true"]):is(:hover, :focus-visible) {
+  background-color: var(--crayon-preselect-bg) !important;
+  background-image: var(--crayon-hatch-preselect);
+  border: 1.4px dashed rgba(31, 31, 31, 0.45) !important;
+  color: var(--crayon-black) !important;
+  transform: rotate(-1deg) translateY(-1px);
+  outline: none;
+}
+
+.constella-main[data-theme="light"]
+  :is(
+    .stats-agent-chips button,
+    .stats-filter-bar [role="radiogroup"] button
+  )[aria-checked="true"] {
+  background-color: var(--crayon-paper-red) !important;
+  background-image: var(--crayon-hatch-red);
+  border: 1.5px solid var(--crayon-red) !important;
+  color: var(--crayon-red-deep) !important;
+  font-weight: 600 !important;
+  box-shadow: 1.5px 2px 0 rgba(217, 65, 43, 0.16) !important;
+}
+
+/* 3. 统计卡片、底部三张指标卡 + 小折线、热力图与会话列表 */
+.constella-main[data-theme="light"] .stats-figures {
+  gap: 12px !important;
+}
+
+.constella-main[data-theme="light"] .stats-figures > *,
+.constella-main[data-theme="light"] .stats-panel,
+.constella-main[data-theme="light"] .statistics-agent-card {
+  position: relative;
+  border: 1.6px solid var(--crayon-ink-border) !important;
+  border-radius: 14px 12px 15px 11px / 12px 15px 11px 14px !important;
+  background-color: var(--crayon-paper) !important;
+  box-shadow: var(--crayon-shadow) !important;
+}
+
+.constella-main[data-theme="light"] .stats-figures > button:hover {
+  background-color: var(--crayon-preselect-bg) !important;
+  border-style: dashed !important;
+  transform: translateY(-1px);
+}
+
+.constella-main[data-theme="light"]
+  .stats-figures
+  > button[aria-pressed="true"] {
+  background-color: var(--crayon-paper-red) !important;
+  background-image: var(--crayon-hatch-red);
+  border-color: var(--crayon-red) !important;
+  box-shadow: 2px 3px 0 rgba(217, 65, 43, 0.16) !important;
+}
+
+/* 小折线：蜡笔绿（激活卡片切蜡笔红） */
+.constella-main[data-theme="light"] .stats-figures svg path:first-child {
+  fill: var(--crayon-green) !important;
+  opacity: 0.15 !important;
+}
+
+.constella-main[data-theme="light"] .stats-figures svg path:nth-child(2) {
+  stroke: var(--crayon-green) !important;
+  stroke-width: 2 !important;
+}
+
+.constella-main[data-theme="light"] .stats-figures svg circle {
+  fill: var(--crayon-green) !important;
+}
+
+.constella-main[data-theme="light"]
+  .stats-figures
+  > button[aria-pressed="true"]
+  svg
+  path:first-child {
+  fill: var(--crayon-red) !important;
+}
+
+.constella-main[data-theme="light"]
+  .stats-figures
+  > button[aria-pressed="true"]
+  svg
+  path:nth-child(2) {
+  stroke: var(--crayon-red) !important;
+}
+
+.constella-main[data-theme="light"]
+  .stats-figures
+  > button[aria-pressed="true"]
+  svg
+  circle {
+  fill: var(--crayon-red) !important;
+}
+
+.constella-main[data-theme="light"] .stats-session-row {
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  border: 1.2px solid transparent;
+}
+
+.constella-main[data-theme="light"] .stats-session-row:hover {
+  background-color: var(--crayon-preselect-bg) !important;
+  border: 1.2px dashed rgba(31, 31, 31, 0.36);
+}
+
+body:has(.constella-main[data-theme="light"]) .statistics-heatmap-details {
+  background-color: #fffdf8 !important;
+  color: #1f1f1f !important;
+  border: 1.5px solid rgba(31, 31, 31, 0.78) !important;
+  border-radius: 11px 9px 12px 8px / 9px 11px 8px 12px !important;
+  box-shadow: 3px 4px 0 rgba(31, 31, 31, 0.14) !important;
+}

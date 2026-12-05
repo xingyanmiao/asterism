@@ -1,5 +1,5 @@
-/* 星汇 Constella · 蜡笔手绘主题（第一轮：主窗口浅色模式）
- * 严格限定在 .constella-main[data-theme="light"] 下，不触碰深色模式。
+/* 星汇 Asterism · 主窗口全页蜡笔手绘主题（浅色模式）
+ * 严格限定在 .constella-main[data-theme="light"] 下，不触碰深色模式与独立设置窗口。
  * 主色只用蜡笔黑 #1f1f1f、蜡笔红 #d9412b、蜡笔绿 #3a9a4f + 暖白画纸。 */
 
 @import "./crayon-rail.css";
@@ -13,6 +13,12 @@
 @import "./crayon-popovers.css";
 @import "./crayon-hover.css";
 @import "./crayon-hover-menus.css";
+@import "./crayon-settings.css";
+@import "./crayon-settings-controls.css";
+@import "./crayon-usage.css";
+@import "./crayon-members.css";
+@import "./crayon-plugins.css";
+@import "./crayon-profile.css";
 @import "./crayon-motion.css";
 
 .constella-main[data-theme="light"],

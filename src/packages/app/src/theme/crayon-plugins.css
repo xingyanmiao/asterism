@@ -1,0 +1,93 @@
+/* 星汇 Asterism · 插件页蜡笔手绘主题（严格限定在 .constella-main[data-theme="light"] 下） */
+
+.constella-main[data-theme="light"] .constella-plugins {
+  color: var(--crayon-black);
+}
+
+.constella-main[data-theme="light"] .constella-plugins h1 {
+  font-family: var(--crayon-hand-font);
+  font-weight: 700;
+  color: var(--crayon-black);
+}
+
+.constella-main[data-theme="light"] .constella-plugins p {
+  color: var(--crayon-muted);
+}
+
+.constella-main[data-theme="light"] .constella-plugins-badge {
+  position: relative;
+  padding: 4px 10px;
+  border: 1.5px solid var(--crayon-red);
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  background-color: var(--crayon-paper-red);
+  background-image: var(--crayon-hatch-red);
+  color: var(--crayon-red-deep);
+  font-weight: 600;
+  box-shadow: 1.5px 2px 0 rgba(217, 65, 43, 0.14);
+}
+
+.constella-main[data-theme="light"] .constella-plugins-members {
+  gap: 14px;
+}
+
+.constella-main[data-theme="light"] .constella-plugins-members li {
+  position: relative;
+  padding: 14px;
+  border: 0;
+  border-radius: 15px 13px 16px 12px / 13px 16px 12px 15px;
+  background-color: var(--crayon-paper);
+  box-shadow: var(--crayon-shadow);
+  transition:
+    background-color 140ms ease,
+    transform 170ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.constella-main[data-theme="light"] .constella-plugins-members li::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.65px solid var(--crayon-ink-border);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+}
+
+.constella-main[data-theme="light"] .constella-plugins-members li:hover {
+  background-color: var(--crayon-preselect-bg);
+  transform: rotate(-0.7deg) translateY(-1.5px);
+}
+
+.constella-main[data-theme="light"] .constella-plugins-members h2 {
+  font-family: var(--crayon-hand-font);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--crayon-black);
+}
+
+/* 虚线插件槽：蜡笔虚线描边落在 ::before 层，槽内文字保持清晰 */
+.constella-main[data-theme="light"] .constella-plugins-slot {
+  position: relative;
+  padding: 16px 10px;
+  border: 0;
+  border-radius: 11px 9px 12px 8px / 9px 11px 8px 12px;
+  background-color: var(--crayon-paper-panel);
+  color: var(--crayon-muted);
+  font-size: 13px;
+}
+
+.constella-main[data-theme="light"] .constella-plugins-slot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.75px dashed rgba(31, 31, 31, 0.52);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+}
+
+.constella-main[data-theme="light"]
+  .constella-plugins-members
+  li:hover
+  .constella-plugins-slot::before {
+  border-color: var(--crayon-red);
+}

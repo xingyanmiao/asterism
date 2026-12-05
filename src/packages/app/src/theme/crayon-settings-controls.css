@@ -1,0 +1,279 @@
+/* 星汇 Asterism · 设置与通用控件蜡笔手绘样式（开关、输入框、按钮、分段控件、滑块、下拉及 Radix Portal） */
+
+/* 1. 开关：开 = 绿色蜡笔涂抹，关 = 空心黑描边 */
+.constella-main[data-theme="light"] [data-slot="switch"] {
+  height: 22px;
+  width: 38px;
+  padding: 2px;
+  background-color: var(--crayon-paper);
+  border: 1.7px solid var(--crayon-black);
+  border-radius: 999px;
+  box-shadow: 1px 1.5px 0 rgba(31, 31, 31, 0.12);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 120ms ease;
+}
+
+.constella-main[data-theme="light"]
+  [data-slot="switch"]:is(:hover, :focus-visible):not(:disabled) {
+  border-color: var(--crayon-red);
+  outline: none;
+}
+
+.constella-main[data-theme="light"] [data-slot="switch"][data-state="checked"] {
+  background-color: var(--crayon-green);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 3px,
+    rgba(255, 253, 248, 0.24) 3px 4.5px
+  );
+  border-color: var(--crayon-black);
+}
+
+.constella-main[data-theme="light"] [data-slot="switch-thumb"] {
+  width: 15px;
+  height: 15px;
+  background: var(--crayon-paper);
+  border: 1.5px solid var(--crayon-black);
+  box-shadow: 1px 1px 0 rgba(31, 31, 31, 0.18);
+}
+
+.constella-main[data-theme="light"]
+  [data-slot="switch"][data-state="unchecked"]
+  [data-slot="switch-thumb"] {
+  background: var(--crayon-paper-panel);
+}
+
+/* 2. 输入框与文本框：画纸底 + 黑蜡笔描边，聚焦变红 */
+.constella-main[data-theme="light"] [data-slot="input"],
+.constella-main[data-theme="light"] .settings-field input,
+.constella-main[data-theme="light"] .constella-remote__input,
+.constella-main[data-theme="light"]
+  .constella-dispatch-settings
+  input:not([type="checkbox"]) {
+  background-color: var(--crayon-paper);
+  color: var(--crayon-black);
+  border: 1.5px solid var(--crayon-ink-border);
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  box-shadow: 1px 2px 0 rgba(31, 31, 31, 0.08);
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    background-color 140ms ease;
+}
+
+.constella-main[data-theme="light"]
+  :is(
+    [data-slot="input"],
+    .settings-field input,
+    .constella-remote__input,
+    .constella-dispatch-settings input:not([type="checkbox"])
+  ):focus {
+  border-color: var(--crayon-red);
+  box-shadow: 2px 2.5px 0 rgba(217, 65, 43, 0.18);
+  outline: none;
+}
+
+/* 3. 按钮：主/危险按钮 = 红色蜡笔，次/描边按钮 = 黑描边 + 预选中悬停 + 按下微沉 */
+.constella-main[data-theme="light"]
+  [data-slot="button"]:not(.apple-navigation) {
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.constella-main[data-theme="light"]
+  [data-slot="button"][data-variant="default"]:not(.apple-navigation),
+.constella-main[data-theme="light"]
+  [data-slot="button"][data-variant="destructive"]:not(.apple-navigation) {
+  background-color: var(--crayon-red);
+  background-image: var(--crayon-hatch-red-strong);
+  border: 1.5px solid var(--crayon-black);
+  color: var(--crayon-paper);
+  box-shadow: 1.5px 2px 0 rgba(31, 31, 31, 0.18);
+}
+
+.constella-main[data-theme="light"]
+  :is(
+    [data-slot="button"][data-variant="default"],
+    [data-slot="button"][data-variant="destructive"]
+  ):not(.apple-navigation):is(:hover, :focus-visible):not(:disabled) {
+  background-color: var(--crayon-red-deep);
+  transform: rotate(-1.2deg) translateY(-1px);
+  outline: none;
+}
+
+.constella-main[data-theme="light"]
+  [data-slot="button"][data-variant="outline"]:not(.apple-navigation),
+.constella-main[data-theme="light"]
+  [data-slot="button"][data-variant="secondary"]:not(.apple-navigation) {
+  background-color: var(--crayon-paper);
+  border: 1.5px solid var(--crayon-ink-border);
+  color: var(--crayon-black);
+  box-shadow: 1px 2px 0 rgba(31, 31, 31, 0.09);
+}
+
+.constella-main[data-theme="light"]
+  :is(
+    [data-slot="button"][data-variant="outline"],
+    [data-slot="button"][data-variant="secondary"],
+    [data-slot="button"][data-variant="ghost"]
+  ):not(.apple-navigation):is(:hover, :focus-visible):not(:disabled) {
+  background-color: var(--crayon-preselect-bg);
+  background-image: var(--crayon-hatch-preselect);
+  border-color: rgba(31, 31, 31, 0.56);
+  color: var(--crayon-black);
+  transform: rotate(-1deg) translateY(-1px);
+  outline: none;
+}
+
+.constella-main[data-theme="light"]
+  [data-slot="button"]:not(.apple-navigation):active:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
+}
+
+/* 4. 分段控件（Tabs）、下拉触发器（Select）、滑块（Slider）与色块 */
+.constella-main[data-theme="light"] [data-slot="tabs-list"] {
+  background-color: var(--crayon-paper-panel);
+  border: 1.5px solid var(--crayon-ink-border);
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  padding: 2px;
+}
+
+.constella-main[data-theme="light"] [data-slot="tabs-trigger"] {
+  border-radius: 7px 6px 8px 6px / 6px 8px 6px 7px;
+  color: var(--crayon-ink-soft);
+  border: 1px solid transparent;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.constella-main[data-theme="light"]
+  [data-slot="tabs-trigger"]:not([data-state="active"]):is(
+    :hover,
+    :focus-visible
+  ) {
+  background-color: var(--crayon-preselect-bg);
+  background-image: var(--crayon-hatch-preselect);
+  color: var(--crayon-black);
+  outline: none;
+}
+
+.constella-main[data-theme="light"]
+  [data-slot="tabs-trigger"][data-state="active"] {
+  background-color: var(--crayon-paper-red);
+  background-image: var(--crayon-hatch-red);
+  border: 1.2px solid var(--crayon-red);
+  color: var(--crayon-red-deep);
+  font-weight: 600;
+  box-shadow: 1px 1.5px 0 rgba(217, 65, 43, 0.16);
+}
+
+.constella-main[data-theme="light"] [data-slot="select-trigger"] {
+  background-color: var(--crayon-paper);
+  border: 1.5px solid var(--crayon-ink-border);
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  color: var(--crayon-black);
+  box-shadow: 1px 2px 0 rgba(31, 31, 31, 0.08);
+}
+
+.constella-main[data-theme="light"]
+  [data-slot="select-trigger"]:is(:hover, :focus-visible) {
+  border-color: var(--crayon-red);
+  background-color: var(--crayon-preselect-bg);
+  outline: none;
+}
+
+.constella-main[data-theme="light"] [data-slot="slider-track"] {
+  height: 5px;
+  background: rgba(31, 31, 31, 0.14);
+  border: 1px solid rgba(31, 31, 31, 0.25);
+}
+
+.constella-main[data-theme="light"] [data-slot="slider-range"] {
+  background-color: var(--crayon-green);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 3px,
+    rgba(255, 253, 248, 0.28) 3px 4.5px
+  );
+}
+
+.constella-main[data-theme="light"] [data-slot="slider-thumb"] {
+  width: 15px;
+  height: 15px;
+  background: var(--crayon-paper);
+  border: 1.7px solid var(--crayon-black);
+  box-shadow: 1px 1.5px 0 rgba(31, 31, 31, 0.2);
+}
+
+.constella-main[data-theme="light"] .settings-swatch[aria-checked="true"] {
+  outline: 2px solid var(--crayon-red);
+}
+
+.constella-main[data-theme="light"] .settings-skin-option {
+  border-radius: 12px 10px 13px 9px / 10px 12px 9px 11px;
+  border: 1.5px solid var(--crayon-line-strong);
+  background: var(--crayon-paper);
+}
+
+.constella-main[data-theme="light"]
+  .settings-skin-option:not([aria-checked="true"]):is(:hover, :focus-visible) {
+  background-color: var(--crayon-preselect-bg);
+  background-image: var(--crayon-hatch-preselect);
+  border: 1.5px dashed rgba(31, 31, 31, 0.42);
+  transform: rotate(-0.6deg) translateY(-1px);
+}
+
+.constella-main[data-theme="light"] .settings-skin-option[aria-checked="true"] {
+  border-color: var(--crayon-red);
+  background-color: var(--crayon-paper-red);
+  background-image: var(--crayon-hatch-red);
+  box-shadow: 2px 3px 0 rgba(217, 65, 43, 0.16);
+}
+
+.constella-main[data-theme="light"]
+  .settings-skin-option[aria-checked="true"]
+  .settings-skin-radio {
+  border-color: var(--crayon-red);
+  background: var(--crayon-red);
+}
+
+/* 5. Radix Portal 浮层（仅在主窗口为浅色蜡笔主题时生效，不影响独立设置窗口） */
+body:has(.constella-main[data-theme="light"])
+  :is(
+    [data-slot="select-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="tooltip-content"]
+  ) {
+  background-color: #fffdf8;
+  color: #1f1f1f;
+  border: 1.6px solid rgba(31, 31, 31, 0.78);
+  border-radius: 12px 10px 13px 9px / 10px 12px 9px 11px;
+  box-shadow: 3px 4px 0 rgba(31, 31, 31, 0.14);
+}
+
+body:has(.constella-main[data-theme="light"])
+  :is(
+    [data-slot="select-item"],
+    [data-slot="dropdown-menu-item"],
+    [data-slot="dropdown-menu-checkbox-item"]
+  )[data-highlighted] {
+  background-color: rgba(217, 65, 43, 0.09);
+  color: #1f1f1f;
+}
+
+body:has(.constella-main[data-theme="light"])
+  :is(
+    [data-slot="select-item"],
+    [data-slot="dropdown-menu-checkbox-item"]
+  )[data-state="checked"] {
+  color: #b83220;
+  font-weight: 600;
+}

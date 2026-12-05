@@ -145,6 +145,22 @@
   .constella-main[data-theme="light"] .constella-chat-management button::after,
   .constella-main[data-theme="light"] .constella-chat__retry button,
   .constella-main[data-theme="light"] .constella-chat__retry button::after,
+  .constella-main[data-theme="light"] .apple-navigation,
+  .constella-main[data-theme="light"] .apple-navigation::after,
+  .constella-main[data-theme="light"] .settings-skin-option,
+  .constella-main[data-theme="light"] [data-slot="button"],
+  .constella-main[data-theme="light"] [data-slot="switch"],
+  .constella-main[data-theme="light"] .constella-usage-provider,
+  .constella-main[data-theme="light"] .constella-usage-bar > span,
+  .constella-main[data-theme="light"] .stats-agent-chips button,
+  .constella-main[data-theme="light"] .stats-filter-bar button,
+  .constella-main[data-theme="light"] .constella-ext__card,
+  .constella-main[data-theme="light"] .constella-ext__btn,
+  .constella-main[data-theme="light"] .constella-ext__mini-save,
+  .constella-main[data-theme="light"] .constella-ext__mini-reset,
+  .constella-main[data-theme="light"] .constella-ext__link-btn,
+  .constella-main[data-theme="light"] .constella-plugins-members li,
+  .constella-main[data-theme="light"] .constella-profile__btn,
   body:has(.constella-main[data-theme="light"])
     > .constella-ext__popover-layer:not(.constella-ext--dark)
     :is(
@@ -191,7 +207,19 @@
       .constella-ov__close-btn,
       .constella-ov__seg-btn,
       .constella-info .constella-ext__effort-btn,
-      .constella-info .constella-ext__model-trigger
+      .constella-info .constella-ext__model-trigger,
+      .apple-navigation,
+      .settings-skin-option,
+      [data-slot="button"],
+      .stats-agent-chips button,
+      .stats-filter-bar button,
+      .stats-figures > button,
+      .constella-ext__btn,
+      .constella-ext__mini-save,
+      .constella-ext__mini-reset,
+      .constella-ext__link-btn,
+      .constella-plugins-members li,
+      .constella-profile__btn
     ):is(:hover, :active, :focus-visible, [data-focused="true"]) {
     transform: none !important;
   }

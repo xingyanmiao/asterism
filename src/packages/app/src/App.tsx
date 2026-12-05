@@ -295,7 +295,7 @@ function AppContent({
             onLayout: setLayout,
           }}
           settings={{
-            theme,
+            theme: "light", // crayon is light-only, settings too
             error,
             refresh,
             settingsProps,
