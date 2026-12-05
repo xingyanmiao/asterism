@@ -2,7 +2,7 @@
 name = "constella"
 autobins = false
 version.workspace = true
-description = "星汇 Constella"
+description = "星汇 Asterism"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

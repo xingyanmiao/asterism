@@ -32,7 +32,7 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
         .icon(image)
         .icon_as_template(constella)
         .title(" —")
-        .tooltip("星汇 Constella")
+        .tooltip("星汇 Asterism")
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -92,10 +92,10 @@ pub(crate) fn apply(app: &tauri::AppHandle, state: Presentation) -> Result<(), S
     let tooltip = if state.remaining {
         tr_in(
             state.language,
-            "星汇 Constella · lowest remaining quota: {{value}}",
+            "星汇 Asterism · lowest remaining quota: {{value}}",
         )
     } else {
-        tr_in(state.language, "星汇 Constella · highest usage: {{value}}")
+        tr_in(state.language, "星汇 Asterism · highest usage: {{value}}")
     };
     tray.set_tooltip(Some(l10n::fill(&tooltip, &[("value", &value)])))
         .map_err(|e| e.to_string())?;

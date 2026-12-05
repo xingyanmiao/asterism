@@ -66,7 +66,7 @@ function AppContent({
   agentPlugins = [],
   guide,
   useFooterActions = noFooterActions,
-  productName = "星汇 Constella",
+  productName = "星汇 Asterism",
   localOnly = false,
   version = "0.1.0",
 }: AppProps) {

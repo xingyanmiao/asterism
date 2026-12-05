@@ -471,7 +471,7 @@ export function HUDScene({
           data-open={open}
           data-pinned={pinned}
           data-appearance={light ? "light" : "dark"}
-          aria-label={`星汇 Constella ${config.mode === "notch" ? "Classic" : "Simple"} preview`}
+          aria-label={`星汇 Asterism ${config.mode === "notch" ? "Classic" : "Simple"} preview`}
           style={{
             position: "relative",
             height: safeSceneHeight,

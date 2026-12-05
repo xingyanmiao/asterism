@@ -71,7 +71,7 @@ export function HUDMarkStrip({
       {config.mode === "notch" ? (
         <div
           className="hud-classic-silhouette"
-          aria-label={t("Hover to expand 星汇 Constella")}
+          aria-label={t("Hover to expand 星汇 Asterism")}
           tabIndex={-1}
           role="button"
           aria-describedby={`hud-instructions-${id}`}

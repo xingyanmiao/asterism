@@ -33,10 +33,10 @@ if (nativeSurface) {
     .then(
       () => render(<App localOnly />),
       (error: unknown) => {
-        console.error("星汇 Constella startup catalog:", error);
+        console.error("星汇 Asterism startup catalog:", error);
         render(
           <main role="alert" style={{ padding: 32 }}>
-            <h1>Couldn’t load 星汇 Constella</h1>
+            <h1>Couldn’t load 星汇 Asterism</h1>
             <p>
               The interface language could not be loaded. Reload to try again.
             </p>

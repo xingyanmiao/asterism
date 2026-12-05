@@ -122,7 +122,7 @@ pub(crate) fn open(app: &AppHandle, page: Page) -> Result<(), String> {
                 LABEL,
                 tauri::WebviewUrl::App("index.html?window=constella".into()),
             )
-            .title("星汇 Constella")
+            .title("星汇 Asterism")
             .inner_size(1160.0, 740.0)
             .min_inner_size(520.0, 400.0)
             .center();

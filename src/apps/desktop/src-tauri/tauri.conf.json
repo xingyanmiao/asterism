@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "星汇 Constella",
+  "productName": "星汇 Asterism",
   "mainBinaryName": "Constella",
   "version": "0.1.0",
   "identifier": "local.constella.desktop",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "星汇 Constella — Settings",
+        "title": "星汇 Asterism — Settings",
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "width": 960,
