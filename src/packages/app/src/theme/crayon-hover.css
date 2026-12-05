@@ -1,0 +1,293 @@
+/* 统一「悬停/键盘聚焦预选中」与「正式选中」层级体系 · 浅色蜡笔手绘主题
+ * 预选中（hover / focus-visible）：极淡红蜡笔斜线底 + 虚线描边 + 轻抬微晃 + 下方手绘下划线画出。
+ * 正式选中（data-active / data-selected / data-checked）：更实红蜡笔涂抹底 + 实线红/黑描边 + 纸片投影。 */
+
+/* 1. 图标栏：非选中项悬停 / 键盘聚焦预选中 */
+.constella-main[data-theme="light"]
+  .constella-rail__btn:not([data-active="true"]):is(:hover, :focus-visible):not(
+    :disabled
+  ) {
+  background-color: var(--crayon-preselect-bg);
+  background-image: var(--crayon-hatch-preselect);
+  border: 1.5px dashed rgba(31, 31, 31, 0.36);
+  transform: rotate(-1.5deg) translateY(-1px);
+}
+
+.constella-main[data-theme="light"]
+  .constella-rail__btn:focus-visible:not(:disabled)
+  .constella-rail__crayon-underline
+  path {
+  stroke-dashoffset: 0;
+  opacity: 0.92;
+}
+
+/* 2. 群列表项：非选中项悬停 / 键盘聚焦预选中 */
+.constella-main[data-theme="light"]
+  .constella-chat__group:not([data-active="true"]):is(:hover, :focus-visible) {
+  background-color: var(--crayon-preselect-bg);
+  background-image: var(--crayon-hatch-preselect);
+  border-color: rgba(31, 31, 31, 0.36);
+  border-style: dashed;
+  transform: rotate(-0.8deg) translateY(-1px);
+  outline: none;
+}
+
+.constella-main[data-theme="light"]
+  .constella-chat__group:focus-visible::after {
+  clip-path: inset(0 0 0 0);
+  opacity: 0.78;
+}
+
+/* 3. 通用次级按钮预选中（顶栏、群信息、新建群、总览、附件卡片） */
+.constella-main[data-theme="light"]
+  :is(
+    .constella-chat__icon-btn,
+    .constella-chat__info-btn,
+    .constella-chat__new-group,
+    .constella-dispatch-pause,
+    .constella-info__btn--ghost,
+    .constella-info__btn--secondary,
+    .constella-info__btn--danger-ghost,
+    .constella-info__icon-btn,
+    .constella-info__close-btn,
+    .constella-info__link-btn,
+    .constella-chat-management button:not([type="submit"]),
+    .constella-chat__retry button,
+    .constella-chat__file-card,
+    .constella-chat__attachment-control,
+    .constella-chat__overview > header button,
+    .constella-chat__overview-detail button,
+    .constella-ov__fit-btn,
+    .constella-ov__zoom-btn,
+    .constella-ov__close-btn,
+    .constella-ov__seg-btn:not([data-active="true"]),
+    .constella-info .constella-ext__effort-btn:not([data-active="true"]),
+    .constella-info .constella-ext__model-trigger
+  ) {
+  position: relative;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 190ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.constella-main[data-theme="light"]
+  :is(
+    .constella-info__btn--ghost,
+    .constella-info__btn--secondary,
+    .constella-info__btn--danger-ghost,
+    .constella-info__icon-btn,
+    .constella-info__close-btn,
+    .constella-info__link-btn,
+    .constella-chat-management button:not([type="submit"]),
+    .constella-chat__retry button,
+    .constella-chat__overview > header button,
+    .constella-chat__overview-detail button,
+    .constella-ov__fit-btn,
+    .constella-ov__seg-btn:not([data-active="true"])
+  )::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: -2px;
+  height: 5px;
+  background-image: var(--crayon-underline-red);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  clip-path: inset(0 100% 0 0);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    clip-path 210ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 120ms ease;
+}
+
+.constella-main[data-theme="light"]
+  :is(
+    .constella-chat__icon-btn:not([data-active="true"]),
+    .constella-chat__info-btn:not([data-active="true"]),
+    .constella-info__btn--ghost,
+    .constella-info__icon-btn,
+    .constella-info__close-btn,
+    .constella-info__link-btn,
+    .constella-chat-management button:not([type="submit"]),
+    .constella-chat__retry button,
+    .constella-chat__file-card,
+    .constella-chat__attachment-control,
+    .constella-chat__overview > header button,
+    .constella-chat__overview-detail button,
+    .constella-ov__fit-btn:not([data-zoomed="true"]),
+    .constella-ov__zoom-btn,
+    .constella-ov__close-btn,
+    .constella-ov__seg-btn:not([data-active="true"]),
+    .constella-info .constella-ext__effort-btn:not([data-active="true"]),
+    .constella-info .constella-ext__model-trigger
+  ):is(:hover, :focus-visible):not(:disabled) {
+  background-color: var(--crayon-preselect-bg);
+  background-image: var(--crayon-hatch-preselect);
+  color: var(--crayon-black);
+  transform: rotate(-1.3deg) translateY(-1px);
+  outline: none;
+}
+
+.constella-main[data-theme="light"]
+  :is(
+    .constella-chat__icon-btn,
+    .constella-chat__info-btn,
+    .constella-info__btn--ghost,
+    .constella-info__btn--secondary,
+    .constella-info__btn--danger-ghost,
+    .constella-info__icon-btn,
+    .constella-info__close-btn,
+    .constella-info__link-btn,
+    .constella-chat-management button:not([type="submit"]),
+    .constella-chat__retry button,
+    .constella-chat__overview > header button,
+    .constella-chat__overview-detail button,
+    .constella-ov__fit-btn,
+    .constella-ov__seg-btn:not([data-active="true"])
+  ):is(:hover, :focus-visible):not(:disabled)::after {
+  clip-path: inset(0 0 0 0);
+  opacity: 0.88;
+}
+
+/* 实心主按钮 / 危险按钮：悬停微抬，按下压扁回弹 */
+.constella-main[data-theme="light"]
+  :is(
+    .constella-info__btn--primary,
+    .constella-info__btn--danger,
+    .constella-info__mini-save,
+    .constella-chat-management button[type="submit"]
+  ):is(:hover, :focus-visible):not(:disabled) {
+  background-color: var(--crayon-red-deep);
+  transform: rotate(-1.5deg) translateY(-1px);
+}
+
+.constella-main[data-theme="light"]
+  :is(
+    .constella-info__btn,
+    .constella-info__mini-save,
+    .constella-info__icon-btn,
+    .constella-info__close-btn,
+    .constella-chat-management button,
+    .constella-chat__retry button,
+    .constella-chat__overview > header button,
+    .constella-chat__overview-detail button,
+    .constella-ov__fit-btn,
+    .constella-ov__zoom-btn,
+    .constella-ov__close-btn,
+    .constella-ov__seg-btn
+  ):active:not(:disabled) {
+  transform: scale(0.96);
+  transition-duration: 90ms;
+}
+
+/* 4. 成员瓷砖、状态条成员按钮预选中 */
+.constella-main[data-theme="light"]
+  .constella-info__member-tile:not([data-selected="true"]):not(
+    :disabled
+  )::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 1px;
+  height: 5px;
+  background-image: var(--crayon-underline-red);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  clip-path: inset(0 100% 0 0);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    clip-path 210ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 120ms ease;
+}
+
+.constella-main[data-theme="light"]
+  .constella-info__member-tile:not([data-selected="true"]):is(
+    :hover,
+    :focus-visible
+  ):not(:disabled) {
+  background-color: var(--crayon-preselect-bg);
+  background-image: var(--crayon-hatch-preselect);
+  border: 1.5px dashed rgba(31, 31, 31, 0.38);
+  transform: rotate(-1.2deg) translateY(-1.5px);
+  outline: none;
+}
+
+.constella-main[data-theme="light"]
+  .constella-info__member-tile:not([data-selected="true"]):is(
+    :hover,
+    :focus-visible
+  ):not(:disabled)::after {
+  clip-path: inset(0 0 0 0);
+  opacity: 0.85;
+}
+
+.constella-main[data-theme="light"]
+  .constella-ss__btn:is(:hover, :focus-visible) {
+  background-color: var(--crayon-preselect-bg);
+  background-image: var(--crayon-hatch-preselect);
+  transform: rotate(-1.5deg) translateY(-1.5px);
+  outline: none;
+}
+
+.constella-main[data-theme="light"] .constella-ss__btn:focus-visible::after {
+  clip-path: inset(0 0 0 0);
+  opacity: 0.9;
+}
+
+/* 5. 总览任务卡片：悬停 / 聚焦预选中（淡红斜线底 + 微抬 + 红笔下划线） */
+.constella-main[data-theme="light"] .constella-ov__stage-card::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 3px;
+  height: 5px;
+  background-image: var(--crayon-underline-red);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  clip-path: inset(0 100% 0 0);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    clip-path 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 120ms ease;
+}
+
+.constella-main[data-theme="light"]
+  .constella-ov__stage-card:is(:hover, :focus-visible, [data-focused="true"]) {
+  background-image: var(--crayon-hatch-preselect);
+  box-shadow: var(--crayon-shadow-pop);
+  transform: rotate(-0.45deg) translateY(-1.5px);
+}
+
+.constella-main[data-theme="light"]
+  .constella-ov__stage-card:not([data-state="running"]):not(
+    [data-state="failed"]
+  ):is(:hover, :focus-visible, [data-focused="true"]) {
+  background-color: var(--crayon-preselect-bg);
+}
+
+.constella-main[data-theme="light"]
+  .constella-ov__stage-card:is(
+    :hover,
+    :focus-visible,
+    [data-focused="true"]
+  )::before {
+  border-color: var(--crayon-red);
+}
+
+.constella-main[data-theme="light"]
+  .constella-ov__stage-card:is(
+    :hover,
+    :focus-visible,
+    [data-focused="true"]
+  )::after {
+  clip-path: inset(0 0 0 0);
+  opacity: 0.85;
+}

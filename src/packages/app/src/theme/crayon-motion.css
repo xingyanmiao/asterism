@@ -107,38 +107,92 @@
   .constella-main[data-theme="light"] .constella-dispatch-pause,
   .constella-main[data-theme="light"] .constella-ss__btn,
   .constella-main[data-theme="light"] .constella-ss__btn::after,
-  .constella-main[data-theme="light"] .constella-ss__address {
+  .constella-main[data-theme="light"] .constella-ss__address,
+  .constella-main[data-theme="light"] .constella-info__member-tile,
+  .constella-main[data-theme="light"] .constella-info__member-tile::after,
+  .constella-main[data-theme="light"] .constella-info__btn,
+  .constella-main[data-theme="light"] .constella-info__btn::after,
+  .constella-main[data-theme="light"] .constella-info__icon-btn,
+  .constella-main[data-theme="light"] .constella-info__close-btn,
+  .constella-main[data-theme="light"] .constella-info__link-btn,
+  .constella-main[data-theme="light"] .constella-chat__group-menu > div button,
+  .constella-main[data-theme="light"]
+    .constella-chat__group-menu
+    > div
+    button::after,
+  .constella-main[data-theme="light"] .constella-chat__mentions li,
+  .constella-main[data-theme="light"] .constella-chat__mentions li::after,
+  .constella-main[data-theme="light"] .constella-chat__to-item,
+  .constella-main[data-theme="light"] .constella-chat__to-item::after,
+  .constella-main[data-theme="light"] .constella-ov__stage-card,
+  .constella-main[data-theme="light"] .constella-ov__stage-card::after,
+  .constella-main[data-theme="light"] .constella-ov__fit-btn,
+  .constella-main[data-theme="light"] .constella-ov__fit-btn::after,
+  .constella-main[data-theme="light"] .constella-ov__seg-btn,
+  .constella-main[data-theme="light"] .constella-ov__seg-btn::after,
+  .constella-main[data-theme="light"] .constella-ov__zoom-btn,
+  .constella-main[data-theme="light"] .constella-ov__close-btn,
+  .constella-main[data-theme="light"] .constella-chat__overview > header button,
+  .constella-main[data-theme="light"]
+    .constella-chat__overview
+    > header
+    button::after,
+  .constella-main[data-theme="light"] .constella-chat__overview-detail button,
+  .constella-main[data-theme="light"]
+    .constella-chat__overview-detail
+    button::after,
+  .constella-main[data-theme="light"] .constella-chat-management button,
+  .constella-main[data-theme="light"] .constella-chat-management button::after,
+  .constella-main[data-theme="light"] .constella-chat__retry button,
+  .constella-main[data-theme="light"] .constella-chat__retry button::after,
+  body:has(.constella-main[data-theme="light"])
+    > .constella-ext__popover-layer:not(.constella-ext--dark)
+    :is(
+      .constella-ext__model-company-btn,
+      .constella-ext__model-item,
+      .constella-ext__model-footer-btn,
+      .constella-ext__model-company-btn::after,
+      .constella-ext__model-item::after,
+      .constella-ext__model-footer-btn::after
+    ) {
     transition-property:
       background-color, border-color, color, opacity !important;
     transition-duration: 120ms !important;
   }
 
-  .constella-main[data-theme="light"] .constella-rail__btn:hover,
-  .constella-main[data-theme="light"] .constella-rail__btn:active,
-  .constella-main[data-theme="light"] .constella-chat__group:hover,
-  .constella-main[data-theme="light"] .constella-chat__group:active,
-  .constella-main[data-theme="light"] .constella-chat__new-group:hover,
-  .constella-main[data-theme="light"] .constella-chat__new-group:active,
-  .constella-main[data-theme="light"] .constella-chat__icon-btn:hover,
-  .constella-main[data-theme="light"] .constella-chat__icon-btn:active,
-  .constella-main[data-theme="light"] .constella-chat__info-btn:hover,
-  .constella-main[data-theme="light"] .constella-chat__info-btn:active,
-  .constella-main[data-theme="light"] .constella-chat__send:hover,
-  .constella-main[data-theme="light"] .constella-chat__send:active,
   .constella-main[data-theme="light"]
-    .constella-chat__recipient-chips
-    button:hover,
-  .constella-main[data-theme="light"]
-    .constella-chat__recipient-chips
-    button:active,
-  .constella-main[data-theme="light"] .constella-chat__to-btn:hover,
-  .constella-main[data-theme="light"] .constella-chat__to-btn:active,
-  .constella-main[data-theme="light"] .constella-dispatch-pause:hover,
-  .constella-main[data-theme="light"] .constella-dispatch-pause:active,
-  .constella-main[data-theme="light"] .constella-ss__btn:hover,
-  .constella-main[data-theme="light"] .constella-ss__btn:active,
-  .constella-main[data-theme="light"] .constella-ss__address:hover,
-  .constella-main[data-theme="light"] .constella-ss__address:active {
+    :is(
+      .constella-rail__btn,
+      .constella-chat__group,
+      .constella-chat__new-group,
+      .constella-chat__icon-btn,
+      .constella-chat__info-btn,
+      .constella-chat__send,
+      .constella-chat__recipient-chips button,
+      .constella-chat__to-btn,
+      .constella-dispatch-pause,
+      .constella-ss__btn,
+      .constella-ss__address,
+      .constella-info__member-tile,
+      .constella-info__btn,
+      .constella-info__mini-save,
+      .constella-info__icon-btn,
+      .constella-info__close-btn,
+      .constella-info__link-btn,
+      .constella-chat-management button,
+      .constella-chat__retry button,
+      .constella-chat__file-card,
+      .constella-chat__attachment-control,
+      .constella-chat__overview > header button,
+      .constella-chat__overview-detail button,
+      .constella-ov__stage-card,
+      .constella-ov__fit-btn,
+      .constella-ov__zoom-btn,
+      .constella-ov__close-btn,
+      .constella-ov__seg-btn,
+      .constella-info .constella-ext__effort-btn,
+      .constella-info .constella-ext__model-trigger
+    ):is(:hover, :active, :focus-visible, [data-focused="true"]) {
     transform: none !important;
   }
 
@@ -162,7 +216,8 @@
   .constella-main[data-theme="light"]
     .constella-ss__btn[data-status="working"]::after,
   .constella-main[data-theme="light"]
-    .constella-ss__card-status[data-status="working"]::before {
+    .constella-ss__card-status[data-status="working"]::before,
+  .constella-main[data-theme="light"] .constella-ov__stage-pulse {
     animation: none !important;
   }
 
@@ -177,7 +232,8 @@
   .constella-main[data-theme="light"]
     .constella-ss__btn[data-status="working"]::after,
   .constella-main[data-theme="light"]
-    .constella-ss__card-status[data-status="working"]::before {
+    .constella-ss__card-status[data-status="working"]::before,
+  .constella-main[data-theme="light"] .constella-ov__stage-pulse {
     clip-path: none !important;
     transform: none !important;
   }

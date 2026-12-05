@@ -1,0 +1,111 @@
+/* 菜单项与 Portal 列表项的「预选中」与「正式选中」状态（浅色蜡笔手绘主题） */
+
+.constella-main[data-theme="light"] .constella-chat__group-menu > div button,
+.constella-main[data-theme="light"] .constella-chat__mentions li,
+.constella-main[data-theme="light"] .constella-chat__to-item,
+body:has(.constella-main[data-theme="light"])
+  > .constella-ext__popover-layer:not(.constella-ext--dark)
+  :is(
+    .constella-ext__model-company-btn,
+    .constella-ext__model-item,
+    .constella-ext__model-footer-btn
+  ) {
+  position: relative;
+  border: 1.5px solid transparent;
+  border-radius: 9px 7px 10px 8px / 7px 9px 8px 10px;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    transform 170ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.constella-main[data-theme="light"]
+  :is(
+    .constella-chat__group-menu > div button,
+    .constella-chat__mentions li,
+    .constella-chat__to-item
+  )::after,
+body:has(.constella-main[data-theme="light"])
+  > .constella-ext__popover-layer:not(.constella-ext--dark)
+  :is(
+    .constella-ext__model-company-btn,
+    .constella-ext__model-item,
+    .constella-ext__model-footer-btn
+  )::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 1px;
+  height: 5px;
+  background-image: var(--crayon-underline-red);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  clip-path: inset(0 100% 0 0);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    clip-path 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 110ms ease;
+}
+
+.constella-main[data-theme="light"]
+  .constella-chat__group-menu
+  > div
+  button:is(:hover, :focus-visible),
+.constella-main[data-theme="light"]
+  .constella-chat__mentions
+  li:is(:hover, [aria-selected="true"]),
+.constella-main[data-theme="light"]
+  .constella-chat__to-item:not([data-checked="true"]):is(
+    :hover,
+    :focus-visible
+  ),
+body:has(.constella-main[data-theme="light"])
+  > .constella-ext__popover-layer:not(.constella-ext--dark)
+  :is(
+    .constella-ext__model-company-btn:not([data-active="true"]),
+    .constella-ext__model-item:not([data-active="true"]),
+    .constella-ext__model-footer-btn:not([data-active="true"])
+  ):is(:hover, :focus-visible, [data-highlighted="true"]) {
+  background-color: var(--crayon-preselect-bg);
+  background-image: var(--crayon-hatch-preselect);
+  border: 1.5px dashed rgba(31, 31, 31, 0.34);
+  outline: none;
+}
+
+.constella-main[data-theme="light"]
+  .constella-chat__group-menu
+  > div
+  button:is(:hover, :focus-visible)::after,
+.constella-main[data-theme="light"]
+  .constella-chat__mentions
+  li:is(:hover, [aria-selected="true"])::after,
+.constella-main[data-theme="light"]
+  .constella-chat__to-item:is(:hover, :focus-visible)::after,
+body:has(.constella-main[data-theme="light"])
+  > .constella-ext__popover-layer:not(.constella-ext--dark)
+  :is(
+    .constella-ext__model-company-btn,
+    .constella-ext__model-item,
+    .constella-ext__model-footer-btn
+  ):is(:hover, :focus-visible, [data-highlighted="true"])::after {
+  clip-path: inset(0 0 0 0);
+  opacity: 0.85;
+}
+
+/* 菜单项正式选中态：实线红框 + 更实红斜线底 */
+.constella-main[data-theme="light"]
+  .constella-chat__to-item[data-checked="true"],
+body:has(.constella-main[data-theme="light"])
+  > .constella-ext__popover-layer:not(.constella-ext--dark)
+  :is(
+    .constella-ext__model-company-btn[data-active="true"],
+    .constella-ext__model-item[data-active="true"],
+    .constella-ext__model-footer-btn[data-active="true"]
+  ) {
+  background-color: var(--crayon-paper-red);
+  background-image: var(--crayon-hatch-red);
+  border: 1.5px solid var(--crayon-red);
+  color: var(--crayon-red-deep);
+}

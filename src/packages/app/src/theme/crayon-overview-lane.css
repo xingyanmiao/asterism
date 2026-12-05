@@ -1,0 +1,91 @@
+/* 任务总览抽屉 · 泳道视图、交接详情与调度记录（浅色蜡笔手绘主题） */
+
+.constella-main[data-theme="light"] .constella-ov__zoom-control,
+.constella-main[data-theme="light"] .constella-ov__fit-btn {
+  border: 1.5px solid var(--crayon-ink-border);
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  background: var(--crayon-paper);
+  box-shadow: 1px 2px 0 rgba(31, 31, 31, 0.08);
+}
+
+.constella-main[data-theme="light"] .constella-ov__lane-row {
+  position: relative;
+  border: 0;
+  border-radius: 13px 11px 14px 10px / 11px 14px 10px 13px;
+  background-color: var(--crayon-paper);
+  box-shadow: var(--crayon-shadow);
+}
+
+.constella-main[data-theme="light"] .constella-ov__lane-row::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.5px solid var(--crayon-line-strong);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+}
+
+.constella-main[data-theme="light"] .constella-ov__lane-rail {
+  height: 2px;
+  background: rgba(31, 31, 31, 0.32);
+  filter: url(#crayon-stroke-sm);
+}
+
+.constella-main[data-theme="light"] .constella-ov__lane-tip {
+  border: 1.5px solid var(--crayon-ink-border);
+  border-radius: 12px 10px 13px 9px / 10px 12px 9px 11px;
+  background-color: var(--crayon-paper);
+  background-image: var(--crayon-paper-grain);
+  color: var(--crayon-black);
+  box-shadow: var(--crayon-shadow-pop);
+}
+
+.constella-main[data-theme="light"] .constella-ov__lane-tip-kind {
+  background: var(--crayon-paper-panel);
+  border: 1px solid var(--crayon-line);
+  color: var(--crayon-black);
+}
+
+.constella-main[data-theme="light"]
+  .constella-ov__lane-tip-kind[data-kind="error"] {
+  background: var(--crayon-paper-red);
+  border-color: var(--crayon-red);
+  color: var(--crayon-red-deep);
+}
+
+/* 交接消息详情卡片 & 调度记录折叠列表 */
+.constella-main[data-theme="light"] .constella-chat__overview-detail,
+.constella-main[data-theme="light"] .constella-chat__overview-events {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--crayon-line-strong);
+  border-radius: 13px 11px 14px 10px / 11px 14px 10px 13px;
+  background-color: var(--crayon-paper);
+  box-shadow: var(--crayon-shadow);
+}
+
+.constella-main[data-theme="light"] .constella-chat__overview-events summary {
+  font-family: var(--crayon-hand-font);
+  font-weight: 600;
+  color: var(--crayon-black);
+  cursor: pointer;
+}
+
+.constella-main[data-theme="light"] .constella-chat__overview-events li {
+  border-bottom: 1px dashed var(--crayon-line);
+  padding-left: 8px;
+  border-left: 3px solid var(--crayon-line-strong);
+}
+
+.constella-main[data-theme="light"]
+  .constella-chat__overview-events
+  li[data-decision="woke"] {
+  border-left-color: var(--crayon-green);
+}
+
+.constella-main[data-theme="light"]
+  .constella-chat__overview-events
+  li[data-decision="blocked"] {
+  border-left-color: var(--crayon-red);
+}

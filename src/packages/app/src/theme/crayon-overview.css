@@ -1,0 +1,275 @@
+/* 任务总览抽屉（总线视图、泳道视图、进度环、调度记录、交接详情）· 浅色蜡笔手绘主题
+ * 选择器挂在 .constella-main[data-theme="light"] 下（特异度 0,3,0），
+ * 即使系统为深色模式导致 <html> 带 .dark / [data-theme="dark"] 也能彻底覆盖旧深色样式。 */
+
+.constella-main[data-theme="light"] .constella-ov,
+.constella-main[data-theme="light"] .constella-ring {
+  --ov-brand: #d9412b;
+  --ov-brand-strong: #b83220;
+  --ov-brand-soft: rgba(217, 65, 43, 0.11);
+  --ov-brand-ring: rgba(217, 65, 43, 0.36);
+
+  --ov-side: #f7f3ea;
+  --ov-canvas: #fffdf8;
+  --ov-panel: #f7f3ea;
+  --ov-card: #fffdf8;
+  --ov-card-elevated: #fffef9;
+
+  --ov-ink: #1f1f1f;
+  --ov-ink-secondary: #3d3934;
+  --ov-muted: #6c665d;
+  --ov-line: rgba(31, 31, 31, 0.16);
+  --ov-line-strong: rgba(31, 31, 31, 0.34);
+  --ov-hover: rgba(31, 31, 31, 0.05);
+
+  --ov-shadow-card: 2px 3px 0 rgba(31, 31, 31, 0.08);
+  --ov-shadow-pop: 3px 4px 0 rgba(31, 31, 31, 0.14);
+
+  --ov-ok: #3a9a4f;
+  --ov-ok-stroke: #3a9a4f;
+  --ov-warn: #d9412b;
+  --ov-danger: #d9412b;
+  --ov-error-stroke: #d9412b;
+  --ov-info: #3a9a4f;
+
+  --ov-edge: rgba(31, 31, 31, 0.42);
+  --ov-edge-done: #3a9a4f;
+  --ov-ring-track: rgba(31, 31, 31, 0.14);
+  --ov-zoom-track: rgba(31, 31, 31, 0.18);
+  --ov-zoom-thumb-bg: #fffdf8;
+  --ov-zoom-thumb-shadow: 1px 2px 0 rgba(31, 31, 31, 0.18);
+
+  --ov-tip-bg: #fffdf8;
+  --ov-tip-ink: #1f1f1f;
+  --ov-tip-muted: #6c665d;
+  --ov-tip-border: rgba(31, 31, 31, 0.72);
+
+  /* 三家与成员严格只用红 / 绿 / 黑，不用蓝和黄 */
+  --ov-claude: #d9412b;
+  --ov-codex: #3a9a4f;
+  --ov-gemini: #1f1f1f;
+  --ov-cursor: #3a9a4f;
+  --ov-opencode: #1f1f1f;
+  --ov-other: #1f1f1f;
+}
+
+/* 总览抽屉外壳与顶栏 */
+.constella-main[data-theme="light"]
+  .constella-chat__drawer.constella-chat__overview {
+  background-color: var(--crayon-paper-panel);
+  background-image: var(--crayon-paper-grain);
+  border-left: 0;
+  box-shadow:
+    -4px 0 0 rgba(31, 31, 31, 0.08),
+    -12px 0 28px rgba(31, 31, 31, 0.08);
+  color: var(--crayon-black);
+}
+
+.constella-main[data-theme="light"]
+  .constella-chat__drawer.constella-chat__overview::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(31, 31, 31, 0.34);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.constella-main[data-theme="light"] .constella-chat__overview > header {
+  padding-bottom: 10px;
+  margin-bottom: 8px;
+  border-bottom: 1.5px solid var(--crayon-line);
+}
+
+.constella-main[data-theme="light"] .constella-chat__overview > header strong {
+  font-family: var(--crayon-hand-font);
+  font-size: 16px;
+  color: var(--crayon-black);
+}
+
+.constella-main[data-theme="light"] .constella-chat__overview > header button,
+.constella-main[data-theme="light"] .constella-chat__overview-detail button {
+  position: relative;
+  border: 1.5px solid var(--crayon-ink-border);
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  background: var(--crayon-paper);
+  color: var(--crayon-black);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: 1px 2px 0 rgba(31, 31, 31, 0.09);
+}
+
+.constella-main[data-theme="light"] .constella-chat__overview-content select {
+  padding: 5px 10px;
+  border: 1.5px solid var(--crayon-ink-border);
+  border-radius: 11px 9px 12px 8px / 9px 11px 8px 12px;
+  background: var(--crayon-paper);
+  color: var(--crayon-black);
+  font-size: 12.5px;
+  box-shadow: 1px 2px 0 rgba(31, 31, 31, 0.08);
+}
+
+/* 总览面板内部画纸与顶栏 */
+.constella-main[data-theme="light"] .constella-ov {
+  position: relative;
+  border-radius: 15px 13px 16px 12px / 13px 16px 12px 15px;
+  background-color: var(--crayon-paper);
+  background-image: var(--crayon-paper-grain);
+  border: 1.5px solid var(--crayon-ink-border);
+  box-shadow: var(--crayon-shadow);
+}
+
+.constella-main[data-theme="light"] .constella-ov__header {
+  position: relative;
+  background-color: var(--crayon-paper-panel);
+  background-image: var(--crayon-paper-grain);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 0;
+}
+
+.constella-main[data-theme="light"] .constella-ov__header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(31, 31, 31, 0.22);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+}
+
+.constella-main[data-theme="light"] .constella-ov__title,
+.constella-main[data-theme="light"] .constella-ov__empty-title {
+  font-family: var(--crayon-hand-font);
+  color: var(--crayon-black);
+}
+
+.constella-main[data-theme="light"] .constella-ov__progress-chip,
+.constella-main[data-theme="light"] .constella-ov__rehearsal-tag,
+.constella-main[data-theme="light"] .constella-ov__state-tag {
+  border-radius: 11px 9px 12px 8px / 9px 12px 8px 11px;
+  border: 1.5px solid var(--crayon-ink-border);
+  background: var(--crayon-paper);
+}
+
+.constella-main[data-theme="light"] .constella-ov__rehearsal-tag,
+.constella-main[data-theme="light"]
+  .constella-ov__state-tag[data-state="failed"] {
+  border-color: var(--crayon-red);
+  background-color: var(--crayon-paper-red);
+  background-image: var(--crayon-hatch-red);
+  color: var(--crayon-red-deep);
+}
+
+.constella-main[data-theme="light"] .constella-ov__seg {
+  background: var(--crayon-paper);
+  border: 1.5px solid var(--crayon-ink-border);
+  border-radius: 11px 9px 12px 8px / 9px 11px 8px 12px;
+}
+
+.constella-main[data-theme="light"] .constella-ov__seg-btn {
+  border-radius: 8px 7px 9px 6px / 7px 9px 6px 8px;
+  color: var(--crayon-ink-soft);
+}
+
+.constella-main[data-theme="light"] .constella-ov__seg-btn[data-active="true"] {
+  background-color: var(--crayon-paper-red);
+  background-image: var(--crayon-hatch-red);
+  border: 1px solid var(--crayon-red);
+  color: var(--crayon-red-deep);
+  font-weight: 600;
+  box-shadow: 1px 1px 0 rgba(217, 65, 43, 0.16);
+}
+
+/* 进度环：蜡笔红/绿描边，去掉霓虹高光与荧光绿 */
+.constella-main[data-theme="light"] .constella-ring__track,
+.constella-main[data-theme="light"] .constella-ring__arc {
+  filter: url(#crayon-stroke-sm);
+}
+
+.constella-main[data-theme="light"] .constella-ring__shimmer,
+.constella-main[data-theme="light"] .constella-ring__tip-group {
+  display: none;
+}
+
+/* 总线视图：蜡笔连线 + 手绘描边任务纸片 */
+.constella-main[data-theme="light"] .constella-ov__bus-edge {
+  stroke-width: 2.1;
+  filter: url(#crayon-stroke-sm);
+}
+
+.constella-main[data-theme="light"] .constella-ov__bus-anchor {
+  filter: url(#crayon-stroke-sm);
+}
+
+.constella-main[data-theme="light"] .constella-ov__stage-card {
+  border: 0;
+  border-radius: 15px 13px 16px 12px / 13px 16px 12px 15px;
+  background-color: var(--crayon-paper);
+  box-shadow: var(--crayon-shadow);
+}
+
+.constella-main[data-theme="light"] .constella-ov__stage-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.65px solid var(--crayon-ink-border);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+}
+
+.constella-main[data-theme="light"]
+  .constella-ov__stage-card[data-state="running"] {
+  background-color: var(--crayon-paper-red);
+}
+
+.constella-main[data-theme="light"]
+  .constella-ov__stage-card[data-state="running"]::before {
+  border-color: var(--crayon-red);
+}
+
+.constella-main[data-theme="light"]
+  .constella-ov__stage-card[data-state="waiting"] {
+  background-color: var(--crayon-paper-panel);
+}
+
+.constella-main[data-theme="light"]
+  .constella-ov__stage-card[data-state="waiting"]::before {
+  border-style: dashed;
+  border-color: rgba(31, 31, 31, 0.45);
+}
+
+.constella-main[data-theme="light"]
+  .constella-ov__stage-card[data-state="failed"] {
+  background-color: var(--crayon-paper-red);
+}
+
+.constella-main[data-theme="light"]
+  .constella-ov__stage-card[data-state="failed"]::before {
+  border-color: var(--crayon-red);
+}
+
+.constella-main[data-theme="light"] .constella-ov__stage-mark--done {
+  background-color: var(--crayon-paper-green);
+  background-image: var(--crayon-hatch-green);
+  border: 1.25px solid var(--crayon-green);
+  color: var(--crayon-green-deep);
+}
+
+.constella-main[data-theme="light"] .constella-ov__stage-pulse {
+  width: 16px;
+  height: 7px;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: var(--crayon-scribble-red);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  animation: crayon-scribble 860ms ease-in-out infinite;
+}

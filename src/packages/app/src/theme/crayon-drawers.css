@@ -1,0 +1,275 @@
+/* 抽屉遮罩、群信息抽屉、群聊弹窗/浮层与 document.body Portal · 浅色蜡笔手绘主题 */
+
+/* 1. 柔和纸色半透明遮罩（取代偏脏的灰黑模糊遮罩） */
+.constella-main[data-theme="light"] .constella-chat__drawer-backdrop {
+  background: rgba(247, 243, 234, 0.68);
+  backdrop-filter: blur(1.5px);
+  -webkit-backdrop-filter: blur(1.5px);
+}
+
+.constella-main[data-theme="light"] .constella-chat-create.constella-ext {
+  background: rgba(247, 243, 234, 0.74);
+  backdrop-filter: blur(1.5px);
+  -webkit-backdrop-filter: blur(1.5px);
+}
+
+/* 原生 <dialog>::backdrop 位于 Top Layer 不继承 CSS 变量，直接写暖纸字面量色 */
+.constella-main[data-theme="light"] .constella-chat__image-dialog::backdrop {
+  background: rgba(247, 243, 234, 0.84);
+}
+
+body:has(.constella-main[data-theme="light"])
+  > .constella-ext__popover-layer:not(.constella-ext--dark)
+  .constella-ext__popover-backdrop,
+body:has(.constella-main[data-theme="light"])
+  > .constella-ext__dialog-layer:not(.constella-ext--dark)
+  .constella-ext__dialog-backdrop {
+  background: rgba(247, 243, 234, 0.52);
+}
+
+/* 2. 群聊内嵌 .constella-ext（群信息抽屉、新建群弹窗）及 body portal 覆盖变量 */
+.constella-main[data-theme="light"] .constella-info.constella-ext,
+.constella-main[data-theme="light"] .constella-chat-create.constella-ext,
+body:has(.constella-main[data-theme="light"])
+  > .constella-ext__popover-layer:not(.constella-ext--dark),
+body:has(.constella-main[data-theme="light"])
+  > .constella-ext__dialog-layer:not(.constella-ext--dark) {
+  --ext-brand: #d9412b;
+  --ext-brand-strong: #b83220;
+  --ext-brand-soft: rgba(217, 65, 43, 0.11);
+  --ext-brand-ring: rgba(217, 65, 43, 0.36);
+
+  --ext-side: #f7f3ea;
+  --ext-canvas: #fffdf8;
+  --ext-panel: #f7f3ea;
+  --ext-card: #fffdf8;
+  --ext-card-elevated: #fffef9;
+  --ext-input: #fffdf8;
+
+  --ext-ink: #1f1f1f;
+  --ext-ink-secondary: #3d3934;
+  --ext-muted: #6c665d;
+  --ext-line: rgba(31, 31, 31, 0.16);
+  --ext-line-strong: rgba(31, 31, 31, 0.34);
+  --ext-hover: rgba(31, 31, 31, 0.05);
+  --ext-active: rgba(217, 65, 43, 0.09);
+
+  --ext-shadow-card: 2px 3px 0 rgba(31, 31, 31, 0.08);
+  --ext-shadow-pop: 3px 4px 0 rgba(31, 31, 31, 0.14);
+
+  --ext-ok: #3a9a4f;
+  --ext-warn: #d9412b;
+  --ext-danger: #d9412b;
+  --ext-info: #3a9a4f;
+  --ext-code-bg: rgba(31, 31, 31, 0.06);
+
+  --ext-claude: #d9412b;
+  --ext-codex: #3a9a4f;
+  --ext-gemini: #1f1f1f;
+  --ext-cursor: #3a9a4f;
+  --ext-opencode: #1f1f1f;
+  --ext-other: #1f1f1f;
+}
+
+/* 3. 群信息抽屉：画纸底 + 手绘左边线 + 蜡笔描边卡片 */
+.constella-main[data-theme="light"] .constella-chat__info-slot {
+  position: relative;
+  border-left: 0;
+  box-shadow: -3px 0 0 rgba(31, 31, 31, 0.07);
+}
+
+.constella-main[data-theme="light"] .constella-chat__info-slot::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(31, 31, 31, 0.28);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.constella-main[data-theme="light"] .constella-info__header {
+  position: relative;
+  background-color: var(--crayon-paper);
+  background-image: var(--crayon-paper-grain);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 0;
+}
+
+.constella-main[data-theme="light"] .constella-info__header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(31, 31, 31, 0.2);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+}
+
+.constella-main[data-theme="light"] .constella-info__card {
+  position: relative;
+  border: 0;
+  border-radius: 15px 13px 16px 12px / 13px 16px 12px 15px;
+  background-color: var(--crayon-paper);
+  box-shadow: var(--crayon-shadow);
+}
+
+.constella-main[data-theme="light"] .constella-info__card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.6px solid var(--crayon-ink-border);
+  filter: url(#crayon-stroke-sm);
+  pointer-events: none;
+}
+
+.constella-main[data-theme="light"] .constella-info__card--danger::before {
+  border-color: var(--crayon-red);
+}
+
+.constella-main[data-theme="light"] .constella-info__member-tile {
+  position: relative;
+  border: 1.5px solid transparent;
+  border-radius: 12px 10px 13px 9px / 10px 13px 9px 12px;
+}
+
+.constella-main[data-theme="light"]
+  .constella-info__member-tile[data-selected="true"] {
+  background-color: var(--crayon-paper-red);
+  background-image: var(--crayon-hatch-red);
+  border-color: var(--crayon-red);
+  box-shadow: 1.5px 2px 0 rgba(217, 65, 43, 0.16);
+}
+
+.constella-main[data-theme="light"] .constella-info__member-avatar {
+  border-radius: 13px 10px 12px 9px / 10px 12px 9px 13px;
+  background: var(--crayon-paper-panel);
+  border: 1.5px solid var(--crayon-line-strong);
+}
+
+.constella-main[data-theme="light"] .constella-info__member-avatar--add {
+  border-style: dashed;
+}
+
+.constella-main[data-theme="light"] .constella-info__subpanel,
+.constella-main[data-theme="light"] .constella-info__note,
+.constella-main[data-theme="light"] .constella-info__ov-row,
+.constella-main[data-theme="light"] .constella-info__empty-box,
+.constella-main[data-theme="light"] .constella-info__add-item {
+  border-radius: 12px 10px 13px 9px / 10px 12px 9px 11px;
+  border: 1.5px solid var(--crayon-line-strong);
+  background: var(--crayon-paper-panel);
+}
+
+.constella-main[data-theme="light"] .constella-info__empty-box {
+  border-style: dashed;
+}
+
+.constella-main[data-theme="light"] .constella-info__add-item {
+  background: var(--crayon-paper);
+}
+
+.constella-main[data-theme="light"]
+  .constella-info__ov-row[data-overridden="true"] {
+  border-color: var(--crayon-red);
+  background-color: var(--crayon-paper-red);
+}
+
+.constella-main[data-theme="light"] .constella-info__input,
+.constella-main[data-theme="light"] .constella-info__textarea {
+  border: 1.5px solid var(--crayon-line-strong);
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  background: var(--crayon-paper);
+  color: var(--crayon-black);
+}
+
+.constella-main[data-theme="light"] .constella-info__input:focus,
+.constella-main[data-theme="light"] .constella-info__textarea:focus {
+  border-color: var(--crayon-black);
+  box-shadow: 2px 2px 0 rgba(31, 31, 31, 0.14);
+}
+
+.constella-main[data-theme="light"] .constella-info__btn,
+.constella-main[data-theme="light"] .constella-info__mini-save {
+  position: relative;
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  border: 1.5px solid var(--crayon-ink-border);
+}
+
+.constella-main[data-theme="light"] .constella-info__btn--primary,
+.constella-main[data-theme="light"] .constella-info__btn--danger,
+.constella-main[data-theme="light"] .constella-info__mini-save {
+  background-color: var(--crayon-red);
+  background-image: var(--crayon-hatch-red-strong);
+  border-color: var(--crayon-black);
+  color: var(--crayon-paper);
+  box-shadow: 1.5px 2px 0 rgba(31, 31, 31, 0.18);
+}
+
+.constella-main[data-theme="light"] .constella-info__btn--secondary {
+  background-color: var(--crayon-paper-red);
+  background-image: var(--crayon-hatch-red);
+  border-color: var(--crayon-red);
+  color: var(--crayon-red-deep);
+}
+
+.constella-main[data-theme="light"] .constella-info__btn--ghost {
+  background: var(--crayon-paper);
+  color: var(--crayon-black);
+}
+
+.constella-main[data-theme="light"] .constella-info__btn--danger-ghost {
+  background: var(--crayon-paper);
+  border-color: var(--crayon-red);
+  color: var(--crayon-red-deep);
+}
+
+/* 确认对话框条（移出成员、删除记忆、归档群） */
+.constella-main[data-theme="light"] .constella-info__confirm {
+  padding: 9px 10px;
+  border: 1.5px dashed var(--crayon-red);
+  border-radius: 11px 9px 12px 8px / 9px 11px 8px 12px;
+  background-color: var(--crayon-paper-red);
+  color: var(--crayon-red-deep);
+}
+
+.constella-main[data-theme="light"] .constella-info__tag--override,
+.constella-main[data-theme="light"] .constella-info__ov-chip {
+  border: 1px solid rgba(217, 65, 43, 0.45);
+  background-color: var(--crayon-paper-red);
+  color: var(--crayon-red-deep);
+}
+
+.constella-main[data-theme="light"]
+  .constella-info__ov-chip[data-inherited="true"] {
+  border-color: var(--crayon-line);
+  background: var(--crayon-paper);
+  color: var(--crayon-muted);
+}
+
+/* 思考强度与模型选择触发器（群信息抽屉内） */
+.constella-main[data-theme="light"] .constella-info .constella-ext__effort-seg,
+.constella-main[data-theme="light"]
+  .constella-info
+  .constella-ext__model-trigger {
+  border: 1.5px solid var(--crayon-ink-border);
+  border-radius: 10px 8px 11px 9px / 8px 11px 9px 10px;
+  background: var(--crayon-paper);
+  color: var(--crayon-black);
+}
+
+.constella-main[data-theme="light"]
+  .constella-info
+  .constella-ext__effort-btn[data-active="true"] {
+  background-color: var(--crayon-paper-red);
+  background-image: var(--crayon-hatch-red);
+  border: 1px solid var(--crayon-red);
+  color: var(--crayon-red-deep);
+}

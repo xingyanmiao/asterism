@@ -7,14 +7,25 @@
 @import "./crayon-chat-composer.css";
 @import "./crayon-chat-bubbles.css";
 @import "./crayon-status-strip.css";
+@import "./crayon-overview.css";
+@import "./crayon-overview-lane.css";
+@import "./crayon-drawers.css";
+@import "./crayon-popovers.css";
+@import "./crayon-hover.css";
+@import "./crayon-hover-menus.css";
 @import "./crayon-motion.css";
 
-.constella-main[data-theme="light"] {
+.constella-main[data-theme="light"],
+body:has(.constella-main[data-theme="light"])
+  > .constella-ext__popover-layer:not(.constella-ext--dark),
+body:has(.constella-main[data-theme="light"])
+  > .constella-ext__dialog-layer:not(.constella-ext--dark) {
   --crayon-paper: #fffdf8;
   --crayon-paper-panel: #f7f3ea;
   --crayon-paper-elevated: #fffef9;
   --crayon-paper-green: #f1f8f2;
   --crayon-paper-red: #fdf2f0;
+  --crayon-preselect-bg: rgba(217, 65, 43, 0.048);
 
   --crayon-black: #1f1f1f;
   --crayon-ink-soft: #3d3934;
@@ -37,6 +48,9 @@
 
   /* 极淡纸面颗粒纹（内联 SVG，保证正文高可读性） */
   --crayon-paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.036'/%3E%3C/svg%3E");
+
+  /* 悬停预选中极淡斜线涂抹底纹（明显弱于正式选中态） */
+  --crayon-hatch-preselect: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M-3 21 L21 -3 M5 26 L26 5' stroke='%23d9412b' stroke-width='1.5' stroke-linecap='round' opacity='0.075'/%3E%3C/svg%3E");
 
   /* 斜线蜡笔涂抹底纹：用于选中态、主按钮与点缀，不压住大段正文 */
   --crayon-hatch-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cpath d='M-3 19 L19 -3 M4 24 L25 3 M-5 9 L9 -5' stroke='%23d9412b' stroke-width='2.1' stroke-linecap='round' opacity='0.14'/%3E%3Cpath d='M0 22 L22 0' stroke='%23d9412b' stroke-width='1.1' stroke-linecap='round' opacity='0.09'/%3E%3C/svg%3E");
@@ -63,7 +77,9 @@
   --crayon-mark-triangle-green: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7 2.2 L11.8 11.2 L2.2 11.2 Z' fill='%233a9a4f' fill-opacity='0.22' stroke='%233a9a4f' stroke-width='1.85' stroke-linejoin='round'/%3E%3C/svg%3E");
 
   --crayon-mark-loop-black: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 14'%3E%3Cpath d='M2 9.5 C3.5 3.5, 9 2.5, 8.5 7 C8 10.5, 12.5 11.5, 14 4.5' fill='none' stroke='%231f1f1f' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E");
+}
 
+.constella-main[data-theme="light"] {
   background-color: var(--crayon-paper);
   background-image: var(--crayon-paper-grain);
 }
