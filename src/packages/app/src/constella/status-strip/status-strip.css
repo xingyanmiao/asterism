@@ -142,10 +142,25 @@
   justify-content: center;
 }
 
-.constella-ss__mini-ring {
+.constella-ss__task-indicator {
   position: absolute;
-  inset: 0;
+  right: -4px;
+  bottom: -2px;
+  display: flex;
   pointer-events: none;
+}
+
+.constella-ss__task-icon {
+  flex-shrink: 0;
+  color: var(--ss-brand);
+}
+
+.constella-ss__task-icon[data-thinking-icon="done"] {
+  color: var(--ss-ok);
+}
+
+.constella-ss__task-icon[data-thinking-icon="error"] {
+  color: var(--ss-danger);
 }
 
 .constella-ss__icon-inner {
@@ -461,11 +476,6 @@
   margin-top: 2px;
   font-size: 11.5px;
   color: var(--ss-ink-secondary);
-}
-
-.constella-ss__meta-sep {
-  color: var(--ss-muted);
-  opacity: 0.6;
 }
 
 /* ── 轻量彩带喷射（0.8s，不惹眼） ──────────────────────────────────────── */

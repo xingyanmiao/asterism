@@ -9,8 +9,7 @@ export interface Task {
   title: string; // 一句话，如"做一个登录页"
   createdAt: string; // ISO
   state: "running" | "done" | "failed" | "paused";
-  /** 整个任务的进度，0–100，按"已完成步骤 / 总步骤"算，是估计值（界面写"约 N%"）。 */
-  percent: number;
+  startedAt?: number; // 首次真实叫醒的记录时间（毫秒）
   stages: Stage[]; // 总线视图用
   events: LaneEvent[]; // 泳道视图用
   /** true = 来自"只记账演练"，界面要明确标出"演练" */
@@ -46,15 +45,10 @@ export interface AgentProgress {
   name: string;
   kind: "claude" | "codex" | "gemini" | "cursor" | "opencode" | "other";
   isSupervisor?: boolean;
-  /** idle = 显示"闲"；working = 有圆环；done = 刚完成（触发绿色闭合 + 一点彩带）；error = 橙/红 */
   status: "idle" | "working" | "done" | "partial" | "error";
   taskTitle?: string; // 当前任务的一句话
-  percent?: number; // 0–100，只在 working/done 时有；按步骤跳格，不实时变
-  stepLabel?: string;
-  stepNumber?: number;
+  startedAt?: number; // 成员开始这项任务的时间（毫秒）
   error?: string;
-  stepsDone?: number;
-  stepsTotal?: number;
   tokensUsed?: number; // 本任务累计
 }
 

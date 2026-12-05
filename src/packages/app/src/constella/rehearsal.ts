@@ -27,10 +27,7 @@ export interface DispatchActivity {
   agent: string;
   taskTitle: string;
   status: "working" | "done" | "partial" | "error";
-  step: string;
-  stepsDone: number;
-  stepsTotal: number;
-  percent: number;
+  startedAt?: number | null;
   error: string | null;
 }
 
@@ -49,15 +46,10 @@ export function memberProgress(
       status: activity?.status ?? "idle",
       ...(activity && {
         taskTitle: activity.taskTitle,
-        stepLabel: activity.step,
-        stepNumber: Math.min(
-          activity.stepsTotal,
-          activity.stepsDone +
-            Number(activity.status === "working" && activity.step !== "读消息"),
-        ),
-        stepsDone: activity.stepsDone,
-        stepsTotal: activity.stepsTotal,
-        percent: activity.percent,
+        startedAt:
+          activity.status === "working"
+            ? (activity.startedAt ?? undefined)
+            : undefined,
         error: activity.error ?? undefined,
       }),
     };
@@ -103,7 +95,6 @@ export function rehearsalTasks(
     messageChains.set(record.messageId, record.chainId);
     if (record.replyId) messageChains.set(record.replyId, record.chainId);
   }
-  const progress = new Map<string, { done: number; total: number }>();
   for (const record of records) {
     let task = tasks.get(record.chainId);
     if (!task) {
@@ -120,7 +111,6 @@ export function rehearsalTasks(
           record.summary,
         createdAt: trigger?.sentAt ?? record.at,
         rehearsal: true,
-        percent: 0,
         state: "running",
         stages: [],
         events: liveChains.has(record.chainId)
@@ -147,12 +137,6 @@ export function rehearsalTasks(
       const blocked = record.decision === "blocked";
       const live = record.decision === "woke" || record.outcome !== undefined;
       const subtotal = record.task;
-      if (subtotal) {
-        const steps = progress.get(record.chainId) ?? { done: 0, total: 0 };
-        steps.done += subtotal.stepsDone;
-        steps.total += subtotal.steps.length;
-        progress.set(record.chainId, steps);
-      }
       const stageState =
         blocked || record.outcome === "error"
           ? "failed"
@@ -181,7 +165,8 @@ export function rehearsalTasks(
       });
       if (live) {
         task.rehearsal = false;
-        task.percent = stageState === "done" ? 100 : 50;
+        if (record.decision === "woke")
+          task.startedAt ??= Date.parse(record.at);
         task.state = stageState === "waiting" ? "running" : stageState;
         const reply = record.replyId ? byId.get(record.replyId) : undefined;
         const id = record.replyId ?? `wake-${record.messageId}`;
@@ -201,9 +186,6 @@ export function rehearsalTasks(
     }
   }
   for (const [id, task] of tasks) {
-    const steps = progress.get(id);
-    if (steps?.total)
-      task.percent = Math.round((100 * steps.done) / steps.total);
     if (delegatedChains.has(id)) {
       const states = task.stages.map((stage) => stage.state);
       task.state =

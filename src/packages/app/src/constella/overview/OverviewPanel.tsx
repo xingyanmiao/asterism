@@ -1,8 +1,8 @@
 import * as React from "react";
 import { BusView } from "./BusView";
-import { clampPercent } from "./helpers";
 import { LaneView } from "./LaneView";
-import { ProgressRing, type ProgressRingStatus } from "./ProgressRing";
+import { ElapsedTime } from "../status-strip/ElapsedTime";
+import { ThinkingIcon } from "../status-strip/ThinkingIcon";
 import type { AgentProgress, OverviewCallbacks, Task } from "./types";
 import "./overview.css";
 
@@ -21,19 +21,6 @@ export interface OverviewPanelProps {
   /** 强制深色主题（无需依赖祖先 .dark） */
   dark?: boolean;
   className?: string;
-}
-
-function taskStateToRingStatus(task: Task): ProgressRingStatus {
-  switch (task.state) {
-    case "done":
-      return "done";
-    case "failed":
-      return "error";
-    case "paused":
-      return "paused";
-    default:
-      return "working";
-  }
 }
 
 export function OverviewPanel({
@@ -56,9 +43,16 @@ export function OverviewPanel({
     if (modeProp === undefined) setModeInternal(next);
   };
 
-  const ringStatus = taskStateToRingStatus(task);
-  const roundedPercent =
-    task.state === "done" ? 100 : Math.round(clampPercent(task.percent));
+  const working =
+    task.state === "running" &&
+    task.stages.some((stage) => stage.state === "running");
+  const status = working
+    ? "working"
+    : task.state === "done"
+      ? "done"
+      : task.state === "failed"
+        ? "error"
+        : "idle";
 
   const rootClass = [
     "constella-ov",
@@ -100,15 +94,23 @@ export function OverviewPanel({
           </div>
 
           <div className="constella-ov__progress-chip">
-            <ProgressRing
-              percent={roundedPercent}
-              status={ringStatus}
-              size={24}
-              strokeWidth={3}
-              ariaLabel={`当前任务，约 ${roundedPercent}%`}
-            />
+            <ThinkingIcon className="constella-ov__task-icon" status={status} />
             <span className="constella-ov__progress-text">
-              当前任务 · 约 {roundedPercent}%
+              {working
+                ? "进行中"
+                : task.state === "done"
+                  ? "已完成"
+                  : task.state === "running"
+                    ? "等待中"
+                    : "当前任务"}
+              {working &&
+                task.startedAt !== undefined &&
+                Number.isFinite(task.startedAt) && (
+                  <>
+                    {" "}
+                    · <ElapsedTime startedAt={task.startedAt} />
+                  </>
+                )}
             </span>
           </div>
         </div>

@@ -1,8 +1,7 @@
-/* 星汇 Constella · 任务总览 & 进度圆环样式（星昼 Light / 星夜 Dark · 星耀靛蓝）
+/* 星汇 Constella · 任务总览样式（星昼 Light / 星夜 Dark · 星耀靛蓝）
  * 严格对齐 src/chat/chat.css、src/icons/icon-rail.css、src/extensions/extensions.css 的配色与圆角。 */
 
-.constella-ov,
-.constella-ring {
+.constella-ov {
   --ov-brand: #4f5bd5;
   --ov-brand-strong: #3f4ac2;
   --ov-brand-soft: color-mix(in srgb, var(--ov-brand) 12%, transparent);
@@ -39,7 +38,6 @@
     var(--ov-brand) 42%,
     rgba(100, 116, 139, 0.45)
   );
-  --ov-ring-track: rgba(15, 23, 42, 0.1);
   --ov-zoom-track: rgba(15, 23, 42, 0.13);
   --ov-zoom-thumb-bg: #ffffff;
   --ov-zoom-thumb-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
@@ -64,11 +62,7 @@
 
 .dark .constella-ov,
 [data-theme="dark"] .constella-ov,
-.constella-ov.constella-ov--dark,
-.dark .constella-ring,
-[data-theme="dark"] .constella-ring,
-.constella-ov--dark .constella-ring,
-.constella-ss--dark .constella-ring {
+.constella-ov.constella-ov--dark {
   --ov-brand: #8192ff;
   --ov-brand-strong: #9aa7ff;
   --ov-brand-soft: color-mix(in srgb, var(--ov-brand) 18%, transparent);
@@ -105,7 +99,6 @@
     var(--ov-brand) 48%,
     rgba(148, 163, 184, 0.4)
   );
-  --ov-ring-track: rgba(255, 255, 255, 0.12);
   --ov-zoom-track: rgba(255, 255, 255, 0.16);
   --ov-zoom-thumb-bg: #edf2fa;
   --ov-zoom-thumb-shadow: 0 1px 4px rgba(0, 0, 0, 0.52);
@@ -155,114 +148,17 @@
   outline-offset: 1px;
 }
 
-/* ── ProgressRing ──────────────────────────────────────────────────────── */
-
-.constella-ring {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: var(--ring-size, 36px);
-  height: var(--ring-size, 36px);
+.constella-ov__task-icon {
   flex-shrink: 0;
-  vertical-align: middle;
-  color: var(--ring-accent, var(--ov-brand));
-  font-family: var(--ov-font);
-  font-variant-numeric: tabular-nums;
+  color: var(--ov-brand);
 }
 
-.constella-ring[data-status="done"] {
+.constella-ov__task-icon[data-thinking-icon="done"] {
   color: var(--ov-ok-stroke);
 }
 
-.constella-ring[data-status="error"] {
+.constella-ov__task-icon[data-thinking-icon="error"] {
   color: var(--ov-error-stroke);
-}
-
-.constella-ring[data-status="paused"],
-.constella-ring[data-status="idle"] {
-  color: var(--ov-muted);
-}
-
-.constella-ring__svg {
-  display: block;
-  overflow: visible;
-}
-
-.constella-ring__track {
-  stroke: var(--ov-ring-track);
-}
-
-.constella-ring__arc,
-.constella-ring__mask-arc {
-  stroke: currentColor;
-  transition:
-    stroke-dashoffset 440ms cubic-bezier(0.22, 1, 0.36, 1),
-    stroke 260ms ease;
-}
-
-.constella-ring__mask-arc {
-  stroke: #ffffff;
-}
-
-.constella-ring__shimmer {
-  stroke: #ffffff;
-  stroke-opacity: 0.34;
-  animation: constella-ring-flow 2.4s linear infinite;
-}
-
-.constella-ring__tip-group {
-  transition: transform 440ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.constella-ring__tip {
-  stroke: color-mix(in srgb, #ffffff 68%, currentColor);
-  stroke-opacity: 0.88;
-  animation: constella-ring-tip-breathe 2.4s ease-in-out infinite;
-}
-
-.constella-ring__center {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-}
-
-.constella-ring__value {
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--ov-ink);
-  letter-spacing: -0.02em;
-}
-
-.constella-ring__pct {
-  font-size: 8.5px;
-  font-weight: 500;
-  opacity: 0.72;
-}
-
-.constella-ring__check {
-  color: var(--ov-ok-stroke);
-}
-
-@keyframes constella-ring-flow {
-  from {
-    stroke-dashoffset: var(--ring-shimmer-period, 100);
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes constella-ring-tip-breathe {
-  0%,
-  100% {
-    stroke-opacity: 0.78;
-  }
-  50% {
-    stroke-opacity: 0.98;
-  }
 }
 
 /* ── Overview Header ───────────────────────────────────────────────────── */
@@ -1382,9 +1278,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .constella-ring__arc,
-  .constella-ring__mask-arc,
-  .constella-ring__tip-group,
   .constella-ov__fit-btn,
   .constella-ov__zoom-btn,
   .constella-ov__zoom-thumb,
@@ -1398,13 +1291,7 @@
     transition: none;
   }
 
-  .constella-ring__shimmer,
-  .constella-ring__tip,
   .constella-ov__stage-pulse {
     animation: none;
-  }
-
-  .constella-ring__shimmer {
-    display: none;
   }
 }

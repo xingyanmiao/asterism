@@ -1,7 +1,9 @@
+mod activity;
+
 use super::{
     claude, codex, external,
     handoff::{allowed, deliver, reply},
-    process, Activity, RUN, RUNTIME,
+    process, RUN, RUNTIME,
 };
 use crate::constella_chat::dispatch::{
     config, log,
@@ -23,52 +25,7 @@ pub(in crate::constella_chat::dispatch) struct Job {
     pub(in crate::constella_chat::dispatch) trigger: String,
     pub(in crate::constella_chat::dispatch) sender: String,
     pub(in crate::constella_chat::dispatch) event: Event,
-}
-
-impl Job {
-    pub(in crate::constella_chat::dispatch) fn agent(&self) -> &str {
-        self.event
-            .target
-            .as_deref()
-            .expect("admitted wake has a target")
-    }
-
-    fn activity(&self, status: &'static str, error: Option<String>) -> Activity {
-        let (step, title, done, total) = match &self.event.task {
-            Some(task) => (
-                if self.event.rule == Rule::Direct {
-                    if status == "working" {
-                        "处理"
-                    } else {
-                        "回复"
-                    }
-                } else {
-                    "执行任务"
-                },
-                task.title.as_str(),
-                task.steps_done,
-                task.steps.len() as u8,
-            ),
-            None if status == "done" => ("回复", self.trigger.as_str(), 2, 2),
-            None => (
-                "读消息",
-                self.trigger.as_str(),
-                u8::from(status == "working"),
-                2,
-            ),
-        };
-        Activity {
-            agent: self.agent().into(),
-            group: self.group.clone(),
-            task_title: title.chars().take(20).collect(),
-            status,
-            step,
-            steps_done: done,
-            steps_total: total,
-            percent: percent(done, total),
-            error,
-        }
-    }
+    pub(in crate::constella_chat::dispatch) started_at: Option<i64>,
 }
 
 pub(super) fn percent(done: u8, total: u8) -> u8 {
@@ -101,7 +58,8 @@ pub(in crate::constella_chat::dispatch) fn launch(
     directory: &Path,
     mut job: Job,
 ) -> Result<(), String> {
-    let start = || -> Result<_, String> {
+    let agent = agent_name(job.agent()).to_owned();
+    let mut start = || -> Result<_, String> {
         let settings = config::read(&directory.join("dispatch.json"))?.settings;
         let agents = crate::constella_settings::dispatch_options(directory)?;
         let (model, effort, _) = agents.fields(&job.group, job.agent());
@@ -141,13 +99,13 @@ pub(in crate::constella_chat::dispatch) fn launch(
         let child = run
             .start(job.agent(), settings.concurrent, &mut command)
             .map_err(|_| "无法启动 Agent 写入沙箱。")?;
+        job.started_at = Some(chrono::Utc::now().timestamp_millis());
         runtime.activities.insert(
             job.agent().into(),
             (job.event.at, job.activity("working", None)),
         );
         Ok((child, prompt))
     };
-    let agent = agent_name(job.agent()).to_owned();
     let (child, prompt) = match start() {
         Ok(process) => process,
         Err(error) => {

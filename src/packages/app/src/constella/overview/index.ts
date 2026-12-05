@@ -6,14 +6,8 @@ export {
 export { BusView, type BusViewProps } from "./BusView";
 export { LaneView, type LaneViewProps } from "./LaneView";
 export {
-  ProgressRing,
-  type ProgressRingProps,
-  type ProgressRingStatus,
-} from "./ProgressRing";
-export {
   agentAccentVar,
   agentInitials,
-  clampPercent,
   formatClock,
   formatTokens,
   type AgentKind,

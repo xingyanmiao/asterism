@@ -51,16 +51,15 @@ test("maps group rehearsal chains to tasks, ordered stages and message lanes", (
     { ...message, id: "other", groupId: "other", body: "别群消息" },
   ]);
   assert.deepEqual(
-    tasks.map(({ id, title, rehearsal, percent }) => ({
+    tasks.map(({ id, title, rehearsal }) => ({
       id,
       title,
       rehearsal,
-      percent,
     })),
     [
-      { id: "older", title: "已存的触发标题", rehearsal: true, percent: 0 },
-      { id: "msg-3", title: "第一句", rehearsal: true, percent: 0 },
-      { id: "batch-1", title: "做任务", rehearsal: true, percent: 0 },
+      { id: "older", title: "已存的触发标题", rehearsal: true },
+      { id: "msg-3", title: "第一句", rehearsal: true },
+      { id: "batch-1", title: "做任务", rehearsal: true },
     ],
   );
   assert.deepEqual(tasks[1]?.stages, []);
@@ -144,13 +143,12 @@ test("shows a completed Claude wake as live and attaches usage to the reply dot"
   );
   assert.equal(task?.rehearsal, false);
   assert.equal(task?.state, "done");
-  assert.equal(task?.percent, 100);
   assert.equal(task?.events.length, 1);
   assert.equal(task?.events[0]?.tokens, 52);
   assert.equal(task?.events[0]?.id, "reply");
 });
 
-test("uses reported step counts across the chain and keeps each wake on its lane", () => {
+test("keeps each wake on its lane and maps the member start time", () => {
   const at = "2026-12-02T00:00:00Z";
   const record = {
     at,
@@ -185,7 +183,7 @@ test("uses reported step counts across the chain and keeps each wake on its lane
     ],
     [],
   );
-  assert.equal(task?.percent, 80);
+  assert.equal(task?.startedAt, Date.parse(at));
   assert.equal(task?.stages.length, 5);
   assert.deepEqual(
     task?.stages.map((stage) => stage.after),
@@ -205,15 +203,10 @@ test("uses reported step counts across the chain and keeps each wake on its lane
         agent: "codex",
         taskTitle: "复查",
         status: "working",
-        step: "执行任务",
-        stepsDone: 1,
-        stepsTotal: 3,
-        percent: 33,
+        startedAt: Date.parse(at),
         error: null,
       },
     ],
   );
-  assert.equal(codex?.stepsDone, 1);
-  assert.equal(codex?.stepNumber, 2);
-  assert.equal(codex?.percent, 33);
+  assert.equal(codex?.startedAt, Date.parse(at));
 });

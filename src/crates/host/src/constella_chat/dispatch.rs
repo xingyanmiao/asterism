@@ -220,7 +220,6 @@ fn poll(app: &tauri::AppHandle, clock: &mut PollClock) -> Result<(), String> {
     if clock.resumed(Utc::now(), sleep_offset()) {
         return Ok(());
     }
-
     // A broadcast shares one dispatch address. An explicit selection routes each row separately.
     let mut deliveries = BTreeMap::new();
     for (token, batch) in &chat.batches {
@@ -338,6 +337,7 @@ fn poll(app: &tauri::AppHandle, clock: &mut PollClock) -> Result<(), String> {
                     trigger: split_summary(&row.body).0.to_owned(),
                     sender: row.from,
                     event: event.clone(),
+                    started_at: None,
                 });
             }
             pending.entry(group.clone()).or_default().push(event);

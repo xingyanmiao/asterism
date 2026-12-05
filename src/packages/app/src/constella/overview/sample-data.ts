@@ -8,9 +8,7 @@ export const sampleOverviewAgents: readonly AgentProgress[] = [
     isSupervisor: true,
     status: "working",
     taskTitle: "统筹登录页方案并准备汇总验收",
-    percent: 60,
-    stepsDone: 3,
-    stepsTotal: 5,
+    startedAt: Date.now() - 80_000,
     tokensUsed: 8420,
   },
   {
@@ -19,9 +17,6 @@ export const sampleOverviewAgents: readonly AgentProgress[] = [
     kind: "gemini",
     status: "done",
     taskTitle: "设计登录页布局与深浅色样式",
-    percent: 100,
-    stepsDone: 3,
-    stepsTotal: 3,
     tokensUsed: 11250,
   },
   {
@@ -30,9 +25,7 @@ export const sampleOverviewAgents: readonly AgentProgress[] = [
     kind: "codex",
     status: "working",
     taskTitle: "实现鉴权接口与登录态持久化",
-    percent: 60,
-    stepsDone: 3,
-    stepsTotal: 5,
+    startedAt: Date.now() - 80_000,
     tokensUsed: 15840,
   },
   {
@@ -41,9 +34,6 @@ export const sampleOverviewAgents: readonly AgentProgress[] = [
     kind: "cursor",
     status: "done",
     taskTitle: "补齐边界场景与表单校验测试",
-    percent: 100,
-    stepsDone: 4,
-    stepsTotal: 4,
     tokensUsed: 6390,
   },
 ];
@@ -54,7 +44,6 @@ export const sampleOverviewTask: Task = {
   title: "做一个登录页",
   createdAt: "2026-12-02T14:00:00+08:00",
   state: "running",
-  percent: 60,
   rehearsal: true,
   stages: [
     {

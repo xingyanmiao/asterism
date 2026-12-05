@@ -50,6 +50,7 @@ pub(super) struct Activity {
     pub(super) steps_done: u8,
     pub(super) steps_total: u8,
     pub(super) percent: u8,
+    pub(super) started_at: Option<i64>,
     pub(super) error: Option<String>,
 }
 

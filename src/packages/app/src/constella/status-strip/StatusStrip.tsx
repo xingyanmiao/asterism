@@ -1,9 +1,7 @@
 import * as React from "react";
-import {
-  ProgressRing,
-  clampPercent,
-  type ProgressRingStatus,
-} from "../overview";
+import { ElapsedTime } from "./ElapsedTime";
+import { ThinkingIcon } from "./ThinkingIcon";
+import { memberTaskDisplay } from "./task-display";
 import type { AgentProgress } from "../overview/types";
 import { displayNameForId } from "../../chat/members";
 import { RECIPIENT_DRAG_TYPE } from "../../chat/recipients";
@@ -144,19 +142,6 @@ function memberAccentVar(kind: AgentProgress["kind"]): string {
       return "var(--ss-opencode)";
     default:
       return "var(--ss-other)";
-  }
-}
-
-function statusToRing(status: AgentProgress["status"]): ProgressRingStatus {
-  switch (status) {
-    case "working":
-      return "working";
-    case "done":
-      return "done";
-    case "error":
-      return "error";
-    default:
-      return "idle";
   }
 }
 
@@ -374,12 +359,7 @@ export const StatusStrip = React.forwardRef<
         {members.map((member, index) => {
           const displayName = displayNameForId(member.memberId, member.name);
           const accent = memberAccentVar(member.kind);
-          const ringStatus = statusToRing(member.status);
-          const pct =
-            member.status === "done"
-              ? 100
-              : Math.round(clampPercent(member.percent));
-          const hasRingOnIcon = member.status !== "idle";
+          const task = memberTaskDisplay(member);
 
           const isInteractiveHover =
             (hoveredId ?? focusedId) === member.memberId;
@@ -403,11 +383,6 @@ export const StatusStrip = React.forwardRef<
           const confettiTick = confettiTickById[member.memberId];
           const cardAlign =
             index === 0 ? "left" : index === 1 ? "left-shift" : "center";
-
-          const hasSteps =
-            typeof member.stepsDone === "number" &&
-            typeof member.stepsTotal === "number" &&
-            member.stepsTotal > 0;
 
           return (
             <div
@@ -471,19 +446,18 @@ export const StatusStrip = React.forwardRef<
                 ) : null}
 
                 <span className="constella-ss__avatar-frame">
-                  {hasRingOnIcon ? (
-                    <ProgressRing
-                      className="constella-ss__mini-ring"
-                      percent={pct}
-                      status={ringStatus}
-                      size={34}
-                      strokeWidth={2.2}
-                      accentColor={accent}
-                      centerContent={null}
-                    />
-                  ) : null}
                   <span className="constella-ss__icon-inner">
                     {renderIcon(member, index)}
+                  </span>
+                  <span
+                    className="constella-ss__task-indicator"
+                    aria-hidden="true"
+                  >
+                    <ThinkingIcon
+                      className="constella-ss__task-icon"
+                      status={member.status}
+                      size={13}
+                    />
                   </span>
                 </span>
 
@@ -553,52 +527,30 @@ export const StatusStrip = React.forwardRef<
                 </div>
 
                 <div className="constella-ss__card-body">
-                  {hasRingOnIcon && (
-                    <ProgressRing
-                      percent={pct}
-                      status={ringStatus}
-                      size={44}
-                      strokeWidth={3.6}
-                      accentColor={accent}
-                      showCenterValue
-                    />
-                  )}
-
+                  <ThinkingIcon
+                    className="constella-ss__task-icon"
+                    status={member.status}
+                    size={24}
+                  />
                   <div className="constella-ss__card-info">
                     <div className="constella-ss__card-eyebrow">当前任务：</div>
                     <div
                       className="constella-ss__card-title"
-                      data-empty={!member.taskTitle ? "true" : "false"}
-                      title={member.taskTitle ?? "无"}
+                      data-empty={task.title === "无"}
+                      title={task.title}
                     >
-                      {member.taskTitle ?? "无"}
+                      {task.title}
                     </div>
-                    <div className="constella-ss__card-meta">
-                      {member.status === "idle" ? (
-                        <span>待命中</span>
-                      ) : (
-                        <>
-                          <span>约 {pct}%</span>
-                          {hasSteps ? (
-                            <>
-                              <span
-                                className="constella-ss__meta-sep"
-                                aria-hidden="true"
-                              >
-                                ·
-                              </span>
-                              <span>
-                                步骤 {member.stepNumber ?? member.stepsDone}/
-                                {member.stepsTotal}
-                                {member.stepLabel
-                                  ? `「${member.stepLabel}」`
-                                  : ""}
-                              </span>
-                            </>
-                          ) : null}
-                        </>
-                      )}
-                    </div>
+                    {member.status === "idle" ||
+                    (isExpanded && task.startedAt !== undefined) ? (
+                      <div className="constella-ss__card-meta">
+                        {task.startedAt === undefined ? (
+                          "待命中"
+                        ) : (
+                          <ElapsedTime startedAt={task.startedAt} />
+                        )}
+                      </div>
+                    ) : null}
                     {member.error && (
                       <p className="constella-ss__card-error">{member.error}</p>
                     )}

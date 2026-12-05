@@ -288,8 +288,7 @@ pub(in crate::constella_chat::dispatch) fn drain(
         if items.is_empty() {
             ledger.queue.remove(&group);
         }
-        // Persist removal before the external send to avoid repeating a send
-        // whose receipt could be lost if the app exits.
+        // Persist removal before sending in case the app exits before receipt.
         state::write(&path, &ledger)?;
         let mut event = item.event;
         event.target = Some("claude-code".into());
@@ -300,6 +299,7 @@ pub(in crate::constella_chat::dispatch) fn drain(
             trigger: String::new(),
             sender: "claude-code".into(),
             event,
+            started_at: None,
         };
         let (target, result) = match agent {
             Ok(agent) => {
