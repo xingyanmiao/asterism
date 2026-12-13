@@ -1,0 +1,18 @@
+# Publishes the prebuilt Mac zip (kept on the release-assets branch) when a v* tag is pushed.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: release-assets
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" Asterism-mac-arm64.zip --repo "$GITHUB_REPOSITORY" --title "Asterism $TAG (Mac)" --notes-file NOTES.md
